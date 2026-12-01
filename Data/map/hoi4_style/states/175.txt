@@ -1,0 +1,5 @@
+id = 175
+name = "GNQ_State"
+owner = GNQ
+capital = 175
+provinces = { 175 }

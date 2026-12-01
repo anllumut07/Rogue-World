@@ -1,0 +1,5 @@
+id = 139
+name = "ISR_State"
+owner = ISR
+capital = 139
+provinces = { 139 }

@@ -1,0 +1,5 @@
+id = 211
+name = "BRA_State"
+owner = BRA
+capital = 211
+provinces = { 211 }

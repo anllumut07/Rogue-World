@@ -1,0 +1,5 @@
+id = 174
+name = "ERI_State"
+owner = ERI
+capital = 174
+provinces = { 174 }

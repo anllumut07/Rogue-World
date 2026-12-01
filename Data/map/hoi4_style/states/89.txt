@@ -1,0 +1,5 @@
+id = 89
+name = "NOR_State"
+owner = NOR
+capital = 89
+provinces = { 89 }

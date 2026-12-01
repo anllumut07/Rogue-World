@@ -1,0 +1,5 @@
+id = 203
+name = "CAN_State"
+owner = CAN
+capital = 203
+provinces = { 203 }

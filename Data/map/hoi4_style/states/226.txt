@@ -1,0 +1,5 @@
+id = 226
+name = "AUS_State"
+owner = AUS
+capital = 226
+provinces = { 226 }

@@ -1,0 +1,5 @@
+id = 126
+name = "LBN_State"
+owner = LBN
+capital = 126
+provinces = { 126 }

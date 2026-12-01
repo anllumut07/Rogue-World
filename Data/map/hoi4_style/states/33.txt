@@ -1,0 +1,5 @@
+id = 33
+name = "ARE_State"
+owner = ARE
+capital = 33
+provinces = { 33 }

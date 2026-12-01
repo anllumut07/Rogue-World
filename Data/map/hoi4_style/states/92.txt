@@ -1,0 +1,5 @@
+id = 92
+name = "NER_State"
+owner = NER
+capital = 92
+provinces = { 92 }

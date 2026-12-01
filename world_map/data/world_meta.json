@@ -1,0 +1,15 @@
+{
+ "width": 6144,
+ "height": 2424,
+ "height_width": 4096,
+ "height_height": 1616,
+ "lat_top": 84.0,
+ "lat_bottom": -58.0,
+ "lon_left": -180.0,
+ "lon_right": 180.0,
+ "elev_min": -10631.708984375,
+ "elev_max": 6606.45263671875,
+ "province_count": 4609,
+ "country_count": 258,
+ "version": 1
+}

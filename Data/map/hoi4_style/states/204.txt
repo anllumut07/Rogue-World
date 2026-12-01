@@ -1,0 +1,5 @@
+id = 204
+name = "CMR_State"
+owner = CMR
+capital = 204
+provinces = { 204 }

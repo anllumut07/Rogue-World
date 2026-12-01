@@ -1,0 +1,5 @@
+id = 181
+name = "DJI_State"
+owner = DJI
+capital = 181
+provinces = { 181 }

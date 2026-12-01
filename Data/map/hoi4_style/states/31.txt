@@ -1,0 +1,5 @@
+id = 31
+name = "IMN_State"
+owner = IMN
+capital = 31
+provinces = { 31 }

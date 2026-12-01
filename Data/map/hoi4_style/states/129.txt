@@ -1,0 +1,5 @@
+id = 129
+name = "KGZ_State"
+owner = KGZ
+capital = 129
+provinces = { 129 }

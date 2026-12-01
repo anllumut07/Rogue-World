@@ -1,0 +1,5 @@
+id = 27
+name = "TCA_State"
+owner = TCA
+capital = 27
+provinces = { 27 }

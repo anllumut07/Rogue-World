@@ -1,0 +1,5 @@
+id = 65
+name = "SYC_State"
+owner = SYC
+capital = 65
+provinces = { 65 }

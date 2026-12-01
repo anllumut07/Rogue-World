@@ -1,0 +1,3 @@
+id = 14
+name = "Central_Africa"
+provinces = { 160 175 192 193 200 201 204 }

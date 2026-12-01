@@ -1,0 +1,111 @@
+extends Node3D
+## Strateji kamerası: WASD/oklar = kaydır, fare tekerleği = yakınlaştır (imlece doğru),
+## orta/sağ tuş sürükle = kaydır, SHIFT = hızlı.
+
+@export var min_distance: float = 4.0
+@export var max_distance: float = 135.0
+@export var pan_speed: float = 1.0
+@export var smooth: float = 9.0
+@export var edge_scroll: bool = false
+
+var bounds: Vector2 = Vector2(100.0, 50.0)
+var camera: Camera3D
+var distance: float = 100.0
+var target_distance: float = 100.0
+var target_pos: Vector3 = Vector3.ZERO
+
+
+func _ready() -> void:
+	camera = Camera3D.new()
+	camera.fov = 45.0
+	camera.near = 0.1
+	camera.far = 1500.0
+	add_child(camera)
+	camera.make_current()
+	_apply()
+
+
+func _process(delta: float) -> void:
+	var dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		dir.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		dir.x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		dir.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		dir.y += 1.0
+
+	if edge_scroll:
+		var vp := get_viewport()
+		var mp := vp.get_mouse_position()
+		var sz := vp.get_visible_rect().size
+		if mp.x >= 0.0 and mp.y >= 0.0 and mp.x <= sz.x and mp.y <= sz.y:
+			if mp.x < 6.0:
+				dir.x -= 1.0
+			elif mp.x > sz.x - 6.0:
+				dir.x += 1.0
+			if mp.y < 6.0:
+				dir.y -= 1.0
+			elif mp.y > sz.y - 6.0:
+				dir.y += 1.0
+
+	if dir != Vector2.ZERO:
+		dir = dir.normalized()
+	var speed := distance * 0.85 * pan_speed
+	if Input.is_key_pressed(KEY_SHIFT):
+		speed *= 2.5
+	target_pos.x += dir.x * speed * delta
+	target_pos.z += dir.y * speed * delta
+	_clamp_target()
+
+	var k := 1.0 - exp(-smooth * delta)
+	position = position.lerp(target_pos, k)
+	distance = lerpf(distance, target_distance, k)
+	_apply()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom(0.85, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom(1.0 / 0.85, event.position)
+	elif event is InputEventMouseMotion:
+		if event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT):
+			var k := distance * 0.0017
+			target_pos.x -= event.relative.x * k
+			target_pos.z -= event.relative.y * k * 1.3
+			_clamp_target()
+			position = target_pos
+
+
+func focus_on(world_pos: Vector3, dist: float = 28.0) -> void:
+	target_pos = Vector3(world_pos.x, 0.0, world_pos.z)
+	target_distance = clampf(dist, min_distance, max_distance)
+	_clamp_target()
+
+
+func _zoom(factor: float, mouse_pos: Vector2) -> void:
+	if factor < 1.0 and camera != null:
+		var ro := camera.project_ray_origin(mouse_pos)
+		var rd := camera.project_ray_normal(mouse_pos)
+		if rd.y < -0.01:
+			var t := -ro.y / rd.y
+			var hit := ro + rd * t
+			target_pos = target_pos.lerp(Vector3(hit.x, 0.0, hit.z), 0.25)
+			_clamp_target()
+	target_distance = clampf(target_distance * factor, min_distance, max_distance)
+
+
+func _clamp_target() -> void:
+	target_pos.x = clampf(target_pos.x, -bounds.x, bounds.x)
+	target_pos.z = clampf(target_pos.z, -bounds.y, bounds.y)
+	target_pos.y = 0.0
+
+
+func _apply() -> void:
+	var t := clampf((distance - min_distance) / (max_distance - min_distance), 0.0, 1.0)
+	var pitch := deg_to_rad(lerpf(28.0, 76.0, pow(t, 0.7)))
+	camera.position = Vector3(0.0, sin(pitch), cos(pitch)) * distance
+	camera.rotation = Vector3(-pitch, 0.0, 0.0)

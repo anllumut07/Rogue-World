@@ -1,0 +1,5 @@
+id = 120
+name = "LUX_State"
+owner = LUX
+capital = 120
+provinces = { 120 }

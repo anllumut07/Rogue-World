@@ -1,0 +1,5 @@
+id = 156
+name = "GHA_State"
+owner = GHA
+capital = 156
+provinces = { 156 }

@@ -1,0 +1,5 @@
+id = 194
+name = "COM_State"
+owner = COM
+capital = 194
+provinces = { 194 }

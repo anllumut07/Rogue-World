@@ -1,0 +1,5 @@
+id = 178
+name = "ECU_State"
+owner = ECU
+capital = 178
+provinces = { 178 }

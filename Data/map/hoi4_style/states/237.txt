@@ -1,0 +1,5 @@
+id = 237
+name = "ALB_State"
+owner = ALB
+capital = 237
+provinces = { 237 }

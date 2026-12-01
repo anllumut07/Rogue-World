@@ -1,0 +1,5 @@
+id = 215
+name = "BTN_State"
+owner = BTN
+capital = 215
+provinces = { 215 }

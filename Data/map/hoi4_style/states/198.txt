@@ -1,0 +1,5 @@
+id = 198
+name = "HKG_State"
+owner = HKG
+capital = 198
+provinces = { 198 }

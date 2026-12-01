@@ -1,0 +1,5 @@
+id = 241
+name = "SXM_State"
+owner = SXM
+capital = 241
+provinces = { 241 }

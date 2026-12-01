@@ -1,0 +1,5 @@
+id = 188
+name = "CUB_State"
+owner = CUB
+capital = 188
+provinces = { 188 }

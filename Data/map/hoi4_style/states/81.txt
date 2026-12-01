@@ -1,0 +1,5 @@
+id = 81
+name = "PHL_State"
+owner = PHL
+capital = 81
+provinces = { 81 }

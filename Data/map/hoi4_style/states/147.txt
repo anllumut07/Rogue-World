@@ -1,0 +1,5 @@
+id = 147
+name = "HUN_State"
+owner = HUN
+capital = 147
+provinces = { 147 }

@@ -1,0 +1,5 @@
+id = 53
+name = "SDN_State"
+owner = SDN
+capital = 53
+provinces = { 53 }

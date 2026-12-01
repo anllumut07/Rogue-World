@@ -1,0 +1,3 @@
+id = 16
+name = "Southern_Africa"
+provinces = { 1 2 50 57 102 103 117 125 212 234 }

@@ -1,0 +1,5 @@
+id = 142
+name = "IRQ_State"
+owner = IRQ
+capital = 142
+provinces = { 142 }

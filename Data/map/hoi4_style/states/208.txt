@@ -1,0 +1,5 @@
+id = 208
+name = "BFA_State"
+owner = BFA
+capital = 208
+provinces = { 208 }

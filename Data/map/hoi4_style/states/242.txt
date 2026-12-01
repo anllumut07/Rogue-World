@@ -1,0 +1,5 @@
+id = 242
+name = "TUV_State"
+owner = TUV
+capital = 242
+provinces = { 242 }

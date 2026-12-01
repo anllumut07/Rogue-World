@@ -1,0 +1,5 @@
+id = 112
+name = "MRT_State"
+owner = MRT
+capital = 112
+provinces = { 112 }

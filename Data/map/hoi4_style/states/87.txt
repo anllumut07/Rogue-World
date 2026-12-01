@@ -1,0 +1,5 @@
+id = 87
+name = "PAK_State"
+owner = PAK
+capital = 87
+provinces = { 87 }

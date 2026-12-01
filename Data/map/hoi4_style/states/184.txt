@@ -1,0 +1,5 @@
+id = 184
+name = "DNK_State"
+owner = DNK
+capital = 184
+provinces = { 184 }

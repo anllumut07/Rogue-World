@@ -1,0 +1,5 @@
+id = 239
+name = "KAS_State"
+owner = KAS
+capital = 239
+provinces = { 239 }

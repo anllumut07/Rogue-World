@@ -1,0 +1,302 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+// ===================== Veri dokulari =====================
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D height_tex : filter_linear, repeat_disable;            // metre (half float)
+uniform sampler2D borders_tex : filter_linear_mipmap, repeat_disable;    // R ince sinir, G kalin sinir, B kara maskesi
+uniform sampler2D ids_tex : filter_nearest, repeat_disable;              // RG8 eyalet id
+uniform sampler2D owner_tex : filter_nearest, repeat_disable;            // (N+1)x1 RGBA8 sahip rengi
+
+// ===================== Harita olcegi =====================
+uniform vec2 world_size = vec2(216.0, 85.2);
+uniform vec2 height_px = vec2(4096.0, 1616.0);
+uniform vec2 ids_px = vec2(8192.0, 3232.0);
+uniform float units_per_meter = 0.000075;
+uniform float lat_top = 84.0;
+uniform float lat_span = 142.0;
+
+// ===================== Gorunum =====================
+uniform float relief_boost : hint_range(0.5, 4.0) = 1.4;
+uniform float saturation : hint_range(0.5, 2.0) = 1.12;
+uniform float wave_strength : hint_range(0.0, 3.0) = 1.0;
+
+// ===================== Siyasi katman =====================
+uniform float political_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float prov_border_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float country_border_strength : hint_range(0.0, 1.0) = 0.6;
+uniform int hovered_id = -1;
+uniform int selected_id = -1;
+
+// ===================== Gokyuzu / bulut =====================
+uniform vec3 sun_toward = vec3(-0.5, 0.7, -0.5);
+uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.38;
+uniform float cloud_height = 3.5;
+uniform float cloud_shadow_strength : hint_range(0.0, 1.0) = 0.3;
+
+varying vec2 v_uv;
+varying vec3 v_world;
+
+// ===================== Noise =====================
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+	float s = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 4; i++) {
+		s += a * vnoise(p);
+		p = p * 2.03 + vec2(11.7, 5.3);
+		a *= 0.5;
+	}
+	return s;
+}
+
+float ridged(vec2 p) {
+	float s = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 3; i++) {
+		float n = 1.0 - abs(2.0 * vnoise(p) - 1.0);
+		s += a * n * n;
+		p = p * 2.1 + vec2(3.7, 9.1);
+		a *= 0.5;
+	}
+	return s;
+}
+
+float wave_h(vec2 p, float t) {
+	float a = fbm(p + vec2(t * 0.10, t * 0.06));
+	float b = fbm(p * 2.3 - vec2(t * 0.08, -t * 0.12));
+	float c = fbm(p * 0.35 + vec2(t * 0.03, 0.0));
+	return a + 0.5 * b + 1.2 * c;
+}
+
+float cloud_density(vec2 uv, float t) {
+	vec2 p = uv * world_size * 0.045;
+	p += vec2(t * 0.004, t * 0.0015);
+	vec2 q = vec2(fbm(p), fbm(p + vec2(5.2, 1.3)));
+	float d = fbm(p * 1.2 + q * 1.6);
+	float thr = mix(0.78, 0.38, cloud_coverage);
+	return smoothstep(thr, thr + 0.22, d);
+}
+
+// ===================== Harita okuma =====================
+float height_m(vec2 uv) {
+	return textureLod(height_tex, uv, 0.0).r;
+}
+
+int pid_at(vec2 uv) {
+	vec3 c = textureLod(ids_tex, clamp(uv, vec2(0.0), vec2(0.9999)), 0.0).rgb;
+	float r_val = c.r * 255.0 + 0.5;
+	float g_val = c.g * 255.0 + 0.5;
+	return int(r_val) + int(g_val) * 256;
+}
+
+vec4 owner_of(int id) {
+	return texelFetch(owner_tex, ivec2(id, 0), 0);
+}
+
+void vertex() {
+	vec2 uv = vec2(VERTEX.x / world_size.x + 0.5, VERTEX.z / world_size.y + 0.5);
+	v_uv = uv;
+	float h = max(height_m(uv), 0.0);
+	VERTEX.y = h * units_per_meter;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 uv = v_uv;
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	float cam_dist = distance(cam, v_world);
+
+	vec4 bd = texture(borders_tex, uv);
+	vec3 alb = texture(albedo_tex, uv).rgb;
+	float land_w = smoothstep(0.35, 0.65, bd.b);
+	float h = height_m(uv);
+	float lum0 = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+	vec2 wp = uv * world_size;
+	float detail_fade = 1.0 - smoothstep(12.0, 55.0, cam_dist);
+
+	// ---------- relief normali (yukseklik dokusundan) ----------
+	float st = clamp(cam_dist * 0.05, 1.0, 5.0);
+	vec2 hpx = 1.0 / height_px;
+	vec2 e = hpx * st;
+	float hc = max(h, 0.0);
+	float hl = max(height_m(uv - vec2(e.x, 0.0)), 0.0);
+	float hr = max(height_m(uv + vec2(e.x, 0.0)), 0.0);
+	float hu = max(height_m(uv - vec2(0.0, e.y)), 0.0);
+	float hd = max(height_m(uv + vec2(0.0, e.y)), 0.0);
+	vec2 dxz = 2.0 * e * world_size;
+	vec3 n_geo = normalize(vec3(
+		-(hr - hl) * units_per_meter * relief_boost / dxz.x,
+		1.0,
+		-(hd - hu) * units_per_meter * relief_boost / dxz.y));
+	float slope = 1.0 - n_geo.y;
+
+	// ---------- bulut golgesi ----------
+	float shadow_c = 0.0;
+	if (cloud_shadow_strength > 0.001) {
+		float ground_y = hc * units_per_meter;
+		vec2 off = sun_toward.xz / max(sun_toward.y, 0.2) * (cloud_height - ground_y);
+		shadow_c = cloud_density(uv + off / world_size, TIME);
+	}
+
+	// ---------- varsayilanlar ----------
+	vec3 lcol = alb;
+	vec3 nl = n_geo;
+	float lrough = 0.9;
+	vec3 emis = vec3(0.0);
+	vec3 wcol = vec3(0.01, 0.08, 0.15);
+	vec3 nw = vec3(0.0, 1.0, 0.0);
+
+	// ======================= KARA =======================
+	if (land_w > 0.001) {
+		lcol = mix(vec3(lum0), alb, saturation);
+
+		float nA = fbm(wp * 0.35);
+		float nB = fbm(wp * 3.0 + 7.0);
+		lcol *= 0.9 + 0.2 * nA;
+		lcol *= 1.0 + (nB - 0.47) * 0.5 * detail_fade;
+
+		float lat = abs(lat_top - uv.y * lat_span);
+		float snow_line = mix(5000.0, 400.0, pow(clamp(lat / 80.0, 0.0, 1.0), 1.3));
+		float snowf = smoothstep(snow_line, snow_line + 900.0, h) * (1.0 - smoothstep(0.2, 0.6, slope) * 0.6) * 0.5;
+		float rockf = smoothstep(0.12, 0.45, slope) * smoothstep(300.0, 1800.0, h) * 0.45;
+		lcol = mix(lcol, vec3(0.30, 0.27, 0.24) * (0.6 + 0.8 * lum0), rockf);
+		lcol = mix(lcol, vec3(0.80, 0.83, 0.88), snowf);
+		lrough = mix(0.88, 0.5, snowf);
+		lrough = mix(lrough, 0.72, rockf);
+
+		// vadi/sirt (curvature) karartmasi
+		float lap = (hl + hr + hu + hd) * 0.25 - hc;
+		float cav = clamp(lap / 500.0, -0.5, 0.5);
+		lcol *= 1.0 - cav * 0.35;
+
+		// yakin plan prosedurel kaya detayi
+		if (detail_fade > 0.01 && h > 5.0) {
+			float rug = clamp(smoothstep(100.0, 1500.0, h) * 0.9 + 0.1 + slope, 0.0, 1.5);
+			vec2 dp = wp * 9.0;
+			float d0 = ridged(dp);
+			float d1 = ridged(dp + vec2(0.05, 0.0));
+			float d2 = ridged(dp + vec2(0.0, 0.05));
+			vec2 g = vec2(d1 - d0, d2 - d0) / 0.05;
+			float k = 0.08 * rug * detail_fade;
+			nl = normalize(vec3(n_geo.x - g.x * k, n_geo.y, n_geo.z - g.y * k));
+		}
+
+		// ---------- siyasi katman / sinirlar / secim ----------
+		int pid = pid_at(uv);
+		vec4 own = owner_of(pid);
+		if (pid > 0) {
+			vec3 own_lin = pow(own.rgb, vec3(2.2));
+			vec3 pol = own_lin * (0.5 + 1.6 * lum0);
+			lcol = mix(lcol, pol, political_strength * own.a);
+		}
+
+		// sahip siniri (dinamik): komsu eyaletin sahibi farkliysa kalin cizgi
+		float owner_edge = 0.0;
+		if (pid > 0) {
+			vec2 ip3 = 3.0 / ids_px;
+			for (int k = 0; k < 4; k++) {
+				vec2 dir = vec2(1.0, 0.0);
+				if (k == 1) dir = vec2(-1.0, 0.0);
+				if (k == 2) dir = vec2(0.0, 1.0);
+				if (k == 3) dir = vec2(0.0, -1.0);
+				int q = pid_at(uv + dir * ip3);
+				if (q > 0 && q != pid) {
+					if (distance(owner_of(q).rgb, own.rgb) > 0.02) owner_edge = 1.0;
+				}
+			}
+		}
+		float pb = clamp(bd.r * prov_border_strength, 0.0, 1.0);
+		float cb = clamp(bd.g * owner_edge * country_border_strength, 0.0, 1.0);
+		lcol = mix(lcol, vec3(0.020, 0.018, 0.016), pb * 0.85);
+		lcol = mix(lcol, vec3(0.006, 0.005, 0.005), cb);
+
+		if (selected_id > 0 || hovered_id > 0) {
+			vec2 ip = 1.0 / ids_px;
+			float ow = clamp(cam_dist * 0.10, 1.2, 7.0);
+			float cov_s = 0.0;
+			float cov_h = 0.0;
+			for (int i = -1; i <= 1; i++) {
+				for (int j = -1; j <= 1; j++) {
+					int q = pid_at(uv + vec2(float(i), float(j)) * ip * ow);
+					cov_s += (q == selected_id) ? 1.0 : 0.0;
+					cov_h += (q == hovered_id) ? 1.0 : 0.0;
+				}
+			}
+			cov_s /= 9.0;
+			cov_h /= 9.0;
+			float edge_s = smoothstep(0.0, 0.3, cov_s) * (1.0 - smoothstep(0.7, 1.0, cov_s));
+			float edge_h = smoothstep(0.0, 0.3, cov_h) * (1.0 - smoothstep(0.7, 1.0, cov_h));
+			if (pid == selected_id) lcol = mix(lcol, vec3(1.0, 0.9, 0.6), 0.10);
+			if (pid == hovered_id) lcol = mix(lcol, vec3(1.0), 0.07);
+			emis += vec3(1.0, 0.78, 0.30) * edge_s * 2.2 + vec3(1.0, 0.92, 0.75) * edge_h * 0.9;
+		}
+	}
+
+	// ======================= DENIZ =======================
+	if (land_w < 0.999) {
+		float depth = max(-h, 0.0);
+		vec3 deep_c = vec3(0.004, 0.025, 0.07);
+		vec3 mid_c = vec3(0.01, 0.12, 0.20);
+		vec3 shallow_c = vec3(0.05, 0.38, 0.42);
+		float t_deep = smoothstep(0.0, 3500.0, depth);
+		wcol = mix(shallow_c, mid_c, smoothstep(0.0, 400.0, depth));
+		wcol = mix(wcol, deep_c, t_deep);
+		wcol = mix(wcol, alb * 0.9, 0.35 * (1.0 - t_deep));
+
+		// dalgalar
+		float amp = wave_strength * (1.0 - smoothstep(30.0, 90.0, cam_dist));
+		vec2 wp2 = wp * 1.6;
+		float w0 = wave_h(wp2, TIME);
+		float w1 = wave_h(wp2 + vec2(0.04, 0.0), TIME);
+		float w2 = wave_h(wp2 + vec2(0.0, 0.04), TIME);
+		nw = normalize(vec3(-(w1 - w0) / 0.04 * 0.03 * amp, 1.0, -(w2 - w0) / 0.04 * 0.03 * amp));
+
+		// kiyi: turkuaz bant + kopuk
+		float rs = clamp(cam_dist / 30.0, 0.6, 3.0);
+		vec2 px1 = 1.0 / ids_px;
+		float shore = 0.0;
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.785398;
+			vec2 dir = vec2(cos(a), sin(a));
+			shore += textureLod(borders_tex, uv + dir * px1 * 4.0 * rs, 0.0).b;
+			shore += textureLod(borders_tex, uv + dir * px1 * 10.0 * rs, 0.0).b;
+		}
+		shore /= 16.0;
+		float foam_n = fbm(wp * 6.0 + vec2(TIME * 0.08, 0.0));
+		float foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin(TIME * 1.1 + wp.x * 4.0));
+		wcol += vec3(0.02, 0.10, 0.09) * smoothstep(0.0, 0.5, shore);
+		wcol = mix(wcol, vec3(0.80, 0.90, 0.92), foam * 0.5 * (1.0 - smoothstep(40.0, 100.0, cam_dist)));
+	}
+
+	// ======================= BIRLESTIR =======================
+	float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+	float frame = mix(0.15, 1.0, smoothstep(0.0, 0.012, edge));
+	float cshade = 1.0 - shadow_c * cloud_shadow_strength;
+
+	vec3 col = mix(wcol, lcol, land_w);
+	vec3 n_world = normalize(mix(nw, nl, land_w));
+
+	ALBEDO = max(col, vec3(0.0)) * cshade * frame;
+	EMISSION = emis * land_w;
+	ROUGHNESS = mix(0.07, lrough, land_w);
+	SPECULAR = mix(0.6, 0.35, land_w);
+	METALLIC = 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
+}

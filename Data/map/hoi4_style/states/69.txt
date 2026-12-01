@@ -1,0 +1,5 @@
+id = 69
+name = "STP_State"
+owner = STP
+capital = 69
+provinces = { 69 }

@@ -1,0 +1,5 @@
+id = 162
+name = "SPM_State"
+owner = SPM
+capital = 162
+provinces = { 162 }

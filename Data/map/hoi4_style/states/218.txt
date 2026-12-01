@@ -1,0 +1,5 @@
+id = 218
+name = "BEL_State"
+owner = BEL
+capital = 218
+provinces = { 218 }

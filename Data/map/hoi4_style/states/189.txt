@@ -1,0 +1,5 @@
+id = 189
+name = "HRV_State"
+owner = HRV
+capital = 189
+provinces = { 189 }

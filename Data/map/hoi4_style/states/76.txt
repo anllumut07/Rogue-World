@@ -1,0 +1,5 @@
+id = 76
+name = "RUS_State"
+owner = RUS
+capital = 76
+provinces = { 76 }

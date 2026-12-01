@@ -1,0 +1,5 @@
+id = 165
+name = "BLM_State"
+owner = BLM
+capital = 165
+provinces = { 165 }

@@ -1,0 +1,5 @@
+id = 171
+name = "FJI_State"
+owner = FJI
+capital = 171
+provinces = { 171 }

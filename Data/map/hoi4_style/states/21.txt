@@ -1,0 +1,5 @@
+id = 21
+name = "PCN_State"
+owner = PCN
+capital = 21
+provinces = { 21 }

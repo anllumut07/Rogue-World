@@ -1,0 +1,5 @@
+id = 12
+name = "MNP_State"
+owner = MNP
+capital = 12
+provinces = { 12 }

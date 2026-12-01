@@ -1,0 +1,3 @@
+id = 8
+name = "Eastern_Europe"
+provinces = { 61 62 66 77 80 106 119 147 185 189 209 213 237 }

@@ -1,0 +1,5 @@
+id = 110
+name = "MEX_State"
+owner = MEX
+capital = 110
+provinces = { 110 }

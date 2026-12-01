@@ -1,0 +1,5 @@
+id = 133
+name = "KEN_State"
+owner = KEN
+capital = 133
+provinces = { 133 }

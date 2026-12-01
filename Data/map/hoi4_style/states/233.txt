@@ -1,0 +1,5 @@
+id = 233
+name = "ATG_State"
+owner = ATG
+capital = 233
+provinces = { 233 }

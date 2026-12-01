@@ -1,0 +1,5 @@
+id = 25
+name = "BMU_State"
+owner = BMU
+capital = 25
+provinces = { 25 }

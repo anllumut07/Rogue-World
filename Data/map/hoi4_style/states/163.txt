@@ -1,0 +1,5 @@
+id = 163
+name = "WLF_State"
+owner = WLF
+capital = 163
+provinces = { 163 }

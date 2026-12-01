@@ -1,0 +1,5 @@
+id = 48
+name = "CHE_State"
+owner = CHE
+capital = 48
+provinces = { 48 }

@@ -1,0 +1,5 @@
+id = 43
+name = "THA_State"
+owner = THA
+capital = 43
+provinces = { 43 }

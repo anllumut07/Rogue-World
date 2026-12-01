@@ -1,0 +1,5 @@
+id = 231
+name = "ARM_State"
+owner = ARM
+capital = 231
+provinces = { 231 }

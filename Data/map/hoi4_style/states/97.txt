@@ -1,0 +1,5 @@
+id = 97
+name = "NLD_State"
+owner = NLD
+capital = 97
+provinces = { 97 }

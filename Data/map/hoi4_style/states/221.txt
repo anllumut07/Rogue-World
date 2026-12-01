@@ -1,0 +1,5 @@
+id = 221
+name = "BGD_State"
+owner = BGD
+capital = 221
+provinces = { 221 }

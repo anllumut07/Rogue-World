@@ -1,0 +1,5 @@
+id = 88
+name = "OMN_State"
+owner = OMN
+capital = 88
+provinces = { 88 }

@@ -1,0 +1,5 @@
+id = 179
+name = "DOM_State"
+owner = DOM
+capital = 179
+provinces = { 179 }

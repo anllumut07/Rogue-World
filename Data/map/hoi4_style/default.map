@@ -1,0 +1,41 @@
+# Rogue World - HOI4 Style Map Configuration
+map_projection = { type = equirectangular }
+map_width = 5632
+map_height = 2048
+
+# Province data
+definition = "definition.csv"
+provinces = "provinces.png"
+terrain = "terrain.png"
+heightmap = "heightmap.png"
+paper = "paper.png"
+rivers = "rivers.png"
+
+# Adjacencies
+adjacencies = "adjacencies.csv"
+
+# Directories
+states = "states/"
+strategic_regions = "strategic_regions/"
+
+# Camera
+min_zoom = 0.1
+max_zoom = 10.0
+start_zoom = 1.0
+
+# Wrap
+horizontal_wrap = yes
+vertical_wrap = no
+
+# Terrain colors (RGBA 0-255)
+terrain_colors = {
+    ocean = { 26, 58, 92 }
+    plains = { 143, 168, 107 }
+    hills = { 168, 150, 107 }
+    mountains = { 158, 142, 130 }
+    desert = { 212, 184, 120 }
+    forest = { 90, 122, 74 }
+    jungle = { 45, 90, 45 }
+    marsh = { 122, 106, 74 }
+    urban = { 106, 106, 106 }
+}

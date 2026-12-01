@@ -1,0 +1,5 @@
+id = 42
+name = "TLS_State"
+owner = TLS
+capital = 42
+provinces = { 42 }

@@ -1,0 +1,5 @@
+id = 168
+name = "ATF_State"
+owner = ATF
+capital = 168
+provinces = { 168 }

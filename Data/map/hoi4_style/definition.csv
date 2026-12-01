@@ -1,0 +1,243 @@
+id;red;green;blue;name;is_water;is_coastal
+1;204;61;61;Zimbabwe;0;0
+2;45;229;99;Zambia;0;0
+3;127;20;204;Yemen;0;0
+4;229;209;68;Vietnam;0;0
+5;40;176;204;Venezuela;0;0
+6;229;22;134;Vatican;0;0
+7;96;204;61;Vanuatu;0;0
+8;53;45;229;Uzbekistan;0;0
+9;204;81;20;Uruguay;0;0
+10;68;229;169;Micronesia;0;0
+11;190;40;204;Marshall Is.;0;0
+12;186;229;22;N. Mariana Is.;0;0
+13;61;132;204;U.S. Virgin Is.;0;0
+14;229;45;83;Guam;0;0
+15;20;204;36;American Samoa;0;0
+16;129;68;229;Puerto Rico;0;0
+17;204;149;40;United States of America;0;0
+18;22;229;221;S. Geo. and the Is.;0;0
+19;204;61;167;Br. Indian Ocean Ter.;0;0
+20;129;229;45;Saint Helena;0;0
+21;20;50;204;Pitcairn Is.;0;0
+22;229;89;68;Anguilla;0;0
+23;40;204;109;Falkland Is.;0;0
+24;169;22;229;Cayman Is.;0;0
+25;203;204;61;Bermuda;0;0
+26;45;175;229;British Virgin Is.;0;0
+27;204;20;96;Turks and Caicos Is.;0;0
+28;88;229;68;Montserrat;0;0
+29;68;40;204;Jersey;0;0
+30;229;118;22;Guernsey;0;0
+31;61;204;168;Isle of Man;0;0
+32;229;45;221;United Kingdom;0;0
+33;142;204;20;United Arab Emirates;0;0
+34;68;128;229;Ukraine;0;0
+35;204;40;53;Uganda;0;0
+36;22;229;66;Turkmenistan;0;0
+37;133;61;204;Turkey;0;0
+38;229;192;45;Tunisia;0;0
+39;20;187;204;Trinidad and Tobago;0;0
+40;229;68;168;Tonga;0;0
+41;94;204;40;Togo;0;0
+42;22;30;229;Timor-Leste;0;0
+43;204;97;61;Thailand;0;0
+44;45;229;146;Tanzania;0;0
+45;174;20;204;Tajikistan;0;0
+46;208;229;68;Taiwan;0;0
+47;40;134;204;Syria;0;0
+48;229;22;81;Switzerland;0;0
+49;61;204;62;Sweden;0;0
+50;100;45;229;eSwatini;0;0
+51;204;128;20;Suriname;0;0
+52;68;229;210;S. Sudan;0;0
+53;204;40;175;Sudan;0;0
+54;133;229;22;Sri Lanka;0;0
+55;61;95;204;Spain;0;0
+56;229;54;45;South Korea;0;0
+57;20;204;82;South Africa;0;0
+58;170;68;229;Somalia;0;0
+59;204;191;40;Somaliland;0;0
+60;22;184;229;Solomon Is.;0;0
+61;204;61;131;Slovakia;0;0
+62;82;229;45;Slovenia;0;0
+63;37;20;204;Singapore;0;0
+64;229;130;68;Sierra Leone;0;0
+65;40;204;150;Seychelles;0;0
+66;222;22;229;Serbia;0;0
+67;167;204;61;Senegal;0;0
+68;45;128;229;Saudi Arabia;0;0
+69;204;20;49;São Tomé and Principe;0;0
+70;68;229;90;San Marino;0;0
+71;110;40;204;Samoa;0;0
+72;229;171;22;St. Vin. and Gren.;0;0
+73;61;202;204;Saint Lucia;0;0
+74;229;45;174;St. Kitts and Nevis;0;0
+75;95;204;20;Rwanda;0;0
+76;68;87;229;Russia;0;0
+77;204;69;40;Romania;0;0
+78;22;229;119;Qatar;0;0
+79;169;61;204;Portugal;0;0
+80;219;229;45;Poland;0;0
+81;20;140;204;Philippines;0;0
+82;229;68;127;Peru;0;0
+83;52;204;40;Paraguay;0;0
+84;68;22;229;Papua New Guinea;0;0
+85;204;134;61;Panama;0;0
+86;45;229;193;Palau;0;0
+87;204;20;186;Pakistan;0;0
+88;167;229;68;Oman;0;0
+89;40;93;204;Norway;0;0
+90;229;22;29;North Korea;0;0
+91;61;204;98;Nigeria;0;0
+92;147;45;229;Niger;0;0
+93;204;175;20;Nicaragua;0;0
+94;68;207;229;New Zealand;0;0
+95;204;40;133;Niue;0;0
+96;80;229;22;Cook Is.;0;0
+97;63;61;204;Netherlands;0;0
+98;229;101;45;Aruba;0;0
+99;20;204;129;Curaçao;0;0
+100;211;68;229;Nepal;0;0
+101;174;204;40;Nauru;0;0
+102;22;132;229;Namibia;0;0
+103;204;61;94;Mozambique;0;0
+104;45;229;56;Morocco;0;0
+105;84;20;204;W. Sahara;0;0
+106;229;171;68;Montenegro;0;0
+107;40;204;192;Mongolia;0;0
+108;229;22;183;Moldova;0;0
+109;130;204;61;Monaco;0;0
+110;45;81;229;Mexico;0;0
+111;204;38;20;Mauritius;0;0
+112;68;229;131;Mauritania;0;0
+113;152;40;204;Malta;0;0
+114;229;224;22;Mali;0;0
+115;61;166;204;Maldives;0;0
+116;229;45;127;Malaysia;0;0
+117;48;204;20;Malawi;0;0
+118;91;68;229;Madagascar;0;0
+119;204;111;40;North Macedonia;0;0
+120;22;229;172;Luxembourg;0;0
+121;204;61;201;Lithuania;0;0
+122;172;229;45;Liechtenstein;0;0
+123;20;93;204;Libya;0;0
+124;229;68;86;Liberia;0;0
+125;40;204;70;Lesotho;0;0
+126;121;22;229;Lebanon;0;0
+127;204;170;61;Latvia;0;0
+128;45;218;229;Laos;0;0
+129;204;20;139;Kyrgyzstan;0;0
+130;126;229;68;Kuwait;0;0
+131;40;51;204;Kosovo;0;0
+132;229;69;22;Kiribati;0;0
+133;61;204;135;Kenya;0;0
+134;194;45;229;Kazakhstan;0;0
+135;185;204;20;Jordan;0;0
+136;68;166;229;Japan;0;0
+137;204;40;92;Jamaica;0;0
+138;27;229;22;Italy;0;0
+139;99;61;204;Israel;0;0
+140;229;148;45;Palestine;0;0
+141;20;204;176;Ireland;0;0
+142;229;68;206;Iraq;0;0
+143;132;204;40;Iran;0;0
+144;22;79;229;Indonesia;0;0
+145;204;63;61;India;0;0
+146;45;229;102;Iceland;0;0
+147;131;20;204;Hungary;0;0
+148;229;212;68;Honduras;0;0
+149;40;173;204;Haiti;0;0
+150;229;22;130;Guyana;0;0
+151;94;204;61;Guinea-Bissau;0;0
+152;57;45;229;Guinea;0;0
+153;204;85;20;Guatemala;0;0
+154;68;229;172;Grenada;0;0
+155;193;40;204;Greece;0;0
+156;182;229;22;Ghana;0;0
+157;61;129;204;Germany;0;0
+158;229;45;80;Georgia;0;0
+159;20;204;39;Gambia;0;0
+160;132;68;229;Gabon;0;0
+161;204;153;40;France;0;0
+162;22;229;225;St. Pierre and Miquelon;0;0
+163;204;61;165;Wallis and Futuna Is.;0;0
+164;126;229;45;St-Martin;0;0
+165;20;46;204;St-Barthélemy;0;0
+166;229;92;68;Fr. Polynesia;0;0
+167;40;204;112;New Caledonia;0;0
+168;173;22;229;Fr. S. Antarctic Lands;0;0
+169;200;204;61;Åland;0;0
+170;45;171;229;Finland;0;0
+171;204;20;92;Fiji;0;0
+172;85;229;68;Ethiopia;0;0
+173;71;40;204;Estonia;0;0
+174;229;122;22;Eritrea;0;0
+175;61;204;171;Eq. Guinea;0;0
+176;229;45;217;El Salvador;0;0
+177;138;204;20;Egypt;0;0
+178;68;125;229;Ecuador;0;0
+179;204;40;50;Dominican Rep.;0;0
+180;22;229;70;Dominica;0;0
+181;136;61;204;Djibouti;0;0
+182;229;195;45;Greenland;0;0
+183;20;184;204;Faeroe Is.;0;0
+184;229;68;165;Denmark;0;0
+185;91;204;40;Czechia;0;0
+186;22;26;229;N. Cyprus;0;0
+187;204;100;61;Cyprus;0;0
+188;45;229;149;Cuba;0;0
+189;178;20;204;Croatia;0;0
+190;205;229;68;Côte d'Ivoire;0;0
+191;40;131;204;Costa Rica;0;0
+192;229;22;77;Dem. Rep. Congo;0;0
+193;61;204;64;Congo;0;0
+194;104;45;229;Comoros;0;0
+195;204;132;20;Colombia;0;0
+196;68;229;213;China;0;0
+197;204;40;172;Macao;0;0
+198;129;229;22;Hong Kong;0;0
+199;61;93;204;Chile;0;0
+200;229;58;45;Chad;0;0
+201;20;204;86;Central African Rep.;0;0
+202;173;68;229;Cabo Verde;0;0
+203;204;194;40;Canada;0;0
+204;22;180;229;Cameroon;0;0
+205;204;61;128;Cambodia;0;0
+206;79;229;45;Myanmar;0;0
+207;40;20;204;Burundi;0;0
+208;229;133;68;Burkina Faso;0;0
+209;40;204;154;Bulgaria;0;0
+210;226;22;229;Brunei;0;0
+211;164;204;61;Brazil;0;0
+212;45;124;229;Botswana;0;0
+213;204;20;45;Bosnia and Herz.;0;0
+214;68;229;93;Bolivia;0;0
+215;113;40;204;Bhutan;0;0
+216;229;175;22;Benin;0;0
+217;61;199;204;Belize;0;0
+218;229;45;170;Belgium;0;0
+219;91;204;20;Belarus;0;0
+220;68;84;229;Barbados;0;0
+221;204;72;40;Bangladesh;0;0
+222;22;229;123;Bahrain;0;0
+223;172;61;204;Bahamas;0;0
+224;216;229;45;Azerbaijan;0;0
+225;20;137;204;Austria;0;0
+226;229;68;124;Australia;0;0
+227;49;204;40;Indian Ocean Ter.;0;0
+228;72;22;229;Heard I. and McDonald Is.;0;0
+229;204;136;61;Norfolk Island;0;0
+230;45;229;196;Ashmore and Cartier Is.;0;0
+231;204;20;183;Armenia;0;0
+232;164;229;68;Argentina;0;0
+233;40;90;204;Antigua and Barb.;0;0
+234;229;22;25;Angola;0;0
+235;61;204;101;Andorra;0;0
+236;151;45;229;Algeria;0;0
+237;204;179;20;Albania;0;0
+238;68;204;229;Afghanistan;0;0
+239;204;40;130;Siachen Glacier;0;0
+240;76;229;22;Antarctica;0;0
+241;65;61;204;Sint Maarten;0;0
+242;229;105;45;Tuvalu;0;0

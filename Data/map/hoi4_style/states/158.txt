@@ -1,0 +1,5 @@
+id = 158
+name = "GEO_State"
+owner = GEO
+capital = 158
+provinces = { 158 }

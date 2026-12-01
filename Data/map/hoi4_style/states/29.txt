@@ -1,0 +1,5 @@
+id = 29
+name = "JEY_State"
+owner = JEY
+capital = 29
+provinces = { 29 }

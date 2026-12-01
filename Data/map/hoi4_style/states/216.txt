@@ -1,0 +1,5 @@
+id = 216
+name = "BEN_State"
+owner = BEN
+capital = 216
+provinces = { 216 }

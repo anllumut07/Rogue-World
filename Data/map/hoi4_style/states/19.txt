@@ -1,0 +1,5 @@
+id = 19
+name = "IOT_State"
+owner = IOT
+capital = 19
+provinces = { 19 }

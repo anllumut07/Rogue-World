@@ -1,0 +1,3 @@
+id = 15
+name = "East_Africa"
+provinces = { 35 44 53 58 75 133 172 174 181 194 207 }

@@ -1,0 +1,5 @@
+id = 170
+name = "FIN_State"
+owner = FIN
+capital = 170
+provinces = { 170 }

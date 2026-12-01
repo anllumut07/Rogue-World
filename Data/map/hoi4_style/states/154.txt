@@ -1,0 +1,5 @@
+id = 154
+name = "GRD_State"
+owner = GRD
+capital = 154
+provinces = { 154 }

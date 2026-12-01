@@ -1,0 +1,5 @@
+id = 59
+name = "SOL_State"
+owner = SOL
+capital = 59
+provinces = { 59 }

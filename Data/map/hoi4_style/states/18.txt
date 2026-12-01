@@ -1,0 +1,5 @@
+id = 18
+name = "SGS_State"
+owner = SGS
+capital = 18
+provinces = { 18 }

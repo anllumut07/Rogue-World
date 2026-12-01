@@ -1,0 +1,5 @@
+id = 109
+name = "MCO_State"
+owner = MCO
+capital = 109
+provinces = { 109 }

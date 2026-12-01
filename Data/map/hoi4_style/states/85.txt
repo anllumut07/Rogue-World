@@ -1,0 +1,5 @@
+id = 85
+name = "PAN_State"
+owner = PAN
+capital = 85
+provinces = { 85 }

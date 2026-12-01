@@ -1,0 +1,5 @@
+id = 149
+name = "HTI_State"
+owner = HTI
+capital = 149
+provinces = { 149 }

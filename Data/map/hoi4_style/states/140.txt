@@ -1,0 +1,5 @@
+id = 140
+name = "PSX_State"
+owner = PSX
+capital = 140
+provinces = { 140 }

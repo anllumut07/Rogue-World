@@ -1,0 +1,5 @@
+id = 127
+name = "LVA_State"
+owner = LVA
+capital = 127
+provinces = { 127 }

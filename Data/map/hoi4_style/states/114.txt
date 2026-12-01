@@ -1,0 +1,5 @@
+id = 114
+name = "MLI_State"
+owner = MLI
+capital = 114
+provinces = { 114 }

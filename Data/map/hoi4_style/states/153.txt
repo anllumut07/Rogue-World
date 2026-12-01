@@ -1,0 +1,5 @@
+id = 153
+name = "GTM_State"
+owner = GTM
+capital = 153
+provinces = { 153 }

@@ -1,0 +1,5 @@
+id = 146
+name = "ISL_State"
+owner = ISL
+capital = 146
+provinces = { 146 }

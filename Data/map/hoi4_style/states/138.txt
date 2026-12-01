@@ -1,0 +1,5 @@
+id = 138
+name = "ITA_State"
+owner = ITA
+capital = 138
+provinces = { 138 }

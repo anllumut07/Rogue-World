@@ -1,0 +1,5 @@
+id = 13
+name = "VIR_State"
+owner = VIR
+capital = 13
+provinces = { 13 }

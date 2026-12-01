@@ -1,0 +1,5 @@
+id = 167
+name = "NCL_State"
+owner = NCL
+capital = 167
+provinces = { 167 }

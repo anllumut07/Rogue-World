@@ -1,0 +1,5 @@
+id = 93
+name = "NIC_State"
+owner = NIC
+capital = 93
+provinces = { 93 }

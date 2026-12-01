@@ -1,0 +1,5 @@
+id = 202
+name = "CPV_State"
+owner = CPV
+capital = 202
+provinces = { 202 }

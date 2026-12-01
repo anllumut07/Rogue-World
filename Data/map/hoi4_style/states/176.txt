@@ -1,0 +1,5 @@
+id = 176
+name = "SLV_State"
+owner = SLV
+capital = 176
+provinces = { 176 }

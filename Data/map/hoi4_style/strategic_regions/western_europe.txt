@@ -1,0 +1,3 @@
+id = 5
+name = "Western_Europe"
+provinces = { 32 48 97 120 141 157 161 218 225 }

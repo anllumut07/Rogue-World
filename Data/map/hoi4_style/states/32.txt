@@ -1,0 +1,5 @@
+id = 32
+name = "GBR_State"
+owner = GBR
+capital = 32
+provinces = { 32 }

@@ -1,0 +1,5 @@
+id = 8
+name = "UZB_State"
+owner = UZB
+capital = 8
+provinces = { 8 }

@@ -1,0 +1,5 @@
+id = 234
+name = "AGO_State"
+owner = AGO
+capital = 234
+provinces = { 234 }

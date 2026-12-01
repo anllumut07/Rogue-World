@@ -1,0 +1,5 @@
+id = 137
+name = "JAM_State"
+owner = JAM
+capital = 137
+provinces = { 137 }

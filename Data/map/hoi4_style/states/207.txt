@@ -1,0 +1,5 @@
+id = 207
+name = "BDI_State"
+owner = BDI
+capital = 207
+provinces = { 207 }

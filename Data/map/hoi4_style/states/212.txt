@@ -1,0 +1,5 @@
+id = 212
+name = "BWA_State"
+owner = BWA
+capital = 212
+provinces = { 212 }

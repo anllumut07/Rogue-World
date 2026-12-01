@@ -1,0 +1,5 @@
+id = 51
+name = "SUR_State"
+owner = SUR
+capital = 51
+provinces = { 51 }

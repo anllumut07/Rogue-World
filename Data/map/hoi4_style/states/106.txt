@@ -1,0 +1,5 @@
+id = 106
+name = "MNE_State"
+owner = MNE
+capital = 106
+provinces = { 106 }

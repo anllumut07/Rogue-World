@@ -1,0 +1,5 @@
+id = 193
+name = "COG_State"
+owner = COG
+capital = 193
+provinces = { 193 }

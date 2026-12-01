@@ -1,0 +1,5 @@
+id = 72
+name = "VCT_State"
+owner = VCT
+capital = 72
+provinces = { 72 }

@@ -1,0 +1,5 @@
+id = 173
+name = "EST_State"
+owner = EST
+capital = 173
+provinces = { 173 }

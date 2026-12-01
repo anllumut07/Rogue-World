@@ -1,0 +1,5 @@
+id = 118
+name = "MDG_State"
+owner = MDG
+capital = 118
+provinces = { 118 }

@@ -1,0 +1,5 @@
+id = 144
+name = "IDN_State"
+owner = IDN
+capital = 144
+provinces = { 144 }

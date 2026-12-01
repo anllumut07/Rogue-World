@@ -1,0 +1,5 @@
+id = 73
+name = "LCA_State"
+owner = LCA
+capital = 73
+provinces = { 73 }

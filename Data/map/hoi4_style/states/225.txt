@@ -1,0 +1,5 @@
+id = 225
+name = "AUT_State"
+owner = AUT
+capital = 225
+provinces = { 225 }

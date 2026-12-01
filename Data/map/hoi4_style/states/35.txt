@@ -1,0 +1,5 @@
+id = 35
+name = "UGA_State"
+owner = UGA
+capital = 35
+provinces = { 35 }

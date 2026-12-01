@@ -1,0 +1,5 @@
+id = 52
+name = "SDS_State"
+owner = SDS
+capital = 52
+provinces = { 52 }

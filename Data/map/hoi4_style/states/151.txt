@@ -1,0 +1,5 @@
+id = 151
+name = "GNB_State"
+owner = GNB
+capital = 151
+provinces = { 151 }

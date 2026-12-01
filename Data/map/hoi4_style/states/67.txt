@@ -1,0 +1,5 @@
+id = 67
+name = "SEN_State"
+owner = SEN
+capital = 67
+provinces = { 67 }

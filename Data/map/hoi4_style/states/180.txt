@@ -1,0 +1,5 @@
+id = 180
+name = "DMA_State"
+owner = DMA
+capital = 180
+provinces = { 180 }

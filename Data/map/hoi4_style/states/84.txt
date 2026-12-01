@@ -1,0 +1,5 @@
+id = 84
+name = "PNG_State"
+owner = PNG
+capital = 84
+provinces = { 84 }

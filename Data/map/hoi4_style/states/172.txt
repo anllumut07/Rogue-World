@@ -1,0 +1,5 @@
+id = 172
+name = "ETH_State"
+owner = ETH
+capital = 172
+provinces = { 172 }

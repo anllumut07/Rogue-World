@@ -1,0 +1,5 @@
+id = 206
+name = "MMR_State"
+owner = MMR
+capital = 206
+provinces = { 206 }

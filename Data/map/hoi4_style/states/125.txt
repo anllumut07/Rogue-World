@@ -1,0 +1,5 @@
+id = 125
+name = "LSO_State"
+owner = LSO
+capital = 125
+provinces = { 125 }

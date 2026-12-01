@@ -68,3 +68,10 @@ tools/map_data/__pycache__/
 
 # Map textures — large binary assets (generated at runtime, not committed)
 Assets/map_textures/
+
+# world_map — generated data, cache, and venv (large, not committed)
+world_map/data/*.bin
+world_map/tools/cache/
+world_map/tools/.venv/
+world_map/tools/__pycache__/
+world_map/tools/*.pyc

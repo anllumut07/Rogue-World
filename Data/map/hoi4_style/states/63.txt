@@ -1,0 +1,5 @@
+id = 63
+name = "SGP_State"
+owner = SGP
+capital = 63
+provinces = { 63 }

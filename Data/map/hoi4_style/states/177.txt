@@ -1,0 +1,5 @@
+id = 177
+name = "EGY_State"
+owner = EGY
+capital = 177
+provinces = { 177 }

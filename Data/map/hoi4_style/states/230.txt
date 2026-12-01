@@ -1,0 +1,5 @@
+id = 230
+name = "ATC_State"
+owner = ATC
+capital = 230
+provinces = { 230 }

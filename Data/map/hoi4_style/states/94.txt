@@ -1,0 +1,5 @@
+id = 94
+name = "NZL_State"
+owner = NZL
+capital = 94
+provinces = { 94 }

@@ -1,0 +1,5 @@
+id = 117
+name = "MWI_State"
+owner = MWI
+capital = 117
+provinces = { 117 }

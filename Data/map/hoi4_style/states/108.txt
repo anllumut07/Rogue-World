@@ -1,0 +1,5 @@
+id = 108
+name = "MDA_State"
+owner = MDA
+capital = 108
+provinces = { 108 }

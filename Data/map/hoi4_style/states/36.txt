@@ -1,0 +1,5 @@
+id = 36
+name = "TKM_State"
+owner = TKM
+capital = 36
+provinces = { 36 }

@@ -1,0 +1,5 @@
+id = 169
+name = "ALD_State"
+owner = ALD
+capital = 169
+provinces = { 169 }

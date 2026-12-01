@@ -1,0 +1,5 @@
+id = 6
+name = "VAT_State"
+owner = VAT
+capital = 6
+provinces = { 6 }

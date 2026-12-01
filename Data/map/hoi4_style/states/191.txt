@@ -1,0 +1,5 @@
+id = 191
+name = "CRI_State"
+owner = CRI
+capital = 191
+provinces = { 191 }

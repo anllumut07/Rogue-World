@@ -1,0 +1,5 @@
+id = 197
+name = "MAC_State"
+owner = MAC
+capital = 197
+provinces = { 197 }

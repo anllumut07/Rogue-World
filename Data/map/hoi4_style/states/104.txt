@@ -1,0 +1,5 @@
+id = 104
+name = "MAR_State"
+owner = MAR
+capital = 104
+provinces = { 104 }

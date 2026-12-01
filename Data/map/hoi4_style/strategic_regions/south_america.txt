@@ -1,0 +1,3 @@
+id = 4
+name = "South_America"
+provinces = { 5 9 51 82 83 150 178 195 199 211 214 232 }

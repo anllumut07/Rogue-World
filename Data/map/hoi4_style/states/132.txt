@@ -1,0 +1,5 @@
+id = 132
+name = "KIR_State"
+owner = KIR
+capital = 132
+provinces = { 132 }

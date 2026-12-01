@@ -1,0 +1,3 @@
+id = 6
+name = "Southern_Europe"
+provinces = { 55 79 113 138 155 187 }

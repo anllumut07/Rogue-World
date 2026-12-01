@@ -1,0 +1,5 @@
+id = 196
+name = "CHN_State"
+owner = CHN
+capital = 196
+provinces = { 196 }

@@ -1,0 +1,5 @@
+id = 101
+name = "NRU_State"
+owner = NRU
+capital = 101
+provinces = { 101 }

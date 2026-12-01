@@ -1,0 +1,5 @@
+id = 201
+name = "CAF_State"
+owner = CAF
+capital = 201
+provinces = { 201 }

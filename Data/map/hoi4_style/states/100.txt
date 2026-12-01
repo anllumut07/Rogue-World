@@ -1,0 +1,5 @@
+id = 100
+name = "NPL_State"
+owner = NPL
+capital = 100
+provinces = { 100 }

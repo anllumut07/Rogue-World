@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://2na1j7ivtoqr"
+
+[deps]
+
+files=["res://Data/map/hoi4_style/adjacencies.neighbor.translation", "res://Data/map/hoi4_style/adjacencies.type.translation"]
+
+source_file="res://Data/map/hoi4_style/adjacencies.csv"
+dest_files=["res://Data/map/hoi4_style/adjacencies.neighbor.translation", "res://Data/map/hoi4_style/adjacencies.type.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

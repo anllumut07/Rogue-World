@@ -1,0 +1,5 @@
+id = 240
+name = "ATA_State"
+owner = ATA
+capital = 240
+provinces = { 240 }

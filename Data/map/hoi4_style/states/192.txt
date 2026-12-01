@@ -1,0 +1,5 @@
+id = 192
+name = "COD_State"
+owner = COD
+capital = 192
+provinces = { 192 }

@@ -1,0 +1,3 @@
+id = 18
+name = "Southeast_Asia"
+provinces = { 4 42 43 63 81 116 128 144 205 206 210 }

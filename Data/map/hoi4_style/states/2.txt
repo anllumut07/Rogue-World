@@ -1,0 +1,5 @@
+id = 2
+name = "ZMB_State"
+owner = ZMB
+capital = 2
+provinces = { 2 }

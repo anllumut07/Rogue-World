@@ -1,0 +1,5 @@
+id = 22
+name = "AIA_State"
+owner = AIA
+capital = 22
+provinces = { 22 }

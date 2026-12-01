@@ -1,0 +1,5 @@
+id = 235
+name = "AND_State"
+owner = AND
+capital = 235
+provinces = { 235 }

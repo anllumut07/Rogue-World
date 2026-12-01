@@ -1,0 +1,5 @@
+id = 152
+name = "GIN_State"
+owner = GIN
+capital = 152
+provinces = { 152 }

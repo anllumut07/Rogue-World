@@ -1,0 +1,5 @@
+id = 119
+name = "MKD_State"
+owner = MKD
+capital = 119
+provinces = { 119 }

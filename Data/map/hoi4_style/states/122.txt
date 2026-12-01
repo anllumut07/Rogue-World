@@ -1,0 +1,5 @@
+id = 122
+name = "LIE_State"
+owner = LIE
+capital = 122
+provinces = { 122 }

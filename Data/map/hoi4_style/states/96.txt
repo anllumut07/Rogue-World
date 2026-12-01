@@ -1,0 +1,5 @@
+id = 96
+name = "COK_State"
+owner = COK
+capital = 96
+provinces = { 96 }

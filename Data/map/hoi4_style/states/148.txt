@@ -1,0 +1,5 @@
+id = 148
+name = "HND_State"
+owner = HND
+capital = 148
+provinces = { 148 }

@@ -1,0 +1,5 @@
+id = 56
+name = "KOR_State"
+owner = KOR
+capital = 56
+provinces = { 56 }

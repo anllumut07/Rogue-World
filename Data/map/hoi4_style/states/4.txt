@@ -1,0 +1,5 @@
+id = 4
+name = "VNM_State"
+owner = VNM
+capital = 4
+provinces = { 4 }

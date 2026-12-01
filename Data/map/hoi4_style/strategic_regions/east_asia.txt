@@ -1,0 +1,3 @@
+id = 19
+name = "East_Asia"
+provinces = { 46 56 90 107 136 196 }

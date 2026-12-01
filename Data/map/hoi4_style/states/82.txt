@@ -1,0 +1,5 @@
+id = 82
+name = "PER_State"
+owner = PER
+capital = 82
+provinces = { 82 }

@@ -1,0 +1,5 @@
+id = 200
+name = "TCD_State"
+owner = TCD
+capital = 200
+provinces = { 200 }

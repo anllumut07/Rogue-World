@@ -1,0 +1,5 @@
+id = 128
+name = "LAO_State"
+owner = LAO
+capital = 128
+provinces = { 128 }

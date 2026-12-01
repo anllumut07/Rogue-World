@@ -1,0 +1,5 @@
+id = 213
+name = "BIH_State"
+owner = BIH
+capital = 213
+provinces = { 213 }

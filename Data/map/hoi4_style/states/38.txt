@@ -1,0 +1,5 @@
+id = 38
+name = "TUN_State"
+owner = TUN
+capital = 38
+provinces = { 38 }

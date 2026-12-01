@@ -56,6 +56,8 @@ public partial class MiniMapPanel : CanvasLayer
         public Color FillColor { get; set; }
     }
 
+    private bool _isInitialized = false;
+
     public override void _Ready()
     {
         Layer = LayerId;
@@ -69,9 +71,13 @@ public partial class MiniMapPanel : CanvasLayer
         }
         else
         {
-            GD.PrintErr("[MiniMapPanel] No map provider available! WorldMapHoI4 not found.");
+            GD.Print("[MiniMapPanel] No MapViewHOI4 provider available (world_map may be active). MiniMap disabled.");
+            ProcessMode = ProcessModeEnum.Disabled;
+            Visible = false;
             return;
         }
+
+        _isInitialized = true;
 
         // Kök: pencereyi kaplayan, girdiyi geçiren katman (sürüklemenin kaybolmaması için).
         var root = new Control
@@ -108,6 +114,7 @@ public partial class MiniMapPanel : CanvasLayer
 
     public override void _ExitTree()
     {
+        if (!_isInitialized) return;
         GetTree().Root.SizeChanged -= MarkDirty;
     }
 
@@ -137,6 +144,8 @@ public partial class MiniMapPanel : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (!_isInitialized) return;
+
         // Yalnızca kamera/zoom/pencere değiştiğinde yeniden çiz (eskiden her kare).
         var wm = WorldMapV5.Instance;
         var cam = wm?.Camera;

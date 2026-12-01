@@ -1,0 +1,5 @@
+id = 55
+name = "ESP_State"
+owner = ESP
+capital = 55
+provinces = { 55 }

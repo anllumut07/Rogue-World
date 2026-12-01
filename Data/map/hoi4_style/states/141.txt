@@ -1,0 +1,5 @@
+id = 141
+name = "IRL_State"
+owner = IRL
+capital = 141
+provinces = { 141 }

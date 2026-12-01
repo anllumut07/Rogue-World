@@ -1,0 +1,5 @@
+id = 136
+name = "JPN_State"
+owner = JPN
+capital = 136
+provinces = { 136 }

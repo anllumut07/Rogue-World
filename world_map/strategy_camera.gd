@@ -1,18 +1,21 @@
 extends Node3D
 ## Strateji kamerası: WASD/oklar = kaydır, fare tekerleği = yakınlaştır (imlece doğru),
 ## orta/sağ tuş sürükle = kaydır, SHIFT = hızlı.
+## MacBook trackpad: pinch (büyüteç) ile zoom, iki parmak sürükleme ile pan
 
 @export var min_distance: float = 4.0
 @export var max_distance: float = 135.0
 @export var pan_speed: float = 1.0
 @export var smooth: float = 9.0
 @export var edge_scroll: bool = false
+@export var wrap_world: bool = true  # Dünya sarmalansın (kuzey-güney sınırında dur, doğu-batı sarmalansın)
 
 var bounds: Vector2 = Vector2(100.0, 50.0)
 var camera: Camera3D
 var distance: float = 100.0
 var target_distance: float = 100.0
 var target_pos: Vector3 = Vector3.ZERO
+var _pinch_start_distance: float = 0.0
 
 
 func _ready() -> void:
@@ -66,11 +69,18 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Mouse wheel zoom
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(0.85, event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(1.0 / 0.85, event.position)
+	# MacBook trackpad pinch zoom (Godot 4.3: InputEventPanGesture with zoom)
+	elif event is InputEventPanGesture:
+		if event.zoom != 0.0:
+			var factor: float = 1.0 / (1.0 + event.zoom * 0.5)
+			_zoom(factor, event.position)
+	# Mouse drag pan (middle/right button)
 	elif event is InputEventMouseMotion:
 		if event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT):
 			var k := distance * 0.0017
@@ -99,8 +109,16 @@ func _zoom(factor: float, mouse_pos: Vector2) -> void:
 
 
 func _clamp_target() -> void:
-	target_pos.x = clampf(target_pos.x, -bounds.x, bounds.x)
+	# Z (kuzey-güney) sınırla - kutuplar
 	target_pos.z = clampf(target_pos.z, -bounds.y, bounds.y)
+
+	if wrap_world:
+		# X (doğu-batı) sarmalayın - dünya yuvarlaktır
+		var world_w := bounds.x * 2.0
+		target_pos.x = fposmod(target_pos.x + bounds.x, world_w) - bounds.x
+	else:
+		target_pos.x = clampf(target_pos.x, -bounds.x, bounds.x)
+
 	target_pos.y = 0.0
 
 

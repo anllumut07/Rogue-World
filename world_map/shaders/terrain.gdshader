@@ -2,11 +2,11 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // ===================== Veri dokulari =====================
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D height_tex : filter_linear, repeat_disable;            // metre (half float)
-uniform sampler2D borders_tex : filter_linear_mipmap, repeat_disable;    // R ince sinir, G kalin sinir, B kara maskesi
-uniform sampler2D ids_tex : filter_nearest, repeat_disable;              // RG8 eyalet id
-uniform sampler2D owner_tex : filter_nearest, repeat_disable;            // (N+1)x1 RGBA8 sahip rengi
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D height_tex : filter_linear, repeat_enable;             // metre (half float)
+uniform sampler2D borders_tex : filter_linear_mipmap, repeat_enable;     // R ince sinir, G kalin sinir, B kara maskesi
+uniform sampler2D ids_tex : filter_nearest, repeat_enable;               // RG8 eyalet id
+uniform sampler2D owner_tex : filter_nearest, repeat_disable;            // (N+1)x1 RGBA8 sahip rengi (1D, no wrap)
 
 // ===================== Harita olcegi =====================
 uniform vec2 world_size = vec2(216.0, 85.2);
@@ -111,7 +111,8 @@ vec4 owner_of(int id) {
 }
 
 void vertex() {
-	vec2 uv = vec2(VERTEX.x / world_size.x + 0.5, VERTEX.z / world_size.y + 0.5);
+	// UV wraps on X (world wraps east-west), clamps on Z (poles)
+	vec2 uv = vec2(fract(VERTEX.x / world_size.x + 1.5), VERTEX.z / world_size.y + 0.5);
 	v_uv = uv;
 	float h = max(height_m(uv), 0.0);
 	VERTEX.y = h * units_per_meter;

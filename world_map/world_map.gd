@@ -241,8 +241,11 @@ func _load_and_build() -> void:
 	world_size = Vector2(360.0, span) * units_per_degree
 	units_per_meter = elevation_exaggeration * units_per_degree / 111320.0
 
-	_cam.bounds = world_size * 0.5
-	_cam.max_distance = world_size.x * 0.62
+	# Mesh is 3x wider (X wraps), 2x taller (Z clamps at poles)
+	var mesh_w := world_size.x * 3.0
+	var mesh_h := world_size.y * 2.0
+	_cam.bounds = Vector2(mesh_w * 0.5, mesh_h * 0.5)
+	_cam.max_distance = mesh_w * 0.35  # Zoom out further with larger mesh
 	var start := lonlat_to_world_flat(start_lon, start_lat)
 	_cam.target_pos = start
 	_cam.position = start
@@ -272,14 +275,17 @@ func _load_and_build() -> void:
 
 
 func _build_terrain() -> void:
+	# Mesh 3x wider in X for world wrapping, 2x taller in Z for zoom-out
+	var mesh_w := world_size.x * 3.0
+	var mesh_h := world_size.y * 2.0
 	var mesh := PlaneMesh.new()
-	mesh.size = world_size
-	mesh.subdivide_width = mesh_columns - 1
-	var rows := int(round(float(mesh_columns) * world_size.y / world_size.x))
+	mesh.size = Vector2(mesh_w, mesh_h)
+	mesh.subdivide_width = mesh_columns * 3 - 1
+	var rows := int(round(float(mesh_columns) * mesh_h / mesh_w))
 	mesh.subdivide_depth = maxi(rows - 1, 1)
 	var max_h_units := maxf(float(_data.meta["elev_max"]), 100.0) * units_per_meter
-	mesh.custom_aabb = AABB(Vector3(-world_size.x * 0.5, -1.0, -world_size.y * 0.5),
-		Vector3(world_size.x, max_h_units + 3.0, world_size.y))
+	mesh.custom_aabb = AABB(Vector3(-mesh_w * 0.5, -1.0, -mesh_h * 0.5),
+		Vector3(mesh_w, max_h_units + 3.0, mesh_h))
 
 	_mat = ShaderMaterial.new()
 	_mat.shader = load(_base_dir + "/shaders/terrain.gdshader")
@@ -311,7 +317,10 @@ func _build_terrain() -> void:
 
 func _build_clouds() -> void:
 	var mesh := PlaneMesh.new()
-	mesh.size = world_size
+	mesh.size = Vector2(world_size.x * 3.0, world_size.y)  # 3x wider for X wrapping
+	# Lower subdivisions for clouds (optimization - clouds don't need high detail)
+	mesh.subdivide_width = 64
+	mesh.subdivide_depth = 32
 	_cloud_mat = ShaderMaterial.new()
 	_cloud_mat.shader = load(_base_dir + "/shaders/clouds.gdshader")
 	_cloud_mat.set_shader_parameter("world_size", world_size)

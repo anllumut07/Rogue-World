@@ -48,7 +48,8 @@ float cloud_shape(vec2 uv, float t) {
 }
 
 void vertex() {
-	v_uv = vec2(VERTEX.x / world_size.x + 0.5, VERTEX.z / world_size.y + 0.5);
+	// UV wraps on X (world wraps east-west)
+	v_uv = vec2(fract(VERTEX.x / world_size.x + 1.5), VERTEX.z / world_size.y + 0.5);
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

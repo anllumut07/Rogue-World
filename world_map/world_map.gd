@@ -18,7 +18,7 @@ signal province_owner_changed(province_id: int, country_id: int)
 @export_group("Dunya")
 @export var units_per_degree: float = 0.6               # 360 derece = 216 birim
 @export var elevation_exaggeration: float = 14.0        # dag yuksekligi abartisi
-@export var mesh_columns: int = 1536                    # zayif ekran karti: 1024, guclu: 2048
+@export var mesh_columns: int = 768                     # zayif ekran karti: 512, orta: 768, guclu: 1024
 @export_group("Gorunum")
 @export_range(0.0, 360.0, 1.0) var sun_azimuth_deg: float = 315.0
 @export_range(10.0, 80.0, 1.0) var sun_elevation_deg: float = 42.0

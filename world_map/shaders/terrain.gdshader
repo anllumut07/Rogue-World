@@ -125,22 +125,101 @@ void fragment() {
 	float cam_dist = distance(cam, v_world);
 
 	vec4 bd = texture(borders_tex, uv);
-	vec3 alb = texture(albedo_tex, uv).rgb;
 	float land_w = smoothstep(0.35, 0.65, bd.b);
+
+	// ---------- bulut golgesi (calculate early for both land/ocean) ----------
+	float shadow_c = 0.0;
+	if (cloud_shadow_strength > 0.001 && cam_dist < 150.0) {
+		// We need ground height - sample it
+		float h = height_m(uv);
+		float ground_y = max(h, 0.0) * units_per_meter;
+		vec2 off = sun_toward.xz / max(sun_toward.y, 0.2) * (cloud_height - ground_y);
+		shadow_c = cloud_density(uv + off / world_size, TIME);
+	}
+
+	// Variables for BIRLESTIR (must be declared before if/else)
+	vec3 wcol = vec3(0.01, 0.08, 0.15);
+	vec3 lcol = vec3(0.0);
+	vec3 nl = vec3(0.0, 1.0, 0.0);
+	vec3 nw = vec3(0.0, 1.0, 0.0);
+	float lrough = 0.9;
+	vec3 emis = vec3(0.0);
+
+	bool is_ocean = (land_w < 0.001);
+
+	// Ocean rendering
+	if (is_ocean) {
+		vec3 alb = texture(albedo_tex, uv).rgb;
+		float h = height_m(uv);
+		float depth = max(-h, 0.0);
+		vec3 deep_c = vec3(0.004, 0.025, 0.07);
+		vec3 mid_c = vec3(0.01, 0.12, 0.20);
+		vec3 shallow_c = vec3(0.05, 0.38, 0.42);
+		float t_deep = smoothstep(0.0, 3500.0, depth);
+		wcol = mix(shallow_c, mid_c, smoothstep(0.0, 400.0, depth));
+		wcol = mix(wcol, deep_c, t_deep);
+		wcol = mix(wcol, alb * 0.9, 0.35 * (1.0 - t_deep));
+
+		// Simple waves at distance
+		float amp = wave_strength * (1.0 - smoothstep(30.0, 90.0, cam_dist));
+		vec2 wp2 = uv * world_size * 1.6;
+		float w0 = wave_h(wp2, TIME);
+		float w1 = wave_h(wp2 + vec2(0.04, 0.0), TIME);
+		float w2 = wave_h(wp2 + vec2(0.0, 0.04), TIME);
+		nw = normalize(vec3(-(w1 - w0) / 0.04 * 0.03 * amp, 1.0, -(w2 - w0) / 0.04 * 0.03 * amp));
+
+		// Shore foam (only near camera)
+		float foam = 0.0;
+		if (cam_dist < 100.0) {
+			float rs = clamp(cam_dist / 30.0, 0.6, 3.0);
+			vec2 px1 = 1.0 / ids_px;
+			float shore = 0.0;
+			for (int i = 0; i < 8; i++) {
+				float a = float(i) * 0.785398;
+				vec2 dir = vec2(cos(a), sin(a));
+				shore += textureLod(borders_tex, uv + dir * px1 * 4.0 * rs, 0.0).b;
+				shore += textureLod(borders_tex, uv + dir * px1 * 10.0 * rs, 0.0).b;
+			}
+			shore /= 16.0;
+			float foam_n = fbm(uv * world_size * 6.0 + vec2(TIME * 0.08, 0.0));
+			foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin(TIME * 1.1 + uv.x * world_size.x * 4.0));
+			wcol += vec3(0.02, 0.10, 0.09) * smoothstep(0.0, 0.5, shore);
+			wcol = mix(wcol, vec3(0.80, 0.90, 0.92), foam * 0.5 * (1.0 - smoothstep(40.0, 100.0, cam_dist)));
+		}
+
+		vec3 col = wcol;
+		ALBEDO = max(col, vec3(0.0));
+		ROUGHNESS = 0.07;
+		SPECULAR = 0.6;
+		METALLIC = 0.0;
+		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	} else {
+		// ======================= KARA (optimized) =======================
+	vec3 alb = texture(albedo_tex, uv).rgb;
 	float h = height_m(uv);
 	float lum0 = dot(alb, vec3(0.2126, 0.7152, 0.0722));
 	vec2 wp = uv * world_size;
 	float detail_fade = 1.0 - smoothstep(12.0, 55.0, cam_dist);
 
-	// ---------- relief normali (yukseklik dokusundan) ----------
+	// ---------- relief normali (optimized - fewer samples at distance) ----------
 	float st = clamp(cam_dist * 0.05, 1.0, 5.0);
 	vec2 hpx = 1.0 / height_px;
 	vec2 e = hpx * st;
 	float hc = max(h, 0.0);
+
+	// Use fewer height samples at distance (LOD)
+	int samples = cam_dist < 50.0 ? 4 : 2;
 	float hl = max(height_m(uv - vec2(e.x, 0.0)), 0.0);
 	float hr = max(height_m(uv + vec2(e.x, 0.0)), 0.0);
 	float hu = max(height_m(uv - vec2(0.0, e.y)), 0.0);
 	float hd = max(height_m(uv + vec2(0.0, e.y)), 0.0);
+
+	// At distance, skip diagonal samples
+	if (samples == 2) {
+		hu = (hl + hr) * 0.5;
+		hd = hu;
+	}
+
 	vec2 dxz = 2.0 * e * world_size;
 	vec3 n_geo = normalize(vec3(
 		-(hr - hl) * units_per_meter * relief_boost / dxz.x,
@@ -148,25 +227,16 @@ void fragment() {
 		-(hd - hu) * units_per_meter * relief_boost / dxz.y));
 	float slope = 1.0 - n_geo.y;
 
-	// ---------- bulut golgesi ----------
-	float shadow_c = 0.0;
-	if (cloud_shadow_strength > 0.001) {
-		float ground_y = hc * units_per_meter;
-		vec2 off = sun_toward.xz / max(sun_toward.y, 0.2) * (cloud_height - ground_y);
-		shadow_c = cloud_density(uv + off / world_size, TIME);
-	}
-
 	// ---------- varsayilanlar ----------
-	vec3 lcol = alb;
-	vec3 nl = n_geo;
-	float lrough = 0.9;
-	vec3 emis = vec3(0.0);
-	vec3 wcol = vec3(0.01, 0.08, 0.15);
-	vec3 nw = vec3(0.0, 1.0, 0.0);
+	lcol = alb;
+	nl = n_geo;
+	lrough = 0.9;
+	emis = vec3(0.0);
+	wcol = vec3(0.01, 0.08, 0.15);
+	nw = vec3(0.0, 1.0, 0.0);
 
 	// ======================= KARA =======================
-	if (land_w > 0.001) {
-		lcol = mix(vec3(lum0), alb, saturation);
+	lcol = mix(vec3(lum0), alb, saturation);
 
 		float nA = fbm(wp * 0.35);
 		float nB = fbm(wp * 3.0 + 7.0);
@@ -248,42 +318,6 @@ void fragment() {
 			if (pid == hovered_id) lcol = mix(lcol, vec3(1.0), 0.07);
 			emis += vec3(1.0, 0.78, 0.30) * edge_s * 2.2 + vec3(1.0, 0.92, 0.75) * edge_h * 0.9;
 		}
-	}
-
-	// ======================= DENIZ =======================
-	if (land_w < 0.999) {
-		float depth = max(-h, 0.0);
-		vec3 deep_c = vec3(0.004, 0.025, 0.07);
-		vec3 mid_c = vec3(0.01, 0.12, 0.20);
-		vec3 shallow_c = vec3(0.05, 0.38, 0.42);
-		float t_deep = smoothstep(0.0, 3500.0, depth);
-		wcol = mix(shallow_c, mid_c, smoothstep(0.0, 400.0, depth));
-		wcol = mix(wcol, deep_c, t_deep);
-		wcol = mix(wcol, alb * 0.9, 0.35 * (1.0 - t_deep));
-
-		// dalgalar
-		float amp = wave_strength * (1.0 - smoothstep(30.0, 90.0, cam_dist));
-		vec2 wp2 = wp * 1.6;
-		float w0 = wave_h(wp2, TIME);
-		float w1 = wave_h(wp2 + vec2(0.04, 0.0), TIME);
-		float w2 = wave_h(wp2 + vec2(0.0, 0.04), TIME);
-		nw = normalize(vec3(-(w1 - w0) / 0.04 * 0.03 * amp, 1.0, -(w2 - w0) / 0.04 * 0.03 * amp));
-
-		// kiyi: turkuaz bant + kopuk
-		float rs = clamp(cam_dist / 30.0, 0.6, 3.0);
-		vec2 px1 = 1.0 / ids_px;
-		float shore = 0.0;
-		for (int i = 0; i < 8; i++) {
-			float a = float(i) * 0.785398;
-			vec2 dir = vec2(cos(a), sin(a));
-			shore += textureLod(borders_tex, uv + dir * px1 * 4.0 * rs, 0.0).b;
-			shore += textureLod(borders_tex, uv + dir * px1 * 10.0 * rs, 0.0).b;
-		}
-		shore /= 16.0;
-		float foam_n = fbm(wp * 6.0 + vec2(TIME * 0.08, 0.0));
-		float foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin(TIME * 1.1 + wp.x * 4.0));
-		wcol += vec3(0.02, 0.10, 0.09) * smoothstep(0.0, 0.5, shore);
-		wcol = mix(wcol, vec3(0.80, 0.90, 0.92), foam * 0.5 * (1.0 - smoothstep(40.0, 100.0, cam_dist)));
 	}
 
 	// ======================= BIRLESTIR =======================

@@ -237,6 +237,8 @@ public partial class GameHud : CanvasLayer
         var resources = new (string key, string icon, string color)[]
         {
             ("PP", "💰", "C9A227"),           // Political Power - Gold
+            ("STA", "🛡️", "4DB8FF"),         // Stability - Blue
+            ("WS", "⚔️", "FF6B00"),          // War Support - Orange/Red
             ("MAN", "👥", "8FD400"),          // Manpower - Green
             ("CIV", "🏭", "FFB800"),          // Civilian Factory - Amber
             ("MIL", "🏭", "FF6B00"),          // Military Factory - Orange
@@ -270,6 +272,8 @@ public partial class GameHud : CanvasLayer
             switch (key)
             {
                 case "PP": _ppLabel = valueLabel; break;
+                case "STA": _stabilityLabel = valueLabel; break;
+                case "WS": _warSupportLabel = valueLabel; break;
                 case "MAN": _manpowerLabel = valueLabel; break;
                 case "CIV": _civFactoryLabel = valueLabel; break;
                 case "MIL": _milFactoryLabel = valueLabel; break;

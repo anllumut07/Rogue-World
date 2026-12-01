@@ -75,11 +75,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(0.85, event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(1.0 / 0.85, event.position)
-	# MacBook trackpad pinch zoom (Godot 4.3: InputEventPanGesture with zoom)
+	# MacBook trackpad two-finger pan (InputEventPanGesture)
 	elif event is InputEventPanGesture:
-		if event.zoom != 0.0:
-			var factor: float = 1.0 / (1.0 + event.zoom * 0.5)
-			_zoom(factor, event.position)
+		# PanGesture has delta (Vector2) for two-finger drag
+		var k := distance * 0.0017
+		target_pos.x -= event.delta.x * k
+		target_pos.z -= event.delta.y * k * 1.3
+		_clamp_target()
+		position = target_pos
 	# Mouse drag pan (middle/right button)
 	elif event is InputEventMouseMotion:
 		if event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT):

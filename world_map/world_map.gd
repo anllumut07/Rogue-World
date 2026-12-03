@@ -242,18 +242,18 @@ func _load_and_build() -> void:
 	world_size = Vector2(360.0, span) * units_per_degree
 	units_per_meter = elevation_exaggeration * units_per_degree / 111320.0
 
-	# Mesh is 1x wide (world wrapping handled by camera wrap_world logic), 2x taller (Z clamps at poles)
+	# Mesh is 1x wide, 3x taller (extends further toward poles for more visible area)
+	# The extra mesh area beyond valid texture will clamp to edge pixels
 	var mesh_w := world_size.x
-	var mesh_h := world_size.y * 2.0
-	# Camera bounds = mesh bounds (for X wrapping calculation)
-	# Valid texture area is half the mesh height (world_size.y)
+	var mesh_h := world_size.y * 3.0
+	# Camera bounds = mesh bounds
 	_cam.bounds = Vector2(mesh_w * 0.5, mesh_h * 0.5)
-	_cam.max_distance = mesh_w * 0.35
+	_cam.max_distance = mesh_w * 0.45  # Allow zooming out further to see more
 	var start := lonlat_to_world_flat(start_lon, start_lat)
 	_cam.target_pos = start
 	_cam.position = start
-	_cam.distance = 110.0
-	_cam.target_distance = 110.0
+	_cam.distance = 120.0
+	_cam.target_distance = 120.0
 
 	_create_owner_texture()
 	_build_terrain()
@@ -278,9 +278,9 @@ func _load_and_build() -> void:
 
 
 func _build_terrain() -> void:
-	# Mesh 1x wide (world wrapping handled by camera), 2x taller in Z for zoom-out
+	# Mesh 1x wide (world wrapping handled by camera), 3x taller in Z for extended pole visibility
 	var mesh_w := world_size.x
-	var mesh_h := world_size.y * 2.0
+	var mesh_h := world_size.y * 3.0
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(mesh_w, mesh_h)
 	mesh.subdivide_width = mesh_columns - 1
@@ -322,10 +322,10 @@ func _build_terrain() -> void:
 
 func _build_clouds() -> void:
 	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(world_size.x, world_size.y)  # 1x wide (camera handles wrapping)
+	mesh.size = Vector2(world_size.x, world_size.y * 3.0)  # Match terrain 3x height
 	# Lower subdivisions for clouds (optimization - clouds don't need high detail)
 	mesh.subdivide_width = 64
-	mesh.subdivide_depth = 32
+	mesh.subdivide_depth = 48  # More depth subdivisions for taller mesh
 	_cloud_mat = ShaderMaterial.new()
 	_cloud_mat.shader = load(_base_dir + "/shaders/clouds.gdshader")
 	_cloud_mat.set_shader_parameter("world_size", world_size)

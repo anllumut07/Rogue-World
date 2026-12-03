@@ -27,6 +27,7 @@ signal province_owner_changed(province_id: int, country_id: int)
 @export_range(0.0, 1.0, 0.01) var cloud_shadow_strength: float = 0.3
 @export_range(0.5, 4.0, 0.05) var relief_boost: float = 1.4
 @export_range(0.5, 2.0, 0.01) var saturation: float = 1.12
+@export_range(0.0, 3.0, 0.1) var wave_strength: float = 1.0
 @export var cloud_height: float = 3.5
 @export var show_ui: bool = true
 @export var start_lon: float = 32.0
@@ -241,16 +242,18 @@ func _load_and_build() -> void:
 	world_size = Vector2(360.0, span) * units_per_degree
 	units_per_meter = elevation_exaggeration * units_per_degree / 111320.0
 
-	# Mesh is 3x wider (X wraps), 2x taller (Z clamps at poles)
-	var mesh_w := world_size.x * 3.0
+	# Mesh is 1x wide (world wrapping handled by camera wrap_world logic), 2x taller (Z clamps at poles)
+	var mesh_w := world_size.x
 	var mesh_h := world_size.y * 2.0
+	# Camera bounds = mesh bounds (for X wrapping calculation)
+	# Valid texture area is half the mesh height (world_size.y)
 	_cam.bounds = Vector2(mesh_w * 0.5, mesh_h * 0.5)
-	_cam.max_distance = mesh_w * 0.35  # Zoom out further with larger mesh
+	_cam.max_distance = mesh_w * 0.35
 	var start := lonlat_to_world_flat(start_lon, start_lat)
 	_cam.target_pos = start
 	_cam.position = start
-	_cam.distance = 70.0
-	_cam.target_distance = 70.0
+	_cam.distance = 110.0
+	_cam.target_distance = 110.0
 
 	_create_owner_texture()
 	_build_terrain()
@@ -275,12 +278,12 @@ func _load_and_build() -> void:
 
 
 func _build_terrain() -> void:
-	# Mesh 3x wider in X for world wrapping, 2x taller in Z for zoom-out
-	var mesh_w := world_size.x * 3.0
+	# Mesh 1x wide (world wrapping handled by camera), 2x taller in Z for zoom-out
+	var mesh_w := world_size.x
 	var mesh_h := world_size.y * 2.0
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(mesh_w, mesh_h)
-	mesh.subdivide_width = mesh_columns * 3 - 1
+	mesh.subdivide_width = mesh_columns - 1
 	var rows := int(round(float(mesh_columns) * mesh_h / mesh_w))
 	mesh.subdivide_depth = maxi(rows - 1, 1)
 	var max_h_units := maxf(float(_data.meta["elev_max"]), 100.0) * units_per_meter
@@ -302,9 +305,11 @@ func _build_terrain() -> void:
 	_mat.set_shader_parameter("lat_span", _data.lat_top - _data.lat_bottom)
 	_mat.set_shader_parameter("relief_boost", relief_boost)
 	_mat.set_shader_parameter("saturation", saturation)
+	_mat.set_shader_parameter("wave_strength", wave_strength)
 	_mat.set_shader_parameter("cloud_coverage", cloud_coverage)
 	_mat.set_shader_parameter("cloud_height", cloud_height)
 	_mat.set_shader_parameter("cloud_shadow_strength", cloud_shadow_strength if clouds_enabled else 0.0)
+	_mat.set_shader_parameter("animate", false)  # TIME animasyonları kapalı
 	_mat.set_shader_parameter("hovered_id", -1)
 	_mat.set_shader_parameter("selected_id", -1)
 
@@ -317,7 +322,7 @@ func _build_terrain() -> void:
 
 func _build_clouds() -> void:
 	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(world_size.x * 3.0, world_size.y)  # 3x wider for X wrapping
+	mesh.size = Vector2(world_size.x, world_size.y)  # 1x wide (camera handles wrapping)
 	# Lower subdivisions for clouds (optimization - clouds don't need high detail)
 	mesh.subdivide_width = 64
 	mesh.subdivide_depth = 32
@@ -325,6 +330,7 @@ func _build_clouds() -> void:
 	_cloud_mat.shader = load(_base_dir + "/shaders/clouds.gdshader")
 	_cloud_mat.set_shader_parameter("world_size", world_size)
 	_cloud_mat.set_shader_parameter("cloud_coverage", cloud_coverage)
+	_cloud_mat.set_shader_parameter("animate", false)  # TIME animasyonları kapalı
 	_clouds = MeshInstance3D.new()
 	_clouds.name = "Clouds"
 	_clouds.mesh = mesh
@@ -406,6 +412,10 @@ func _update_province_labels() -> void:
 		for l in _plabels:
 			l.visible = false
 		return
+	var cam_camera: Camera3D = _cam.camera
+	if not cam_camera:
+		return
+	var vp_size := get_viewport().get_visible_rect().size
 	var focus: Vector3 = _cam.position
 	var radius := maxf(10.0, dist * 1.1)
 	var min_area := pow(dist / 10.0, 2.0) * 800.0
@@ -425,8 +435,16 @@ func _update_province_labels() -> void:
 			l.text = provinces[pid]["name"]
 			l.position = _prov_pos[pid] + Vector3(0.0, 0.12, 0.0)
 			l.pixel_size = ps
-			l.modulate.a = pa
-			l.visible = true
+			# Screen bounds check
+			var screen_pos := cam_camera.unproject_position(l.position)
+			var valid_pos := is_finite(screen_pos.x) and is_finite(screen_pos.y)
+			var offscreen := not valid_pos or screen_pos.x < -80.0 or screen_pos.x > vp_size.x + 80.0 or \
+				screen_pos.y < -40.0 or screen_pos.y > vp_size.y + 40.0
+			if offscreen:
+				l.visible = false
+			else:
+				l.modulate.a = pa
+				l.visible = true
 		else:
 			l.visible = false
 
@@ -454,17 +472,31 @@ func _process(delta: float) -> void:
 	_hover_label.position = mp + Vector2(18.0, 22.0)
 
 	var dist: float = _cam.distance
+	var vp_size := get_viewport().get_visible_rect().size
+	var cam_camera: Camera3D = _cam.camera
+	if not cam_camera:
+		return
 	for entry in _clabels:
 		var l: Label3D = entry[0]
 		var vis_max: float = entry[1]
 		var low: float = entry[2]
 		var a := 1.0 - smoothstep(vis_max * 0.8, vis_max, dist)
 		a *= smoothstep(low * 0.8, low * 1.25, dist)
+		# Ekran sınırı kontrolü — sağ/sol kenarda taşan ülke etiketlerini gizle
 		var show := _show_labels and a > 0.02
-		l.visible = show
 		if show:
-			l.modulate.a = a
-
+			var screen_pos := cam_camera.unproject_position(l.position)
+			# Geçersiz (NaN/Inf) veya kameranın arkasında (z < 0) veya ekran dışı ise gizle
+			var valid_pos := is_finite(screen_pos.x) and is_finite(screen_pos.y)
+			var offscreen := not valid_pos or screen_pos.x < -80.0 or screen_pos.x > vp_size.x + 80.0 or \
+				screen_pos.y < -40.0 or screen_pos.y > vp_size.y + 40.0
+			if offscreen:
+				show = false
+			l.visible = show
+			if show:
+				l.modulate.a = a
+		else:
+			l.visible = false
 	_plabel_timer -= delta
 	if _plabel_timer <= 0.0:
 		_plabel_timer = 0.2
@@ -505,6 +537,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func set_map_mode(mode: int) -> void:
 	_mode = mode
 	_apply_mode()
+
+
+func set_animate(enabled: bool) -> void:
+	_mat.set_shader_parameter("animate", enabled)
+	_cloud_mat.set_shader_parameter("animate", enabled)
 
 
 func _apply_mode() -> void:

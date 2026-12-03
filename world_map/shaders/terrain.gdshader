@@ -20,6 +20,7 @@ uniform float lat_span = 142.0;
 uniform float relief_boost : hint_range(0.5, 4.0) = 1.4;
 uniform float saturation : hint_range(0.5, 2.0) = 1.12;
 uniform float wave_strength : hint_range(0.0, 3.0) = 1.0;
+uniform bool animate = false; // (animate ? TIME : 0.0) tabanlı animasyonları kapat
 
 // ===================== Siyasi katman =====================
 uniform float political_strength : hint_range(0.0, 1.0) = 0.0;
@@ -95,28 +96,46 @@ float cloud_density(vec2 uv, float t) {
 }
 
 // ===================== Harita okuma =====================
-float height_m(vec2 uv) {
-	return textureLod(height_tex, uv, 0.0).r;
-}
-
-int pid_at(vec2 uv) {
-	vec3 c = textureLod(ids_tex, clamp(uv, vec2(0.0), vec2(0.9999)), 0.0).rgb;
-	float r_val = c.r * 255.0 + 0.5;
-	float g_val = c.g * 255.0 + 0.5;
-	return int(r_val) + int(g_val) * 256;
-}
-
 vec4 owner_of(int id) {
 	return texelFetch(owner_tex, ivec2(id, 0), 0);
 }
 
 void vertex() {
 	// UV wraps on X (world wraps east-west), clamps on Z (poles)
-	vec2 uv = vec2(fract(VERTEX.x / world_size.x + 1.5), VERTEX.z / world_size.y + 0.5);
+	// Mesh is 1x wide: VERTEX.x ranges from -world_size.x/2 to world_size.x/2
+	// Map to UV X: 0..1 (with fract for wrapping in fragment)
+	vec2 uv = vec2(VERTEX.x / world_size.x + 0.5, VERTEX.z / world_size.y + 0.5);
 	v_uv = uv;
-	float h = max(height_m(uv), 0.0);
+	// Clamp UV Y for texture sampling to valid data range [0, 1]
+	// Texture data only covers lat_top to lat_bottom (UV Y 0 to 1)
+	vec2 uv_tex = vec2(uv.x, clamp(uv.y, 0.0, 1.0));
+	float h = max(textureLod(height_tex, uv_tex, 0.0).r, 0.0);
 	VERTEX.y = h * units_per_meter;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// Texture sampling helper - clamps Y to valid texture range [0,1], wraps X
+vec2 uv_tex(vec2 uv) {
+	return vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0));
+}
+
+float height_m(vec2 uv) {
+	return textureLod(height_tex, uv_tex(uv), 0.0).r;
+}
+
+int pid_at(vec2 uv) {
+	vec3 c = textureLod(ids_tex, uv_tex(uv), 0.0).rgb;
+	float r_val = c.r * 255.0 + 0.5;
+	float g_val = c.g * 255.0 + 0.5;
+	return int(r_val) + int(g_val) * 256;
+}
+
+vec4 bd_tex(vec2 uv) {
+	return texture(borders_tex, uv_tex(uv));
+}
+
+vec3 alb_tex(vec2 uv) {
+	return texture(albedo_tex, uv_tex(uv)).rgb;
 }
 
 void fragment() {
@@ -124,17 +143,17 @@ void fragment() {
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	float cam_dist = distance(cam, v_world);
 
-	vec4 bd = texture(borders_tex, uv);
+	// Use clamped UV for all texture sampling to avoid pole artifacts
+	vec4 bd = bd_tex(uv);
 	float land_w = smoothstep(0.35, 0.65, bd.b);
 
 	// ---------- bulut golgesi (calculate early for both land/ocean) ----------
 	float shadow_c = 0.0;
 	if (cloud_shadow_strength > 0.001 && cam_dist < 150.0) {
-		// We need ground height - sample it
 		float h = height_m(uv);
 		float ground_y = max(h, 0.0) * units_per_meter;
 		vec2 off = sun_toward.xz / max(sun_toward.y, 0.2) * (cloud_height - ground_y);
-		shadow_c = cloud_density(uv + off / world_size, TIME);
+		shadow_c = cloud_density(uv + off / world_size, (animate ? TIME : 0.0));
 	}
 
 	// Variables for BIRLESTIR (must be declared before if/else)
@@ -149,7 +168,7 @@ void fragment() {
 
 	// Ocean rendering
 	if (is_ocean) {
-		vec3 alb = texture(albedo_tex, uv).rgb;
+		vec3 alb = alb_tex(uv);
 		float h = height_m(uv);
 		float depth = max(-h, 0.0);
 		vec3 deep_c = vec3(0.004, 0.025, 0.07);
@@ -163,12 +182,12 @@ void fragment() {
 		// Simple waves at distance
 		float amp = wave_strength * (1.0 - smoothstep(30.0, 90.0, cam_dist));
 		vec2 wp2 = uv * world_size * 1.6;
-		float w0 = wave_h(wp2, TIME);
-		float w1 = wave_h(wp2 + vec2(0.04, 0.0), TIME);
-		float w2 = wave_h(wp2 + vec2(0.0, 0.04), TIME);
+		float w0 = wave_h(wp2, (animate ? TIME : 0.0));
+		float w1 = wave_h(wp2 + vec2(0.04, 0.0), (animate ? TIME : 0.0));
+		float w2 = wave_h(wp2 + vec2(0.0, 0.04), (animate ? TIME : 0.0));
 		nw = normalize(vec3(-(w1 - w0) / 0.04 * 0.03 * amp, 1.0, -(w2 - w0) / 0.04 * 0.03 * amp));
 
-		// Shore foam (only near camera)
+		// Shore foam (only near camera) - use clamped UV for texture sampling
 		float foam = 0.0;
 		if (cam_dist < 100.0) {
 			float rs = clamp(cam_dist / 30.0, 0.6, 3.0);
@@ -177,25 +196,25 @@ void fragment() {
 			for (int i = 0; i < 8; i++) {
 				float a = float(i) * 0.785398;
 				vec2 dir = vec2(cos(a), sin(a));
-				shore += textureLod(borders_tex, uv + dir * px1 * 4.0 * rs, 0.0).b;
-				shore += textureLod(borders_tex, uv + dir * px1 * 10.0 * rs, 0.0).b;
+				shore += bd_tex(uv + dir * px1 * 4.0 * rs).b;
+				shore += bd_tex(uv + dir * px1 * 10.0 * rs).b;
 			}
 			shore /= 16.0;
-			float foam_n = fbm(uv * world_size * 6.0 + vec2(TIME * 0.08, 0.0));
-			foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin(TIME * 1.1 + uv.x * world_size.x * 4.0));
+			float foam_n = fbm(uv * world_size * 6.0 + vec2((animate ? TIME : 0.0) * 0.08, 0.0));
+			foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin((animate ? TIME : 0.0) * 1.1 + uv.x * world_size.x * 4.0));
 			wcol += vec3(0.02, 0.10, 0.09) * smoothstep(0.0, 0.5, shore);
 			wcol = mix(wcol, vec3(0.80, 0.90, 0.92), foam * 0.5 * (1.0 - smoothstep(40.0, 100.0, cam_dist)));
 		}
 
 		vec3 col = wcol;
 		ALBEDO = max(col, vec3(0.0));
-		ROUGHNESS = 0.07;
-		SPECULAR = 0.6;
+		ROUGHNESS = 0.15;
+		SPECULAR = 0.15;
 		METALLIC = 0.0;
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	} else {
 		// ======================= KARA (optimized) =======================
-	vec3 alb = texture(albedo_tex, uv).rgb;
+	vec3 alb = alb_tex(uv);
 	float h = height_m(uv);
 	float lum0 = dot(alb, vec3(0.2126, 0.7152, 0.0722));
 	vec2 wp = uv * world_size;
@@ -321,17 +340,19 @@ void fragment() {
 	}
 
 	// ======================= BIRLESTIR =======================
-	float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-	float frame = mix(0.15, 1.0, smoothstep(0.0, 0.012, edge));
+	// No fade at mesh boundaries - camera is now clamped to valid texture area
 	float cshade = 1.0 - shadow_c * cloud_shadow_strength;
 
 	vec3 col = mix(wcol, lcol, land_w);
 	vec3 n_world = normalize(mix(nw, nl, land_w));
 
-	ALBEDO = max(col, vec3(0.0)) * cshade * frame;
+	// Ocean: reduce specular glare, increase roughness for natural water
+	float ocean_specular = 0.15;
+	float ocean_roughness = 0.25;
+	ALBEDO = max(col, vec3(0.0)) * cshade;
 	EMISSION = emis * land_w;
-	ROUGHNESS = mix(0.07, lrough, land_w);
-	SPECULAR = mix(0.6, 0.35, land_w);
+	ROUGHNESS = mix(ocean_roughness, lrough, land_w);
+	SPECULAR = mix(ocean_specular, 0.35, land_w);
 	METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 }

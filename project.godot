@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 GameManager="*res://Scripts/GameManager.cs"
+AgentRuntime="*res://addons/agent_bridge/runtime.gd"
 
 [display]
 
@@ -30,6 +31,11 @@ window/mode=2
 [dotnet]
 
 project/assembly_name="RogueWorld"
+
+[plugins]
+
+"Godot MCP/enabled"=true
+"Godot MCP/path"="res://addons/godot_mcp/plugin.cfg"
 
 [rendering]
 

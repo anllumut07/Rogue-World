@@ -6,7 +6,7 @@ extends Node3D
 @export var min_distance: float = 4.0
 @export var max_distance: float = 135.0
 @export var pan_speed: float = 1.0
-@export var smooth: float = 9.0
+@export var smooth: float = 12.0
 @export var edge_scroll: bool = false
 @export var wrap_world: bool = true  # Dünya sarmalansın (kuzey-güney sınırında dur, doğu-batı sarmalansın)
 
@@ -16,11 +16,12 @@ var distance: float = 100.0
 var target_distance: float = 100.0
 var target_pos: Vector3 = Vector3.ZERO
 var _pinch_start_distance: float = 0.0
+var _last_valid_target_pos: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
 	camera = Camera3D.new()
-	camera.fov = 45.0
+	camera.fov = 55.0
 	camera.near = 0.1
 	camera.far = 1500.0
 	add_child(camera)
@@ -62,6 +63,7 @@ func _process(delta: float) -> void:
 	target_pos.z += dir.y * speed * delta
 	_clamp_target()
 
+	# Smooth lerp with higher smooth factor to eliminate shaking
 	var k := 1.0 - exp(-smooth * delta)
 	position = position.lerp(target_pos, k)
 	distance = lerpf(distance, target_distance, k)
@@ -78,6 +80,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# MacBook trackpad two-finger pan (InputEventPanGesture)
 	elif event is InputEventPanGesture:
 		# PanGesture has delta (Vector2) for two-finger drag
+		# Ignore momentum scrolling (tiny deltas after gesture ends on macOS)
+		if event.delta.length() < 0.5:
+			return
 		var k := distance * 0.0017
 		target_pos.x -= event.delta.x * k
 		target_pos.z -= event.delta.y * k * 1.3
@@ -112,8 +117,34 @@ func _zoom(factor: float, mouse_pos: Vector2) -> void:
 
 
 func _clamp_target() -> void:
-	# Z (kuzey-güney) sınırla - kutuplar
-	target_pos.z = clampf(target_pos.z, -bounds.y, bounds.y)
+	# Z (kuzey-güney) sınırla - zoom seviyesine göre dinamik hesapla
+	# Viewport'un harita sınırlarını aşmaması için target_pos.z'yi clamp'le
+	# KULLAN: target_distance (kararlı hedef), DEĞİL distance (lerp eden değer)
+	# distance lerp ederken clamp bounds değişirse salınım oluşur
+	var t := clampf((target_distance - min_distance) / (max_distance - min_distance), 0.0, 1.0)
+	var pitch := deg_to_rad(lerpf(28.0, 76.0, pow(t, 0.7)))
+
+	# Dikey FOV yarım açısı (kamera.fov = 55.0)
+	var v := tan(deg_to_rad(55.0 / 2.0))
+
+	# Viewport üst/alt kenarlarının target_pos'z'ye göre world Z ofsetleri
+	# z_top_offset < 0 (kuzey), z_bottom_offset > 0 (güney)
+	var z_top_offset := target_distance * v / (v * cos(pitch) - sin(pitch))
+	var z_bottom_offset := target_distance * v / (v * cos(pitch) + sin(pitch))
+
+	# Viewport üst kenarı harita kuzey sınırında (-bounds.y) veya onun kuzeyinde olmalı (boşluk olmaması için)
+	# Viewport alt kenarı harita güney sınırında (bounds.y) veya onun güneyinde olmalı
+	var min_z := bounds.y - z_bottom_offset      # En güney pan limiti (altta boşluk yok)
+	var max_z := -bounds.y - z_top_offset        # En kuzey pan limiti (üstte boşluk yok)
+
+	# Prevent camera from going into pole fade areas (valid texture is UV Y 0 to 1, mesh extends to -0.5 and 1.5)
+	# bounds.y = mesh_h * 0.5 = world_size.y (full mesh height / 2)
+	# Valid texture area is half the mesh height in Z (world_size.y / 2)
+	var valid_bounds_y := bounds.y * 0.5
+	var valid_min_z := valid_bounds_y - z_bottom_offset
+	var valid_max_z := -valid_bounds_y - z_top_offset
+
+	target_pos.z = clampf(target_pos.z, valid_min_z, valid_max_z)
 
 	if wrap_world:
 		# X (doğu-batı) sarmalayın - dünya yuvarlaktır
@@ -123,6 +154,9 @@ func _clamp_target() -> void:
 		target_pos.x = clampf(target_pos.x, -bounds.x, bounds.x)
 
 	target_pos.y = 0.0
+
+	# Store last valid position for recovery
+	_last_valid_target_pos = target_pos
 
 
 func _apply() -> void:

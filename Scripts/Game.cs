@@ -164,6 +164,8 @@ public partial class Game : Control
         _worldMapViewportContainer.Set("sub_viewport", worldMapSubViewport.GetPath());
 
         worldMapSubViewport.AddChild(_worldMapNode);
+        // WorldMap (GDScript) province_selected sinyalini bağla
+        _worldMapNode.Connect("province_selected", new Callable(this, nameof(OnProvinceSelected)));
         // world_map creates its own Camera3D/WorldEnvironment in _ready()
 
         // world_map is now the DEFAULT (visible), MapViewHOI4 is optional
@@ -248,8 +250,9 @@ public partial class Game : Control
         // X / ESC: panel kapatma isteği → harita seçimini de kaldır
         _infoPanel.CloseRequested += () =>
         {
-            GD.Print("[Diag] Game: CloseRequested → MapViewHOI4.ClearSelection()");
-            _worldMap?.ClearSelection();
+            GD.Print("[Diag] Game: CloseRequested → WorldMap.select_province(0) + HidePanel");
+            _worldMapNode?.Call("select_province", 0);
+            _infoPanel.HidePanel();
         };
 
         // --- M15.1: Küçük ülke kartı (kilitli oyunda tam panel yerine) ---
@@ -257,8 +260,8 @@ public partial class Game : Control
         AddChild(_miniCard);
         _miniCard.CloseRequested += () =>
         {
-            GD.Print("[Diag] Game: MiniCard CloseRequested → MapViewHOI4.ClearSelection()");
-            _worldMap?.ClearSelection();
+            GD.Print("[Diag] Game: MiniCard CloseRequested → WorldMap.select_province(0)");
+            _worldMapNode?.Call("select_province", 0);
         };
 
         // --- Üst bar: HUD (CanvasLayer overlay) ---
@@ -414,6 +417,52 @@ public partial class Game : Control
     {
         // Legacy - MapView uses CountryDeselected
         OnCountryDeselected();
+    }
+
+    // WorldMap (GDScript) province_selected sinyali handler'ı
+    private void OnProvinceSelected(int provinceId)
+    {
+        GD.Print($"[Game] OnProvinceSelected called with provinceId={provinceId}");
+        if (_worldMapNode == null) return;
+
+        // Province verisini al
+        var provinceData = _worldMapNode.Call("get_province", provinceId);
+        if (provinceData.Obj == null) return;
+
+        var provinceDict = (Godot.Collections.Dictionary)provinceData;
+        if (!provinceDict.ContainsKey("owner")) return;
+
+        int countryIndex = (int)provinceDict["owner"];
+
+        // Ülke verisini WorldMap'ten al
+        var countryData = _worldMapNode.Call("get_country", countryIndex);
+        if (countryData.Obj == null) return;
+
+        var countryDict = (Godot.Collections.Dictionary)countryData;
+
+        // ISO A3 kodunu al (CountryDatabase için)
+        string a3Code = countryDict.ContainsKey("a3") ? (string)countryDict["a3"] : null;
+        string countryName = countryDict.ContainsKey("name") ? (string)countryDict["name"] : $"Country_{countryIndex}";
+
+        if (string.IsNullOrEmpty(a3Code))
+        {
+            GD.PrintErr($"[Game] OnProvinceSelected: country a3 code not found for index {countryIndex}");
+            return;
+        }
+
+        // CountryDatabase'ten CountryData al (yoksa fallback oluştur)
+        var countryDataObj = CountryDatabase.GetOrCreate(a3Code, countryName);
+        if (countryDataObj == null)
+        {
+            GD.PrintErr($"[Game] OnProvinceSelected: CountryDatabase.GetOrCreate returned null for {a3Code}");
+            return;
+        }
+
+        // Ülke panelini göster
+        _infoPanel.ShowCountry(countryDataObj, countryName);
+
+        // HUD'a da bildir
+        _hud?.OnCountrySelected(countryName);
     }
 
     // M24.1: SetPlayerCountry kilidi açıklandıktan sonra karakter panelsini aç (yeni oyun).

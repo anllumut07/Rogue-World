@@ -49,6 +49,7 @@ public partial class WorldMapV5 : Node2D
     private Vector2 _lastMousePos;
     private bool _dragging = false;
     private bool _debugMode = true;
+    private float _hudTopHeight = 0f; // HUD height offset for camera vertical limits
 
     // Debug visualization
     private Node2D _debugDrawNode;
@@ -753,6 +754,8 @@ public partial class WorldMapV5 : Node2D
 
     private void SetupCamera()
     {
+        // Limits will be set in InitializeCamera after zoom is calculated
+        // Initial limits set to full texture as fallback
         _camera.LimitLeft = 0;
         _camera.LimitTop = 0;
         _camera.LimitRight = (int)_textureSize.X;
@@ -872,10 +875,13 @@ public partial class WorldMapV5 : Node2D
         float halfW = visibleWorld.X / 2f;
         float halfH = visibleWorld.Y / 2f;
 
+        // Account for HUD at top - shift visible area down slightly
+        float hudOffset = _hudTopHeight / zoom;
+
         float limitLeft = halfW;
         float limitRight = _textureSize.X - halfW;
-        float limitTop = halfH;
-        float limitBottom = _textureSize.Y - halfH;
+        float limitTop = halfH + hudOffset;
+        float limitBottom = _textureSize.Y - halfH + hudOffset;
 
         if (limitLeft > limitRight)
         {
@@ -891,7 +897,7 @@ public partial class WorldMapV5 : Node2D
         _camera.LimitTop = (int)Mathf.Ceil(limitTop);
         _camera.LimitBottom = (int)Mathf.Floor(limitBottom);
 
-        GD.Print($"[CamLimits] VP={viewportSize}, Zoom={zoom:F4}, VisW={visibleWorld:F1}, Limits: L{limitLeft} T{limitTop} R{limitRight} B{limitBottom}");
+        GD.Print($"[CamLimits] VP={viewportSize}, Zoom={zoom:F4}, VisW={visibleWorld:F1}, HUDOffset={hudOffset:F1}, Limits: L{limitLeft} T{limitTop} R{limitRight} B{limitBottom}");
     }
 
     public void ClampCamera()
@@ -1286,7 +1292,12 @@ Debug: F3 | Shot: F11 | Grid: G | Coast: C | Ref: R";
     private static bool IsFinite(float f) => float.IsFinite(f);
     private static bool IsFinite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
 
-    public void UpdateHudTopHeight(float height) { }
+    public void UpdateHudTopHeight(float height)
+    {
+        _hudTopHeight = height;
+        UpdateCameraLimits();
+        GD.Print($"WorldMapV5: HUD height updated to {height}, camera limits refreshed");
+    }
 
     public void EnsureCameraCurrent()
     {

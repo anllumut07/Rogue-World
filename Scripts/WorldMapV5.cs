@@ -533,19 +533,33 @@ public partial class WorldMapV5 : Node2D
 
         foreach (var ringElem in lod0.EnumerateArray())
         {
+            // Skip if not an array (defensive)
+            if (ringElem.ValueKind != JsonValueKind.Array) continue;
+
             var polyPoints = new List<Vector2>();
             foreach (var coordElem in ringElem.EnumerateArray())
             {
-                double lon = coordElem[0].GetDouble();
-                double lat = coordElem[1].GetDouble();
-                var worldPos = MapProjectionV5.LonLatToWorld(lon, lat);
-                polyPoints.Add(worldPos);
+                // Handle both [lon, lat] array and potential nested structures
+                if (coordElem.ValueKind == JsonValueKind.Array)
+                {
+                    var coordArray = coordElem.EnumerateArray().ToArray();
+                    if (coordArray.Length >= 2 &&
+                        coordArray[0].ValueKind == JsonValueKind.Number &&
+                        coordArray[1].ValueKind == JsonValueKind.Number)
+                    {
+                        double lon = coordArray[0].GetDouble();
+                        double lat = coordArray[1].GetDouble();
+                        var worldPos = MapProjectionV5.LonLatToWorld(lon, lat);
+                        polyPoints.Add(worldPos);
+                    }
+                }
             }
+            // Only add valid polygons (at least 3 points = triangle minimum)
             if (polyPoints.Count >= 3)
                 allPolys.Add(polyPoints.ToArray());
         }
 
-        return allPolys.ToArray();
+        return allPolys.Count > 0 ? allPolys.ToArray() : null;
     }
 
     private void CreateWaterBodyMeshes()
@@ -883,21 +897,39 @@ public partial class WorldMapV5 : Node2D
         float limitTop = halfH + hudOffset;
         float limitBottom = _textureSize.Y - halfH + hudOffset;
 
-        if (limitLeft > limitRight)
+        // Ensure valid limits (prevent inverted limits when viewport > texture at current zoom)
+        if (limitLeft >= limitRight)
         {
-            limitLeft = limitRight = _textureSize.X / 2f;
+            float center = _textureSize.X / 2f;
+            limitLeft = limitRight = center;
         }
-        if (limitTop > limitBottom)
+        if (limitTop >= limitBottom)
         {
-            limitTop = limitBottom = _textureSize.Y / 2f;
+            float center = _textureSize.Y / 2f;
+            limitTop = limitBottom = center;
         }
 
-        _camera.LimitLeft = (int)Mathf.Ceil(limitLeft);
-        _camera.LimitRight = (int)Mathf.Floor(limitRight);
-        _camera.LimitTop = (int)Mathf.Ceil(limitTop);
-        _camera.LimitBottom = (int)Mathf.Floor(limitBottom);
+        // Ensure integer limits are valid (Ceil <= Floor)
+        int leftInt = (int)Mathf.Ceil(limitLeft);
+        int rightInt = (int)Mathf.Floor(limitRight);
+        int topInt = (int)Mathf.Ceil(limitTop);
+        int bottomInt = (int)Mathf.Floor(limitBottom);
 
-        GD.Print($"[CamLimits] VP={viewportSize}, Zoom={zoom:F4}, VisW={visibleWorld:F1}, HUDOffset={hudOffset:F1}, Limits: L{limitLeft} T{limitTop} R{limitRight} B{limitBottom}");
+        if (leftInt > rightInt)
+        {
+            leftInt = rightInt = (int)Mathf.Round(_textureSize.X / 2f);
+        }
+        if (topInt > bottomInt)
+        {
+            topInt = bottomInt = (int)Mathf.Round(_textureSize.Y / 2f);
+        }
+
+        _camera.LimitLeft = leftInt;
+        _camera.LimitRight = rightInt;
+        _camera.LimitTop = topInt;
+        _camera.LimitBottom = bottomInt;
+
+        GD.Print($"[CamLimits] VP={viewportSize}, Zoom={zoom:F4}, VisW={visibleWorld:F1}, HUDOffset={hudOffset:F1}, Limits: L{leftInt} T{topInt} R{rightInt} B{bottomInt}");
     }
 
     public void ClampCamera()

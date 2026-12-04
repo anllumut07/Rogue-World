@@ -962,9 +962,12 @@ public partial class WorldMapV5 : Node2D
 
     private void HandleCountryHover()
     {
-        var mouseScreen = GetViewport().GetMousePosition();
-        var viewportSize = GetViewport().GetVisibleRect().Size;
-        var mouseWorld = _camera.Position + (mouseScreen - viewportSize / 2f) / _camera.Zoom.X;
+        // Use MapProjectionV5.ScreenToWorld for consistent coordinate conversion
+        // GetViewport() returns the viewport this node is in (MapSubViewport)
+        var viewport = GetViewport();
+        var mouseScreen = viewport.GetMousePosition();
+        var viewportSize = viewport.GetVisibleRect().Size;
+        var mouseWorld = MapProjectionV5.ScreenToWorld(mouseScreen, _camera, viewportSize);
 
         string hoveredId = null;
         float bestArea = float.MaxValue;
@@ -1124,9 +1127,11 @@ public partial class WorldMapV5 : Node2D
 
         if (@event is InputEventMouseButton mb4 && mb4.ButtonIndex == MouseButton.Left && mb4.Pressed)
         {
-            var mouseScreen = GetViewport().GetMousePosition();
-            var viewportSize = GetViewport().GetVisibleRect().Size;
-            var mouseWorld = _camera.Position + (mouseScreen - viewportSize / 2f) / _camera.Zoom.X;
+            // Use MapProjectionV5.ScreenToWorld for consistent coordinate conversion
+            var viewport = GetViewport();
+            var mouseScreen = viewport.GetMousePosition();
+            var viewportSize = viewport.GetVisibleRect().Size;
+            var mouseWorld = MapProjectionV5.ScreenToWorld(mouseScreen, _camera, viewportSize);
 
             string clickedId = null;
             float bestArea = float.MaxValue;
@@ -1299,7 +1304,7 @@ public partial class WorldMapV5 : Node2D
         var viewport = GetViewport();
         var viewportSize = viewport.GetVisibleRect().Size;
         var mouseScreen = viewport.GetMousePosition();
-        var mouseWorld = _camera.Position + (mouseScreen - viewportSize / 2f) / _camera.Zoom.X;
+        var mouseWorld = MapProjectionV5.ScreenToWorld(mouseScreen, _camera, viewportSize);
         var (lon, lat) = MapProjectionV5.WorldToLonLat(mouseWorld);
 
         uint fps = (uint)(1.0 / GetProcessDeltaTime());

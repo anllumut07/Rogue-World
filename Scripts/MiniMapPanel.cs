@@ -186,7 +186,7 @@ public partial class MiniMapPanel : CanvasLayer
             foreach (var kvp in wm.Countries)
             {
                 var country = kvp.Value;
-                foreach (var exterior in country.CachedExteriors)
+                foreach (var exterior in new[] { country.WorldPoly })
                 {
                     // Sıfır/nötr alanlı poligonu atla — DrawPolygon triüleyemez.
                     if (exterior.Length < 3 || Mathf.Abs(PolygonSignedArea(exterior)) < 1.0f) continue;

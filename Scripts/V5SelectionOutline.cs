@@ -35,7 +35,7 @@ public partial class V5SelectionOutline : Node2D
     }
 
     /// <summary>
-    /// Seçili ülke değiştiğinde çağrılır. Tüm exterior ring'leri (adalar dahil) çizer.
+    /// Seçili ülke değiştiğinde çağrılır. Tüm polygon'leri (adalar dahil) çizer.
     /// </summary>
     public void UpdateSelection(string selectedCountryId)
     {
@@ -53,8 +53,8 @@ public partial class V5SelectionOutline : Node2D
             return;
         }
 
-        var exteriors = country.CachedExteriors;
-        if (exteriors == null || exteriors.Count == 0)
+        var polys = new[] { country.WorldPoly };
+        if (polys == null || polys.Length == 0 || polys[0] == null)
         {
             _line.Visible = false;
             return;
@@ -63,19 +63,18 @@ public partial class V5SelectionOutline : Node2D
         var points = new List<Vector2>();
         bool first = true;
 
-        foreach (var exterior in exteriors)
+        foreach (var poly in polys)
         {
-            if (exterior.Length < 2) continue;
+            if (poly == null || poly.Length < 2) continue;
 
             if (!first)
             {
                 points.Add(new Vector2(float.NaN, float.NaN)); // Ring arası kesme
             }
 
-            foreach (var pt in exterior)
+            foreach (var pt in poly)
             {
-                var worldPt = MapProjectionV5.LonLatToWorld(pt.X, pt.Y);
-                points.Add(worldPt);
+                points.Add(pt); // Already in world coordinates
             }
 
             first = false;
@@ -85,7 +84,7 @@ public partial class V5SelectionOutline : Node2D
         {
             _line.Points = points.ToArray();
             _line.Visible = true;
-            GD.Print($"[V5SelectionOutline] Built {points.Count} points for {selectedCountryId} ({exteriors.Count} rings)");
+            GD.Print($"[V5SelectionOutline] Built {points.Count} points for {selectedCountryId} ({polys.Length} polygons)");
         }
         else
         {

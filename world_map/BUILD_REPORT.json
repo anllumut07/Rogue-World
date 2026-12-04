@@ -1,0 +1,18 @@
+{
+  "built_from": "User-uploaded ne_10m_admin_0_countries.zip",
+  "source_features_in_input": 258,
+  "features_exported": 258,
+  "unique_natural_earth_ids": 258,
+  "standard_iso_a3_missing": 22,
+  "invalid_or_empty_geometries_skipped": 0,
+  "projection": "EPSG:4326 equirectangular",
+  "render_assets": [
+    "world_map.svg",
+    "world_map_4096.png"
+  ],
+  "interaction_assets": [
+    "countries.geojson",
+    "world_map_hit_test.gd"
+  ],
+  "notes": "Admin-0 features include sovereign countries, dependencies, disputed entities and other features. This is not a claim of 258 sovereign states."
+}

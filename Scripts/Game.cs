@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 // Oyun sahnesinin kökü: harita çerçevesi, SubViewport → MapViewHOI4 (HOI4-style map), ülke bilgi paneli, HUD.
@@ -14,19 +15,16 @@ public partial class Game : Control
     private GameHud _hud;
     private MiniMapPanel _miniMap; // M32.4: sağ-alt köşede mini harita
     private MapViewHOI4 _worldMap; // MapViewHOI4 - X/ESC kapatma isteğinde ClearSelection() için
-    private Node3D _worldMapNode; // world_map instance
-    private bool _useWorldMap = true; // world_map is now DEFAULT (true = world_map, false = MapViewHOI4)
+    private WorldMapV5 _worldMapNode; // WorldMapV5 instance (replaces world_map)
+    private bool _useWorldMap = true; // WorldMapV5 is now DEFAULT
     private bool _hoi4MapLoaded = false; // Track if MapViewHOI4 was lazy-loaded
     private bool _isNewGame; // M24.1: yeni oyun mu yoksa yükleme mi?
-    private Action _worldMapSizeChangedHandler; // For proper event cleanup
 
     public const int HudHeight = 64; // HUD yüksekliği (görsel ölçüm) — info panel bundan sonra başlar
 
     public override void _Ready()
         {
-            _mapFrame = new MapViewportFrame();
-            _mapFrame.MapFrameReady += OnMapFrameReady;
-            AddChild(_mapFrame);
+            GD.Print("[Game] _Ready() started!");
 
             // Check for --hoi4-map flag to optionally enable legacy MapViewHOI4
             var userArgs = OS.GetCmdlineUserArgs();
@@ -41,43 +39,53 @@ public partial class Game : Control
                 }
             }
 
-        // M12: Ana menüden LOAD seçildiyse — pending slot'u yükle.
-        // PendingLoadSlot: -1=yok, 0=auto-save, 1-10=slot.
-        _isNewGame = SaveSystem.PendingLoadSlot < 0; // M24.1: yeni oyun mu?
-        if (SaveSystem.PendingLoadSlot >= 0)
-        {
-            int slot = SaveSystem.PendingLoadSlot;
-            SaveSystem.PendingLoadSlot = -1; // temizle (tek seferlik)
-            bool ok = slot == 0 ? SaveSystem.LoadAutoSave() : SaveSystem.LoadGame(slot);
-            if (!ok)
+            // Check for --v5-shot flag for automated screenshot capture
+            var v5ShotArg = userArgs.FirstOrDefault(a => a.StartsWith("--v5-shot="));
+            if (v5ShotArg != null)
             {
-                GD.PrintErr($"[Game] Ana menüden yükleme başarısız (slot={slot}), yeni oyun gibi devam ediliyor");
+                string shotName = v5ShotArg.Substring("--v5-shot=".Length);
+                GD.Print($"[Game] --v5-shot detected: {shotName}");
+                _pendingV5ShotName = shotName;
             }
-            else
+
+            // M12: Ana menüden LOAD seçildiyse — pending slot'u yükle.
+            // PendingLoadSlot: -1=yok, 0=auto-save, 1-10=slot.
+            _isNewGame = SaveSystem.PendingLoadSlot < 0; // M24.1: yeni oyun mu?
+            if (SaveSystem.PendingLoadSlot >= 0)
             {
-                GD.Print($"[Game] Ana menüden yükleme başarılı (slot={slot}) — oyun pause'lu başlıyor");
+                int slot = SaveSystem.PendingLoadSlot;
+                SaveSystem.PendingLoadSlot = -1; // temizle (tek seferlik)
+                bool ok = slot == 0 ? SaveSystem.LoadAutoSave() : SaveSystem.LoadGame(slot);
+                if (!ok)
+                {
+                    GD.PrintErr($"[Game] Ana menüden yükleme başarısız (slot={slot}), yeni oyun gibi devam ediliyor");
+                }
+                else
+                {
+                    GD.Print($"[Game] Ana menüden yükleme başarılı (slot={slot}) — oyun pause'lu başlıyor");
+                }
             }
+
+            // Create MapViewportFrame FIRST - it emits MapFrameReady signal
+            _mapFrame = new MapViewportFrame();
+            _mapFrame.MapFrameReady += OnMapFrameReady;
+            AddChild(_mapFrame);
+
+            // İlk 10 günün tick'ini logla (test/doğrulama amaçlı)
+            GameManager.Instance.DayChanged += OnDayChangedForDebug;
+
+            // M-Flags: bayrak raporu — PNG bulunan / yedek kullanan ülkeler (bir kez)
+            FlagLibrary.LogReportOnce();
+
+            GD.Print("Game: hazır");
         }
 
-        // İlk 10 günün tick'ini logla (test/doğrulama amaçlı)
-        GameManager.Instance.DayChanged += OnDayChangedForDebug;
-
-        // M-Flags: bayrak raporu — PNG bulunan / yedek kullanan ülkeler (bir kez)
-        FlagLibrary.LogReportOnce();
-
-        GD.Print("Game: hazır");
-    }
+    private string _pendingV5ShotName = null;
 
     public override void _ExitTree()
     {
         if (!GameManager.IsAvailable) return;
         GameManager.Instance.DayChanged -= OnDayChangedForDebug;
-
-        if (GetTree()?.Root != null && _worldMapSizeChangedHandler != null)
-        {
-            GetTree().Root.SizeChanged -= _worldMapSizeChangedHandler;
-            _worldMapSizeChangedHandler = null;
-        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -91,30 +99,33 @@ public partial class Game : Control
         }
     }
 
-    private SubViewportContainer _worldMapViewportContainer; // For world_map rendering
-
     private void ToggleMapSystem()
     {
-        if (_mapFrame == null || _worldMapViewportContainer == null) return;
+        if (_mapFrame == null) return;
 
         _useWorldMap = !_useWorldMap;
 
         if (_useWorldMap)
         {
-            // Switch to world_map (Natural Earth) - PRIMARY
-            _mapFrame.Visible = false;
-            _mapFrame.ProcessMode = Node.ProcessModeEnum.Disabled;
+            // Switch to WorldMapV5 (Visual-reference map) - PRIMARY
+            // WorldMapV5 is already in _mapFrame.MapSubViewport, just show the frame
+            _mapFrame.Visible = true;
+            _mapFrame.ProcessMode = Node.ProcessModeEnum.Inherit;
 
-            _worldMapViewportContainer.Visible = true;
-            _worldMapViewportContainer.ProcessMode = Node.ProcessModeEnum.Inherit;
+            // Hide MapViewHOI4 if it was loaded
+            if (_worldMap != null)
+            {
+                _worldMap.Visible = false;
+                _worldMap.ProcessMode = Node.ProcessModeEnum.Disabled;
+            }
 
-            GD.Print("[Game] Switched to world_map (Natural Earth vector map) — F11 for MapViewHOI4");
+            GD.Print("[Game] Switched to WorldMapV5 (Visual-reference map) — F11 for MapViewHOI4");
         }
         else
         {
             // Switch to MapViewHOI4 (HoI4 province bitmap) - OPTIONAL
-            _worldMapViewportContainer.Visible = false;
-            _worldMapViewportContainer.ProcessMode = Node.ProcessModeEnum.Disabled;
+            _mapFrame.Visible = false;
+            _mapFrame.ProcessMode = Node.ProcessModeEnum.Disabled;
 
             // Lazy-load MapViewHOI4 on first toggle
             if (!_hoi4MapLoaded && _worldMap == null)
@@ -127,82 +138,54 @@ public partial class Game : Control
                 _hoi4MapLoaded = true;
             }
 
-            _mapFrame.Visible = true;
-            _mapFrame.ProcessMode = Node.ProcessModeEnum.Inherit;
+            if (_worldMap != null)
+            {
+                _worldMap.Visible = true;
+                _worldMap.ProcessMode = Node.ProcessModeEnum.Inherit;
+            }
 
-            GD.Print("[Game] Switched to MapViewHOI4 (HoI4 Province Bitmap) — F11 for world_map");
+            GD.Print("[Game] Switched to MapViewHOI4 (HoI4 Province Bitmap) — F11 for WorldMapV5");
         }
     }
 
     private async void OnMapFrameReady()
     {
+        GD.Print("[Game] OnMapFrameReady() STARTED!");
+
         // Show loading screen while initializing map systems
         var loadingScreen = new LoadingScreen();
         AddChild(loadingScreen);
         loadingScreen.Show(4);
 
-        GD.Print("Game: Initializing world_map (Natural Earth vector + Terrarium elevation)...");
-        loadingScreen.UpdateProgress("Loading world_map data...");
+        GD.Print("Game: Initializing WorldMapV5 (Visual-reference map)...");
+        loadingScreen.UpdateProgress("Loading WorldMapV5 data...", 1);
 
         // Create WorldMap compatibility layer (data provider, not visual)
         var worldMapCompat = new WorldMap();
         AddChild(worldMapCompat);
 
-        // Create world_map (Natural Earth vector map) as PRIMARY map system
-        var worldMapScene = GD.Load<PackedScene>("res://world_map/world_map.tscn");
-        _worldMapNode = worldMapScene.Instantiate<Node3D>();
-        _worldMapNode.Name = "WorldMap";
+        // Create WorldMapV5 as PRIMARY map system - add to MapSubViewport
+        GD.Print("[Game] Creating WorldMapV5...");
+        var worldMapV5 = new WorldMapV5();
+        _worldMapNode = worldMapV5; // Store reference for compatibility
+        worldMapV5.Name = "WorldMapV5";
 
-        _worldMapViewportContainer = new SubViewportContainer();
-        _worldMapViewportContainer.Name = "WorldMapViewportContainer";
-        _worldMapViewportContainer.Stretch = false; // Must be false to manually control SubViewport size
-        _worldMapViewportContainer.MouseFilter = Control.MouseFilterEnum.Pass;
-        AddChild(_worldMapViewportContainer);
+        // Add to MapSubViewport (not directly to Game node!)
+        _mapFrame.MapSubViewport.AddChild(worldMapV5);
+        GD.Print("[Game] WorldMapV5 added to MapSubViewport");
 
-        var worldMapSubViewport = new SubViewport { Name = "WorldMapSubViewport" };
-        _worldMapViewportContainer.AddChild(worldMapSubViewport);
-        _worldMapViewportContainer.Set("sub_viewport", worldMapSubViewport.GetPath());
+        // Wait one frame for WorldMapV5 to be fully initialized
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-        worldMapSubViewport.AddChild(_worldMapNode);
-        // WorldMap (GDScript) province_selected sinyalini bağla
-        _worldMapNode.Connect("province_selected", new Callable(this, nameof(OnProvinceSelected)));
-        // world_map creates its own Camera3D/WorldEnvironment in _ready()
+        // WorldMapV5 CountrySelected signal
+        worldMapV5.CountrySelected += OnCountrySelected;
+        worldMapV5.CountryDeselected += OnCountryDeselected;
+        worldMapV5.WaterBodySelected += OnWaterBodySelected;
+        worldMapV5.WaterBodyDeselected += OnWaterBodyDeselected;
 
-        // world_map is now the DEFAULT (visible), MapViewHOI4 is optional
-        _worldMapViewportContainer.Visible = true;
-        _worldMapViewportContainer.ProcessMode = Node.ProcessModeEnum.Inherit;
+        loadingScreen.UpdateProgress("WorldMapV5 ready", 2);
 
-        // Hide MapViewportFrame since world_map has its own viewport
-        _mapFrame.Visible = false;
-        _mapFrame.ProcessMode = Node.ProcessModeEnum.Disabled;
-
-        loadingScreen.UpdateProgress("world_map ready", 2);
-
-        GD.Print("[Game] world_map (Natural Earth) is now the DEFAULT map system");
-
-        // Initialize SubViewport size to match window
-        Callable.From(() =>
-        {
-            var viewportSize = GetViewport().GetVisibleRect().Size;
-            int w = Mathf.Max((int)viewportSize.X, 1);
-            int h = Mathf.Max((int)viewportSize.Y, 1);
-            worldMapSubViewport.Size = new Vector2I(w, h);
-            _worldMapViewportContainer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            _worldMapViewportContainer.OffsetLeft = 0;
-            _worldMapViewportContainer.OffsetTop = 0;
-            _worldMapViewportContainer.OffsetRight = 0;
-            _worldMapViewportContainer.OffsetBottom = 0;
-        }).CallDeferred();
-
-        _worldMapSizeChangedHandler = () =>
-        {
-            var viewportSize = GetViewport().GetVisibleRect().Size;
-            int w = Mathf.Max((int)viewportSize.X, 1);
-            int h = Mathf.Max((int)viewportSize.Y, 1);
-            if (worldMapSubViewport != null)
-                worldMapSubViewport.Size = new Vector2I(w, h);
-        };
-        GetTree().Root.SizeChanged += _worldMapSizeChangedHandler;
+        GD.Print("[Game] WorldMapV5 is now the DEFAULT map system");
 
         // MapViewHOI4 is OPTIONAL - only load if --hoi4-map flag is used
         bool useHoi4Map = _hoi4MapLoaded;
@@ -215,8 +198,12 @@ public partial class Game : Control
             _worldMap = mapView;
             _mapFrame.MapSubViewport.AddChild(mapView);
             mapView.SetSubViewport(_mapFrame.MapSubViewport);
-            await Task.Delay(1); // Allow one frame for _Ready to complete
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             loadingScreen.UpdateProgress("MapViewHOI4 ready", 4);
+
+            // Hide MapViewHOI4 initially (WorldMapV5 is default)
+            mapView.Visible = false;
+            mapView.ProcessMode = Node.ProcessModeEnum.Disabled;
 
             // Layout for MapViewHOI4 (if needed)
             Callable.From(() =>
@@ -238,7 +225,7 @@ public partial class Game : Control
         }
         else
         {
-            loadingScreen.UpdateProgress("world_map is the active map system", 3);
+            loadingScreen.UpdateProgress("WorldMapV5 is the active map system", 3);
         }
 
         loadingScreen.UpdateProgress("Setting up UI panels...", 3);
@@ -268,27 +255,20 @@ public partial class Game : Control
         _hud = new GameHud();
         AddChild(_hud);
 
-        // Update MapViewHOI4 with actual HUD height for camera vertical clamp (if loaded)
-        if (mapView != null)
+        // Update WorldMapV5 with actual HUD height for camera vertical clamp
+        Callable.From(() =>
         {
-            Callable.From(() =>
-            {
-                float hudHeight = _hud.TopBarHeight;
-                mapView.SetHudTopHeight(hudHeight);
-            }).CallDeferred();
-        }
+            float hudHeight = _hud.TopBarHeight;
+            if (_worldMapNode != null)
+                _worldMapNode.UpdateHudTopHeight(hudHeight);
+        }).CallDeferred();
 
         // --- M32.4: Mini harita (her zaman görünür, sağ-alt köşe) ---
         _miniMap = new MiniMapPanel();
         AddChild(_miniMap);
 
-        // --- Sinyaller (MapViewHOI4 has CountrySelected/CountryHovered/CountryDeselected signals) ---
-        if (mapView != null)
-        {
-            mapView.CountrySelected += OnCountrySelected;
-            mapView.CountryHovered += OnCountryHovered;
-            mapView.CountryDeselected += OnCountryDeselected;
-        }
+        // Signals are already connected in OnMapFrameReady for WorldMapV5
+        // MapViewHOI4 signals will be connected if/when it's lazy-loaded
 
         // --- Diagnostik: --screenshot-test (yalnızca komut satırı) ---
         if (ScreenshotTest.Enabled) SetupScreenshotShot();
@@ -305,12 +285,22 @@ public partial class Game : Control
         loadingScreen.UpdateProgress("All systems ready", 4);
         await Task.Delay(500);
         loadingScreen.HideScreen();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         loadingScreen.QueueFree();
 
         GD.Print("Game: harita + paneller hazır");
+
+        // Handle --v5-shot screenshot capture
+        if (!string.IsNullOrEmpty(_pendingV5ShotName))
+        {
+            // WorldMapV5 is in MapSubViewport
+            var mainViewport = _mapFrame.MapSubViewport;
+            var dummyContainer = _mapFrame.CenterViewport;
+            SetupV5Shot(_pendingV5ShotName, mainViewport, dummyContainer);
+        }
     }
 
-        private void SetupCountrySelectTest(WorldMapV5 mapV5Instance)
+    private void SetupCountrySelectTest(WorldMapV5 mapV5Instance)
     {
         GD.Print("=== Country Selection Test Started (Sync Mode) ===");
 
@@ -407,62 +397,15 @@ public partial class Game : Control
         _hud?.OnCountryDeselected();
     }
 
-    // Legacy handler - remove after all references updated
-    private void OnProvinceHovered(int provinceId, string countryTag)
+    private void OnWaterBodySelected(string waterBodyId, string waterBodyName)
     {
-        // Legacy - MapView uses CountryHovered
+        GD.Print($"[Game] Water body selected: {waterBodyName} ({waterBodyId})");
+        // Could show water body info panel in future
     }
 
-    private void OnProvinceDeselected()
+    private void OnWaterBodyDeselected()
     {
-        // Legacy - MapView uses CountryDeselected
-        OnCountryDeselected();
-    }
-
-    // WorldMap (GDScript) province_selected sinyali handler'ı
-    private void OnProvinceSelected(int provinceId)
-    {
-        GD.Print($"[Game] OnProvinceSelected called with provinceId={provinceId}");
-        if (_worldMapNode == null) return;
-
-        // Province verisini al
-        var provinceData = _worldMapNode.Call("get_province", provinceId);
-        if (provinceData.Obj == null) return;
-
-        var provinceDict = (Godot.Collections.Dictionary)provinceData;
-        if (!provinceDict.ContainsKey("owner")) return;
-
-        int countryIndex = (int)provinceDict["owner"];
-
-        // Ülke verisini WorldMap'ten al
-        var countryData = _worldMapNode.Call("get_country", countryIndex);
-        if (countryData.Obj == null) return;
-
-        var countryDict = (Godot.Collections.Dictionary)countryData;
-
-        // ISO A3 kodunu al (CountryDatabase için)
-        string a3Code = countryDict.ContainsKey("a3") ? (string)countryDict["a3"] : null;
-        string countryName = countryDict.ContainsKey("name") ? (string)countryDict["name"] : $"Country_{countryIndex}";
-
-        if (string.IsNullOrEmpty(a3Code))
-        {
-            GD.PrintErr($"[Game] OnProvinceSelected: country a3 code not found for index {countryIndex}");
-            return;
-        }
-
-        // CountryDatabase'ten CountryData al (yoksa fallback oluştur)
-        var countryDataObj = CountryDatabase.GetOrCreate(a3Code, countryName);
-        if (countryDataObj == null)
-        {
-            GD.PrintErr($"[Game] OnProvinceSelected: CountryDatabase.GetOrCreate returned null for {a3Code}");
-            return;
-        }
-
-        // Ülke panelini göster
-        _infoPanel.ShowCountry(countryDataObj, countryName);
-
-        // HUD'a da bildir
-        _hud?.OnCountrySelected(countryName);
+        GD.Print("[Game] Water body deselected");
     }
 
     // M24.1: SetPlayerCountry kilidi açıklandıktan sonra karakter panelsini aç (yeni oyun).
@@ -650,7 +593,7 @@ public partial class Game : Control
     // WorldMapV5 test modu: --v5-shot=<name> ile ekran görüntüsü al ve çık
     // Pencere modunda çalışır (headless'ta SubViewport 64x64 dummy verir)
     // Pencere boyutunu kodla ayarlar, FramePostDraw bekler, test-logs/v5/ altına kaydeder
-    private void SetupV5Shot(string shotName, SubViewport subViewport, SubViewportContainer container)
+    private void SetupV5Shot(string shotName, Viewport viewport, Node dummyContainer)
     {
         // Ensure test-logs/v5 directory exists
         var dir = DirAccess.Open("user://");
@@ -662,9 +605,11 @@ public partial class Game : Control
         int frame = 0;
         int captureFrame = -1;
         var tree = GetTree();
+        GD.Print($"[V5Shot] Starting screenshot capture for {shotName}");
         tree.ProcessFrame += () =>
         {
             frame++;
+            GD.Print($"[V5Shot] ProcessFrame {frame}");
             // Wait for layout and initial render (at least 15 frames)
             if (frame < 15) return;
 
@@ -672,17 +617,22 @@ public partial class Game : Control
             if (captureFrame == -1)
             {
                 captureFrame = frame + 1;
+                GD.Print($"[V5Shot] Scheduled capture for frame {captureFrame}");
                 return;
             }
 
             // Capture on the scheduled frame
             if (frame == captureFrame)
             {
+                GD.Print($"[V5Shot] Capturing screenshot at frame {frame}");
                 try
                 {
                     var viewport = GetViewport();
+                    GD.Print($"[V5Shot] Viewport: {viewport}");
                     var tex = viewport.GetTexture();
+                    GD.Print($"[V5Shot] Texture: {tex}");
                     var img = tex.GetImage();
+                    GD.Print($"[V5Shot] Image: {img}");
 
                     if (img != null && img.GetWidth() > 100 && img.GetHeight() > 100)
                     {

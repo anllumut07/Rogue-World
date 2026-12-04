@@ -415,11 +415,12 @@ public static class WarSystem
                     // Fallback to WorldMapV5 if compatibility layer not ready
                     if (WorldMapV5.Instance != null)
                     {
+                        var neId = WorldMapV5.Instance.GetNaturalEarthId(war.DefenderId);
                         var countries = WorldMapV5.Instance.Countries;
-                        if (countries.TryGetValue(war.DefenderId, out var country))
+                        if (countries.TryGetValue(neId, out var country))
                         {
-                            // Use the first province from the country's cached exteriors as sample
-                            if (country.CachedExteriors.Count > 0)
+                            // Use the country's world polygon as sample
+                            if (country.WorldPoly != null && country.WorldPoly.Length >= 3)
                             {
                                 // We don't have ProvinceData here, but we can use terrain from WorldMapV5
                                 // For now, skip terrain modifier if compatibility layer not ready

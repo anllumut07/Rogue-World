@@ -52,6 +52,37 @@ public partial class MainMenu : Control
             GD.Print("[Test] --library-test: Kütüphane paneli otomatik açılıyor");
             CallDeferred(nameof(OpenLibraryForTest));
         }
+
+        // Test kancası: --v5-shot=<name> → Otomatik oyun başlat ve harita ekran görüntüsü al
+        if (System.Array.Exists(args, a => a.StartsWith("--v5-shot=")))
+        {
+            GD.Print("[Test] --v5-shot: Otomatik oyun başlatılıyor...");
+            GD.Print($"[Test] Args: [{string.Join(", ", args)}]");
+            CallDeferred(nameof(AutoStartForV5Shot));
+        }
+    }
+
+    private async void AutoStartForV5Shot()
+    {
+        // Wait a frame for main menu to be fully ready
+        await ToSignal(GetTree(), "process_frame");
+
+        GD.Print("[MainMenu] AutoStartForV5Shot: Setting active scenario...");
+        // Set active scenario
+        if (!ScenarioSystem.SetActive("modern_world"))
+        {
+            GD.PrintErr("[MainMenu] Failed to set modern_world scenario for v5-shot");
+            return;
+        }
+
+        GD.Print("[MainMenu] AutoStartForV5Shot: Resetting for new game...");
+        // Reset for new game
+        if (GameManager.IsAvailable)
+            GameManager.Instance.ResetForNewGame();
+
+        // Change to game scene
+        GD.Print("[MainMenu] Auto-starting game scene for v5-shot...");
+        GetTree().ChangeSceneToFile("res://Scenes/game.tscn");
     }
 
     // Headless test: paneli aç + ilk ülkeyi seçim simülasyonu (buton sinyali atlanmaz,

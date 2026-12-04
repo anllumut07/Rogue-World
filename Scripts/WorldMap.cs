@@ -8,6 +8,7 @@ using System.Linq;
 /// The actual visual map is WorldMapV5. This class provides province data access,
 /// map mode state, and other utilities without being a visual Node2D.
 /// </summary>
+[GlobalClass]
 public partial class WorldMap : Node
 {
     [Signal]
@@ -241,6 +242,7 @@ public partial class WorldMap : Node
     public static Vector2 MapSize => new Vector2(2160, 1280);
 
     // Forward country data access to WorldMapV5 for MiniMapPanel
+    // Using a compatible interface type
     public static IReadOnlyDictionary<string, WorldMapV5.CountryData> Countries
     {
         get

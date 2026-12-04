@@ -180,7 +180,8 @@ public static class TerrainSystem
             var options = new JsonSerializerOptions
             {
                 IncludeFields = true,
-                PropertyNameCaseInsensitive = true
+                PropertyNameCaseInsensitive = true,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
             };
             var json = FileAccess.GetFileAsString(path);
             var list = JsonSerializer.Deserialize<List<TerrainDefinition>>(json, options);

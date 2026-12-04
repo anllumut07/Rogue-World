@@ -5,6 +5,7 @@ using System;
 /// Loading Screen - Shows progress while heavy map systems initialize.
 /// CanvasLayer at high layer to render above everything during loading.
 /// </summary>
+[GlobalClass]
 public partial class LoadingScreen : CanvasLayer
 {
     public static LoadingScreen Instance { get; private set; }

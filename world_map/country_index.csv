@@ -1,0 +1,259 @@
+﻿natural_earth_id,admin_name,iso_a3,iso_a2,sovereign_a3,continent,region,feature_type
+IDN,Indonesia,IDN,ID,IDN,Asia,Asia,Sovereign country
+MYS,Malaysia,MYS,MY,MYS,Asia,Asia,Sovereign country
+CHL,Chile,CHL,CL,CHL,South America,Americas,Sovereign country
+BOL,Bolivia,BOL,BO,BOL,South America,Americas,Sovereign country
+PER,Peru,PER,PE,PER,South America,Americas,Sovereign country
+ARG,Argentina,ARG,AR,ARG,South America,Americas,Sovereign country
+ESB,Dhekelia Sovereign Base Area,,,GB1,Asia,Asia,Dependency
+CYP,Cyprus,CYP,CY,CYP,Asia,Asia,Sovereign country
+IND,India,IND,IN,IND,Asia,Asia,Sovereign country
+CHN,China,CHN,CN,CH1,Asia,Asia,Country
+ISR,Israel,ISR,IL,IS1,Asia,Asia,Disputed
+PSX,Palestine,PSE,PS,IS1,Asia,Asia,Indeterminate
+LBN,Lebanon,LBN,LB,LBN,Asia,Asia,Sovereign country
+ETH,Ethiopia,ETH,ET,ETH,Africa,Africa,Sovereign country
+SDS,South Sudan,SSD,SS,SDS,Africa,Africa,Sovereign country
+SOM,Somalia,SOM,SO,SOM,Africa,Africa,Sovereign country
+KEN,Kenya,KEN,KE,KEN,Africa,Africa,Sovereign country
+MWI,Malawi,MWI,MW,MWI,Africa,Africa,Sovereign country
+TZA,United Republic of Tanzania,TZA,TZ,TZA,Africa,Africa,Sovereign country
+SYR,Syria,SYR,SY,SYR,Asia,Asia,Sovereign country
+SOL,Somaliland,,,SOL,Africa,Africa,Sovereign country
+FRA,France,,,FR1,Europe,Europe,Country
+SUR,Suriname,SUR,SR,SUR,South America,Americas,Sovereign country
+GUY,Guyana,GUY,GY,GUY,South America,Americas,Sovereign country
+KOR,South Korea,KOR,KR,KOR,Asia,Asia,Sovereign country
+PRK,North Korea,PRK,KP,PRK,Asia,Asia,Sovereign country
+MAR,Morocco,MAR,MA,MAR,Africa,Africa,Sovereign country
+SAH,Western Sahara,ESH,EH,SAH,Africa,Africa,Indeterminate
+CRI,Costa Rica,CRI,CR,CRI,North America,Americas,Sovereign country
+NIC,Nicaragua,NIC,NI,NIC,North America,Americas,Sovereign country
+COG,Republic of the Congo,COG,CG,COG,Africa,Africa,Sovereign country
+COD,Democratic Republic of the Congo,COD,CD,COD,Africa,Africa,Sovereign country
+BTN,Bhutan,BTN,BT,BTN,Asia,Asia,Sovereign country
+UKR,Ukraine,UKR,UA,UKR,Europe,Europe,Sovereign country
+BLR,Belarus,BLR,BY,BLR,Europe,Europe,Sovereign country
+NAM,Namibia,NAM,NA,NAM,Africa,Africa,Sovereign country
+ZAF,South Africa,ZAF,ZA,ZAF,Africa,Africa,Sovereign country
+MAF,Saint Martin,MAF,MF,FR1,North America,Americas,Dependency
+SXM,Sint Maarten,SXM,SX,NL1,North America,Americas,Country
+OMN,Oman,OMN,OM,OMN,Asia,Asia,Sovereign country
+UZB,Uzbekistan,UZB,UZ,UZB,Asia,Asia,Sovereign country
+KAZ,Kazakhstan,KAZ,KZ,KA1,Asia,Asia,Sovereignty
+TJK,Tajikistan,TJK,TJ,TJK,Asia,Asia,Sovereign country
+LTU,Lithuania,LTU,LT,LTU,Europe,Europe,Sovereign country
+BRA,Brazil,BRA,BR,BRA,South America,Americas,Sovereign country
+URY,Uruguay,URY,UY,URY,South America,Americas,Sovereign country
+MNG,Mongolia,MNG,MN,MNG,Asia,Asia,Sovereign country
+RUS,Russia,RUS,RU,RUS,Europe,Europe,Sovereign country
+CZE,Czechia,CZE,CZ,CZE,Europe,Europe,Sovereign country
+DEU,Germany,DEU,DE,DEU,Europe,Europe,Sovereign country
+EST,Estonia,EST,EE,EST,Europe,Europe,Sovereign country
+LVA,Latvia,LVA,LV,LVA,Europe,Europe,Sovereign country
+NOR,Norway,,,NOR,Europe,Europe,Sovereign country
+SWE,Sweden,SWE,SE,SWE,Europe,Europe,Sovereign country
+FIN,Finland,FIN,FI,FI1,Europe,Europe,Country
+VNM,Vietnam,VNM,VN,VNM,Asia,Asia,Sovereign country
+KHM,Cambodia,KHM,KH,KHM,Asia,Asia,Sovereign country
+LUX,Luxembourg,LUX,LU,LUX,Europe,Europe,Sovereign country
+ARE,United Arab Emirates,ARE,AE,ARE,Asia,Asia,Sovereign country
+BEL,Belgium,BEL,BE,BEL,Europe,Europe,Sovereign country
+GEO,Georgia,GEO,GE,GEO,Asia,Asia,Sovereign country
+MKD,North Macedonia,MKD,MK,MKD,Europe,Europe,Sovereign country
+ALB,Albania,ALB,AL,ALB,Europe,Europe,Sovereign country
+AZE,Azerbaijan,AZE,AZ,AZE,Asia,Asia,Sovereign country
+KOS,Kosovo,,,KOS,Europe,Europe,Disputed
+TUR,Turkey,TUR,TR,TUR,Asia,Asia,Sovereign country
+ESP,Spain,ESP,ES,ESP,Europe,Europe,Sovereign country
+LAO,Laos,LAO,LA,LAO,Asia,Asia,Sovereign country
+KGZ,Kyrgyzstan,KGZ,KG,KGZ,Asia,Asia,Sovereign country
+ARM,Armenia,ARM,AM,ARM,Asia,Asia,Sovereign country
+DNK,Denmark,DNK,DK,DN1,Europe,Europe,Country
+LBY,Libya,LBY,LY,LBY,Africa,Africa,Sovereign country
+TUN,Tunisia,TUN,TN,TUN,Africa,Africa,Sovereign country
+ROU,Romania,ROU,RO,ROU,Europe,Europe,Sovereign country
+HUN,Hungary,HUN,HU,HUN,Europe,Europe,Sovereign country
+SVK,Slovakia,SVK,SK,SVK,Europe,Europe,Sovereign country
+POL,Poland,POL,PL,POL,Europe,Europe,Sovereign country
+IRL,Ireland,IRL,IE,IRL,Europe,Europe,Sovereign country
+GBR,United Kingdom,GBR,GB,GB1,Europe,Europe,Country
+GRC,Greece,GRC,GR,GRC,Europe,Europe,Sovereign country
+ZMB,Zambia,ZMB,ZM,ZMB,Africa,Africa,Sovereign country
+SLE,Sierra Leone,SLE,SL,SLE,Africa,Africa,Sovereign country
+GIN,Guinea,GIN,GN,GIN,Africa,Africa,Sovereign country
+LBR,Liberia,LBR,LR,LBR,Africa,Africa,Sovereign country
+CAF,Central African Republic,CAF,CF,CAF,Africa,Africa,Sovereign country
+SDN,Sudan,SDN,SD,SDN,Africa,Africa,Sovereign country
+DJI,Djibouti,DJI,DJ,DJI,Africa,Africa,Sovereign country
+ERI,Eritrea,ERI,ER,ERI,Africa,Africa,Sovereign country
+AUT,Austria,AUT,AT,AUT,Europe,Europe,Sovereign country
+IRQ,Iraq,IRQ,IQ,IRQ,Asia,Asia,Sovereign country
+ITA,Italy,ITA,IT,ITA,Europe,Europe,Sovereign country
+CHE,Switzerland,CHE,CH,CHE,Europe,Europe,Sovereign country
+IRN,Iran,IRN,IR,IRN,Asia,Asia,Sovereign country
+NLD,Netherlands,NLD,NL,NL1,Europe,Europe,Country
+LIE,Liechtenstein,LIE,LI,LIE,Europe,Europe,Sovereign country
+CIV,Ivory Coast,CIV,CI,CIV,Africa,Africa,Sovereign country
+SRB,Republic of Serbia,SRB,RS,SRB,Europe,Europe,Sovereign country
+MLI,Mali,MLI,ML,MLI,Africa,Africa,Sovereign country
+SEN,Senegal,SEN,SN,SEN,Africa,Africa,Sovereign country
+NGA,Nigeria,NGA,NG,NGA,Africa,Africa,Sovereign country
+BEN,Benin,BEN,BJ,BEN,Africa,Africa,Sovereign country
+AGO,Angola,AGO,AO,AGO,Africa,Africa,Sovereign country
+HRV,Croatia,HRV,HR,HRV,Europe,Europe,Sovereign country
+SVN,Slovenia,SVN,SI,SVN,Europe,Europe,Sovereign country
+QAT,Qatar,QAT,QA,QAT,Asia,Asia,Sovereign country
+SAU,Saudi Arabia,SAU,SA,SAU,Asia,Asia,Sovereign country
+BWA,Botswana,BWA,BW,BWA,Africa,Africa,Sovereign country
+ZWE,Zimbabwe,ZWE,ZW,ZWE,Africa,Africa,Sovereign country
+PAK,Pakistan,PAK,PK,PAK,Asia,Asia,Sovereign country
+BGR,Bulgaria,BGR,BG,BGR,Europe,Europe,Sovereign country
+THA,Thailand,THA,TH,THA,Asia,Asia,Sovereign country
+SMR,San Marino,SMR,SM,SMR,Europe,Europe,Sovereign country
+HTI,Haiti,HTI,HT,HTI,North America,Americas,Sovereign country
+DOM,Dominican Republic,DOM,DO,DOM,North America,Americas,Sovereign country
+TCD,Chad,TCD,TD,TCD,Africa,Africa,Sovereign country
+KWT,Kuwait,KWT,KW,KWT,Asia,Asia,Sovereign country
+SLV,El Salvador,SLV,SV,SLV,North America,Americas,Sovereign country
+GTM,Guatemala,GTM,GT,GTM,North America,Americas,Sovereign country
+TLS,East Timor,TLS,TL,TLS,Asia,Asia,Sovereign country
+BRN,Brunei,BRN,BN,BRN,Asia,Asia,Sovereign country
+MCO,Monaco,MCO,MC,MCO,Europe,Europe,Sovereign country
+DZA,Algeria,DZA,DZ,DZA,Africa,Africa,Sovereign country
+MOZ,Mozambique,MOZ,MZ,MOZ,Africa,Africa,Sovereign country
+SWZ,eSwatini,SWZ,SZ,SWZ,Africa,Africa,Sovereign country
+BDI,Burundi,BDI,BI,BDI,Africa,Africa,Sovereign country
+RWA,Rwanda,RWA,RW,RWA,Africa,Africa,Sovereign country
+MMR,Myanmar,MMR,MM,MMR,Asia,Asia,Sovereign country
+BGD,Bangladesh,BGD,BD,BGD,Asia,Asia,Sovereign country
+AND,Andorra,AND,AD,AND,Europe,Europe,Sovereign country
+AFG,Afghanistan,AFG,AF,AFG,Asia,Asia,Sovereign country
+MNE,Montenegro,MNE,ME,MNE,Europe,Europe,Sovereign country
+BIH,Bosnia and Herzegovina,BIH,BA,BIH,Europe,Europe,Sovereign country
+UGA,Uganda,UGA,UG,UGA,Africa,Africa,Sovereign country
+USG,US Naval Base Guantanamo Bay,,,CU1,North America,Americas,Lease
+CUB,Cuba,CUB,CU,CU1,North America,Americas,Sovereignty
+HND,Honduras,HND,HN,HND,North America,Americas,Sovereign country
+ECU,Ecuador,ECU,EC,ECU,South America,Americas,Sovereign country
+COL,Colombia,COL,CO,COL,South America,Americas,Sovereign country
+PRY,Paraguay,PRY,PY,PRY,South America,Americas,Sovereign country
+BRI,Brazilian Island,,,BRI,South America,Americas,Indeterminate
+PRT,Portugal,PRT,PT,PRT,Europe,Europe,Sovereign country
+MDA,Moldova,MDA,MD,MDA,Europe,Europe,Sovereign country
+TKM,Turkmenistan,TKM,TM,TKM,Asia,Asia,Sovereign country
+JOR,Jordan,JOR,JO,JOR,Asia,Asia,Sovereign country
+NPL,Nepal,NPL,NP,NPL,Asia,Asia,Sovereign country
+LSO,Lesotho,LSO,LS,LSO,Africa,Africa,Sovereign country
+CMR,Cameroon,CMR,CM,CMR,Africa,Africa,Sovereign country
+GAB,Gabon,GAB,GA,GAB,Africa,Africa,Sovereign country
+NER,Niger,NER,NE,NER,Africa,Africa,Sovereign country
+BFA,Burkina Faso,BFA,BF,BFA,Africa,Africa,Sovereign country
+TGO,Togo,TGO,TG,TGO,Africa,Africa,Sovereign country
+GHA,Ghana,GHA,GH,GHA,Africa,Africa,Sovereign country
+GNB,Guinea-Bissau,GNB,GW,GNB,Africa,Africa,Sovereign country
+GIB,Gibraltar,GIB,GI,GB1,Europe,Europe,Disputed
+USA,United States of America,USA,US,US1,North America,Americas,Country
+CAN,Canada,CAN,CA,CAN,North America,Americas,Sovereign country
+MEX,Mexico,MEX,MX,MEX,North America,Americas,Sovereign country
+BLZ,Belize,BLZ,BZ,BLZ,North America,Americas,Sovereign country
+PAN,Panama,PAN,PA,PAN,North America,Americas,Sovereign country
+VEN,Venezuela,VEN,VE,VEN,South America,Americas,Sovereign country
+PNG,Papua New Guinea,PNG,PG,PNG,Oceania,Oceania,Sovereign country
+EGY,Egypt,EGY,EG,EGY,Africa,Africa,Sovereign country
+YEM,Yemen,YEM,YE,YEM,Asia,Asia,Sovereign country
+MRT,Mauritania,MRT,MR,MRT,Africa,Africa,Sovereign country
+GNQ,Equatorial Guinea,GNQ,GQ,GNQ,Africa,Africa,Sovereign country
+GMB,Gambia,GMB,GM,GMB,Africa,Africa,Sovereign country
+HKG,Hong Kong S.A.R.,HKG,HK,CH1,Asia,Asia,Country
+VAT,Vatican,VAT,VA,VAT,Europe,Europe,Sovereign country
+CYN,Northern Cyprus,,,CYN,Asia,Asia,Sovereign country
+CNM,Cyprus No Mans Area,,,CNM,Asia,Asia,Indeterminate
+KAS,Siachen Glacier,,,KAS,Asia,Asia,Indeterminate
+KAB,Baykonur Cosmodrome,,,KA1,Asia,Asia,Lease
+WSB,Akrotiri Sovereign Base Area,,,GB1,Asia,Asia,Dependency
+SPI,Southern Patagonian Ice Field,,,SPI,South America,Americas,Indeterminate
+BRT,Bir Tawil,,,BRT,Africa,Africa,Indeterminate
+ATA,Antarctica,ATA,AQ,ATA,Antarctica,Antarctica,Indeterminate
+AUS,Australia,AUS,AU,AU1,Oceania,Oceania,Country
+GRL,Greenland,GRL,GL,DN1,North America,Americas,Country
+FJI,Fiji,FJI,FJ,FJI,Oceania,Oceania,Sovereign country
+NZL,New Zealand,NZL,NZ,NZ1,Oceania,Oceania,Country
+NCL,New Caledonia,NCL,NC,FR1,Oceania,Oceania,Dependency
+MDG,Madagascar,MDG,MG,MDG,Africa,Africa,Sovereign country
+PHL,Philippines,PHL,PH,PHL,Asia,Asia,Sovereign country
+LKA,Sri Lanka,LKA,LK,LKA,Asia,Asia,Sovereign country
+CUW,Curaçao,CUW,CW,NL1,North America,Americas,Country
+ABW,Aruba,ABW,AW,NL1,North America,Americas,Country
+BHS,The Bahamas,BHS,BS,BHS,North America,Americas,Sovereign country
+TCA,Turks and Caicos Islands,TCA,TC,GB1,North America,Americas,Dependency
+TWN,Taiwan,TWN,CN-TW,TWN,Asia,Asia,Sovereign country
+JPN,Japan,JPN,JP,JPN,Asia,Asia,Sovereign country
+SPM,Saint Pierre and Miquelon,SPM,PM,FR1,North America,Americas,Dependency
+ISL,Iceland,ISL,IS,ISL,Europe,Europe,Sovereign country
+PCN,Pitcairn Islands,PCN,PN,GB1,Oceania,Oceania,Dependency
+PYF,French Polynesia,PYF,PF,FR1,Oceania,Oceania,Dependency
+ATF,French Southern and Antarctic Lands,ATF,TF,FR1,Seven seas (open ocean),Africa,Dependency
+SYC,Seychelles,SYC,SC,SYC,Seven seas (open ocean),Africa,Sovereign country
+KIR,Kiribati,KIR,KI,KIR,Oceania,Oceania,Sovereign country
+MHL,Marshall Islands,MHL,MH,MHL,Oceania,Oceania,Sovereign country
+TTO,Trinidad and Tobago,TTO,TT,TTO,North America,Americas,Sovereign country
+GRD,Grenada,GRD,GD,GRD,North America,Americas,Sovereign country
+VCT,Saint Vincent and the Grenadines,VCT,VC,VCT,North America,Americas,Sovereign country
+BRB,Barbados,BRB,BB,BRB,North America,Americas,Sovereign country
+LCA,Saint Lucia,LCA,LC,LCA,North America,Americas,Sovereign country
+DMA,Dominica,DMA,DM,DMA,North America,Americas,Sovereign country
+UMI,United States Minor Outlying Islands,UMI,UM,US1,North America,Oceania,Dependency
+MSR,Montserrat,MSR,MS,GB1,North America,Americas,Dependency
+ATG,Antigua and Barbuda,ATG,AG,ATG,North America,Americas,Sovereign country
+KNA,Saint Kitts and Nevis,KNA,KN,KNA,North America,Americas,Sovereign country
+VIR,United States Virgin Islands,VIR,VI,US1,North America,Americas,Dependency
+BLM,Saint Barthelemy,BLM,BL,FR1,North America,Americas,Dependency
+PRI,Puerto Rico,PRI,PR,US1,North America,Americas,Dependency
+AIA,Anguilla,AIA,AI,GB1,North America,Americas,Dependency
+VGB,British Virgin Islands,VGB,VG,GB1,North America,Americas,Dependency
+JAM,Jamaica,JAM,JM,JAM,North America,Americas,Sovereign country
+CYM,Cayman Islands,CYM,KY,GB1,North America,Americas,Dependency
+BMU,Bermuda,BMU,BM,GB1,North America,Americas,Dependency
+HMD,Heard Island and McDonald Islands,HMD,HM,AU1,Seven seas (open ocean),Africa,Dependency
+SHN,Saint Helena,SHN,SH,GB1,Seven seas (open ocean),Africa,Dependency
+MUS,Mauritius,MUS,MU,MUS,Seven seas (open ocean),Africa,Sovereign country
+COM,Comoros,COM,KM,COM,Africa,Africa,Sovereign country
+STP,São Tomé and Principe,STP,ST,STP,Africa,Africa,Sovereign country
+CPV,Cabo Verde,CPV,CV,CPV,Africa,Africa,Sovereign country
+MLT,Malta,MLT,MT,MLT,Europe,Europe,Sovereign country
+JEY,Jersey,JEY,JE,GB1,Europe,Europe,Country
+GGY,Guernsey,GGY,GG,GB1,Europe,Europe,Country
+IMN,Isle of Man,IMN,IM,GB1,Europe,Europe,Country
+ALD,Aland,ALA,AX,FI1,Europe,Europe,Country
+FRO,Faroe Islands,FRO,FO,DN1,Europe,Europe,Dependency
+IOA,Indian Ocean Territories,,,AU1,Asia,Africa,Dependency
+IOT,British Indian Ocean Territory,IOT,IO,GB1,Seven seas (open ocean),Africa,Disputed
+SGP,Singapore,SGP,SG,SGP,Asia,Asia,Sovereign country
+NFK,Norfolk Island,NFK,NF,AU1,Oceania,Oceania,Dependency
+COK,Cook Islands,COK,CK,NZ1,Oceania,Oceania,Dependency
+TON,Tonga,TON,TO,TON,Oceania,Oceania,Sovereign country
+WLF,Wallis and Futuna,WLF,WF,FR1,Oceania,Oceania,Dependency
+WSM,Samoa,WSM,WS,WSM,Oceania,Oceania,Sovereign country
+SLB,Solomon Islands,SLB,SB,SLB,Oceania,Oceania,Sovereign country
+TUV,Tuvalu,TUV,TV,TUV,Oceania,Oceania,Sovereign country
+MDV,Maldives,MDV,MV,MDV,Seven seas (open ocean),Asia,Sovereign country
+NRU,Nauru,NRU,NR,NRU,Oceania,Oceania,Sovereign country
+FSM,Federated States of Micronesia,FSM,FM,FSM,Oceania,Oceania,Sovereign country
+SGS,South Georgia and the Islands,SGS,GS,GB1,Seven seas (open ocean),Americas,Dependency
+FLK,Falkland Islands,FLK,FK,GB1,South America,Americas,Disputed
+VUT,Vanuatu,VUT,VU,VUT,Oceania,Oceania,Sovereign country
+NIU,Niue,NIU,NU,NZ1,Oceania,Oceania,Dependency
+ASM,American Samoa,ASM,AS,US1,Oceania,Oceania,Dependency
+PLW,Palau,PLW,PW,PLW,Oceania,Oceania,Sovereign country
+GUM,Guam,GUM,GU,US1,Oceania,Oceania,Dependency
+MNP,Northern Mariana Islands,MNP,MP,US1,Oceania,Oceania,Dependency
+BHR,Bahrain,BHR,BH,BHR,Asia,Asia,Sovereign country
+CSI,Coral Sea Islands,,,AU1,Oceania,Oceania,Dependency
+PGA,Spratly Islands,,,PGA,Asia,Asia,Indeterminate
+CLP,Clipperton Island,,,FR1,Seven seas (open ocean),Americas,Dependency
+MAC,Macao S.A.R,MAC,MO,CH1,Asia,Asia,Country
+ATC,Ashmore and Cartier Islands,,,AU1,Oceania,Oceania,Dependency
+BJN,Bajo Nuevo Bank (Petrel Is.),,,BJN,North America,Americas,Indeterminate
+SER,Serranilla Bank,,,SER,North America,Americas,Indeterminate
+SCR,Scarborough Reef,,,SCR,Asia,Asia,Indeterminate

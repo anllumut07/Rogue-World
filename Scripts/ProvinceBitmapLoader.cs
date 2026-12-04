@@ -16,10 +16,10 @@ using SysSeekOrigin = System.IO.SeekOrigin;
 /// </summary>
 public static class ProvinceBitmapLoader
 {
-    // BMP file path in the HoI4 mod
-    private const string HoI4MapPath = @"C:\Proje\Hearts of Iron IV No Compromise No Surrender\map";
-    private const string ProvincesBmpPath = HoI4MapPath + @"\provinces.bmp";
-    private const string DefinitionCsvPath = HoI4MapPath + @"\definition.csv";
+    // BMP file path in the HoI4 mod - configurable, defaults to project's hoi4_style folder
+    private static string _hoi4MapPath = "res://Data/map/hoi4_style";
+    private static string _provincesBmpPath;
+    private static string _definitionCsvPath;
 
     // Cache file for processed data (avoid re-parsing BMP every startup)
     private const string CachePath = "user://hoi4_province_cache.json";
@@ -27,6 +27,45 @@ public static class ProvinceBitmapLoader
     public static int MapWidth { get; private set; } = 5632;
     public static int MapHeight { get; private set; } = 2048;
     public static int ProvinceCount { get; private set; }
+
+    /// <summary>
+    /// Set custom HoI4 map path (use before InitializeAsync). Use Godot resource path (res://) or absolute path.
+    /// </summary>
+    public static void SetHoI4MapPath(string path)
+    {
+        _hoi4MapPath = path;
+        _provincesBmpPath = null; // Will be recomputed on next InitializeAsync
+        _definitionCsvPath = null;
+        GD.Print($"[ProvinceBitmapLoader] HoI4 map path set to: {path}");
+    }
+
+    private static string GetProvincesBmpPath()
+    {
+        if (_provincesBmpPath != null) return _provincesBmpPath;
+        if (_hoi4MapPath.StartsWith("res://"))
+        {
+            _provincesBmpPath = _hoi4MapPath + "/provinces.bmp";
+        }
+        else
+        {
+            _provincesBmpPath = System.IO.Path.Combine(_hoi4MapPath, "provinces.bmp");
+        }
+        return _provincesBmpPath;
+    }
+
+    private static string GetDefinitionCsvPath()
+    {
+        if (_definitionCsvPath != null) return _definitionCsvPath;
+        if (_hoi4MapPath.StartsWith("res://"))
+        {
+            _definitionCsvPath = _hoi4MapPath + "/definition.csv";
+        }
+        else
+        {
+            _definitionCsvPath = System.IO.Path.Combine(_hoi4MapPath, "definition.csv");
+        }
+        return _definitionCsvPath;
+    }
 
     // RGB → ProvinceDefinition lookup (primary runtime structure)
     private static Dictionary<uint, ProvinceDefinition> _rgbToProvince = new();
@@ -74,16 +113,17 @@ public static class ProvinceBitmapLoader
     /// </summary>
     private static void LoadDefinitionCsv()
     {
-        GD.Print("[ProvinceBitmapLoader] Loading definition.csv...");
+        var csvPath = GetDefinitionCsvPath();
+        GD.Print($"[ProvinceBitmapLoader] Loading definition.csv from {csvPath}...");
 
-        if (!File.Exists(DefinitionCsvPath))
+        if (!File.Exists(csvPath))
         {
-            GD.PrintErr($"[ProvinceBitmapLoader] definition.csv not found at {DefinitionCsvPath}");
+            GD.PrintErr($"[ProvinceBitmapLoader] definition.csv not found at {csvPath}");
             return;
         }
 
         int loaded = 0;
-        using (var reader = new StreamReader(DefinitionCsvPath))
+        using (var reader = new StreamReader(csvPath))
         {
             string line;
             while ((line = reader.ReadLine()) != null)
@@ -142,16 +182,17 @@ public static class ProvinceBitmapLoader
     /// </summary>
     private static async Task LoadProvincesBmpAsync()
     {
-        GD.Print("[ProvinceBitmapLoader] Loading provinces.bmp...");
+        var bmpPath = GetProvincesBmpPath();
+        GD.Print($"[ProvinceBitmapLoader] Loading provinces.bmp from {bmpPath}...");
 
-        if (!File.Exists(ProvincesBmpPath))
+        if (!File.Exists(bmpPath))
         {
-            GD.PrintErr($"[ProvinceBitmapLoader] provinces.bmp not found at {ProvincesBmpPath}");
+            GD.PrintErr($"[ProvinceBitmapLoader] provinces.bmp not found at {bmpPath}");
             return;
         }
 
         // Read BMP header
-        using (var fs = new SysFileStream(ProvincesBmpPath, SysFileMode.Open, SysFileAccess.Read))
+        using (var fs = new SysFileStream(bmpPath, SysFileMode.Open, SysFileAccess.Read))
         using (var br = new SysBinaryReader(fs))
         {
             // BMP Header

@@ -177,7 +177,8 @@ void fragment() {
 		float t_deep = smoothstep(0.0, 3500.0, depth);
 		wcol = mix(shallow_c, mid_c, smoothstep(0.0, 400.0, depth));
 		wcol = mix(wcol, deep_c, t_deep);
-		wcol = mix(wcol, alb * 0.9, 0.35 * (1.0 - t_deep));
+		// Reduced albedo influence (was 0.35) to avoid greenish coastal waters from satellite imagery
+		wcol = mix(wcol, alb * 0.9, 0.10 * (1.0 - t_deep));
 
 		// Simple waves at distance
 		float amp = wave_strength * (1.0 - smoothstep(30.0, 90.0, cam_dist));

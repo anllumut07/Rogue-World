@@ -1,0 +1,31 @@
+{
+  "name": "Ultimate World Political Map",
+  "source": "Natural Earth 1:10m Admin 0 Countries",
+  "source_url": "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/",
+  "license": "Public domain",
+  "feature_count": 258,
+  "svg_size_px": [
+    8192,
+    4096
+  ],
+  "png_size_px": [
+    4096,
+    2048
+  ],
+  "crs": "WGS84 / EPSG:4326",
+  "projection": "Equirectangular (Plate Carrée)",
+  "coordinate_order": "longitude, latitude",
+  "map_bounds": {
+    "west": -180,
+    "east": 180,
+    "north": 90,
+    "south": -90
+  },
+  "display_rule": "Use one shared map_rect for the image and hit testing. For edge-to-edge full-screen without blank margins, stretch the 2:1 map to the viewport Rect2; this applies identical non-uniform scaling to map and hit test. This changes visual proportions on non-2:1 viewports. For geographically undistorted display, use a 2:1 map viewport and place UI outside/over it.",
+  "id_rule": "properties.id and properties.natural_earth_a3 are Natural Earth ADM0_A3 codes. properties.iso_a3 is null for features without a standard ISO-3166 alpha-3 code. Do not treat every feature as a sovereign state.",
+  "notes": [
+    "The dataset contains countries, dependencies, disputed entities and other Admin-0 features; it is not a list of 258 universally recognized sovereign states.",
+    "Use the same map_rect and the same projection for rendering, mouse hit testing, hover highlighting and selection overlays.",
+    "Country labels are intentionally omitted from the base map so the game can render localized, zoom-aware labels without baking text into the map."
+  ]
+}

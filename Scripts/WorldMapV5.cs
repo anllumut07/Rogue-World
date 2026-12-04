@@ -35,10 +35,13 @@ public partial class WorldMapV5 : Node2D
 
     // Node references
     private Node2D _worldRoot;
-    private ColorRect _oceanBackground; // Solid ocean blue background
+    private Sprite2D _backgroundSprite; // Natural Earth II texture background
     private Camera2D _camera;
     private CanvasLayer _uiCanvas;
     private Label _debugLabel;
+
+    // Background texture path
+    private const string BackgroundTexturePath = "res://world_map/world_map_4096.png";
 
     // State
     private Vector2 _textureSize;
@@ -272,14 +275,12 @@ public partial class WorldMapV5 : Node2D
         _worldRoot.Name = "WorldRoot";
         AddChild(_worldRoot);
 
-        // Ocean background - solid dark blue (HOI4 style)
-        _oceanBackground = new ColorRect();
-        _oceanBackground.Name = "OceanBackground";
-        _oceanBackground.Color = new Color("#0B1D3A"); // Dark ocean blue
-        _oceanBackground.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _oceanBackground.Size = new Vector2(20000, 20000); // Large enough to cover entire map
-        _oceanBackground.Position = new Vector2(-10000, -10000);
-        _worldRoot.AddChild(_oceanBackground);
+        // Background sprite - Natural Earth II texture (loaded in LoadBackground)
+        _backgroundSprite = new Sprite2D();
+        _backgroundSprite.Name = "BackgroundSprite";
+        _backgroundSprite.Centered = false; // Top-left at (0,0) in world pixels
+        _backgroundSprite.ZIndex = -10; // Behind everything
+        _worldRoot.AddChild(_backgroundSprite);
 
         _camera = new Camera2D();
         _camera.Name = "MapCamera";
@@ -310,13 +311,24 @@ public partial class WorldMapV5 : Node2D
     private void LoadBackground()
     {
         GD.Print("WorldMapV5: LoadBackground() started");
-        // Use fixed texture size matching Natural Earth II (4096x2048)
-        // This is used for MapProjectionV5 coordinate conversion
-        _textureSize = new Vector2(4096, 2048);
 
-        GD.Print($"WorldMapV5: Using fixed texture size: {_textureSize.X}x{_textureSize.Y}");
+        // Load Natural Earth II texture (4096x2048)
+        var texture = ResourceLoader.Load<Texture2D>(BackgroundTexturePath);
+        if (texture == null)
+        {
+            GD.PrintErr($"WorldMapV5: Failed to load background texture at {BackgroundTexturePath}");
+            // Fallback to solid color
+            _textureSize = new Vector2(4096, 2048);
+            MapProjectionV5.Initialize((int)_textureSize.X, (int)_textureSize.Y);
+        }
+        else
+        {
+            _backgroundSprite.Texture = texture;
+            _textureSize = new Vector2(texture.GetWidth(), texture.GetHeight());
+            GD.Print($"WorldMapV5: Loaded background texture: {_textureSize.X}x{_textureSize.Y}");
 
-        MapProjectionV5.Initialize((int)_textureSize.X, (int)_textureSize.Y);
+            MapProjectionV5.Initialize((int)_textureSize.X, (int)_textureSize.Y);
+        }
 
         GD.Print("WorldMapV5: Loading water bodies...");
         LoadWaterBodies();

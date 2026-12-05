@@ -198,7 +198,7 @@ func _setup_ui() -> void:
 	_hud_root.add_child(_hover_label)
 
 	var hint := Label.new()
-	hint.text = "WASD/Oklar: kaydır  |  Tekerlek: yakınlaş  |  Orta/Sağ tuş sürükle: kaydır  |  1 Gerçekçi  2 Siyasi  3 Eyalet  4 Temiz  |  B: sınırlar  C: bulut  L: yazılar  F: odaklan  Esc: seçimi kaldır"
+	hint.text = "WASD/Oklar: kaydır  |  Q/E: yakınlaş/uzaklaş  |  Tekerlek: yakınlaş  |  Orta/Sağ tuş sürükle: kaydır  |  1 Gerçekçi  2 Siyasi  3 Eyalet  4 Temiz  |  B: sınırlar  C: bulut  L: yazılar  F: odaklan  Esc: seçimi kaldır"
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 16.0

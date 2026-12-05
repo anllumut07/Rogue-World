@@ -1,5 +1,6 @@
 extends Node3D
-## Strateji kamerası: WASD/oklar = kaydır, fare tekerleği = yakınlaştır (imlece doğru),
+## Strateji kamerası: WASD/oklar = kaydır, Q/E = zoom in/out (devamlı basılı tut),
+## fare tekerleği = yakınlaştır (imlece doğru), Q/E bas = adım adım zoom,
 ## orta/sağ tuş sürükle = kaydır, SHIFT = hızlı.
 ## MacBook trackpad: pinch (büyüteç) ile zoom, iki parmak sürükleme ile pan
 
@@ -63,6 +64,12 @@ func _process(delta: float) -> void:
 	target_pos.z += dir.y * speed * delta
 	_clamp_target()
 
+	# Keyboard zoom (hold Q/E for continuous zoom)
+	if Input.is_key_pressed(KEY_Q):
+		_zoom_continuous(0.98, delta)  # Zoom in
+	if Input.is_key_pressed(KEY_E):
+		_zoom_continuous(1.02, delta)  # Zoom out
+
 	# Smooth lerp with higher smooth factor to eliminate shaking
 	var k := 1.0 - exp(-smooth * delta)
 	position = position.lerp(target_pos, k)
@@ -77,6 +84,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(0.85, event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(1.0 / 0.85, event.position)
+	# Keyboard zoom (press Q/E for discrete zoom steps)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_Q:
+			_zoom_discrete(0.85)
+		elif event.keycode == KEY_E:
+			_zoom_discrete(1.0 / 0.85)
 	# MacBook trackpad two-finger pan (InputEventPanGesture)
 	elif event is InputEventPanGesture:
 		# PanGesture has delta (Vector2) for two-finger drag
@@ -114,6 +127,23 @@ func _zoom(factor: float, mouse_pos: Vector2) -> void:
 			target_pos = target_pos.lerp(Vector3(hit.x, 0.0, hit.z), 0.25)
 			_clamp_target()
 	target_distance = clampf(target_distance * factor, min_distance, max_distance)
+
+
+func _zoom_discrete(factor: float) -> void:
+	"""Discrete zoom step (like mouse wheel) towards screen center."""
+	var vp := get_viewport()
+	var center_pos := vp.get_visible_rect().size / 2.0
+	_zoom(factor, center_pos)
+
+
+func _zoom_continuous(factor_per_sec: float, delta: float) -> void:
+	"""Continuous zoom when holding Q/E key."""
+	# Apply zoom factor per second, scaled by delta time
+	var factor := pow(factor_per_sec, delta)
+	# Zoom towards screen center for continuous zoom
+	var vp := get_viewport()
+	var center_pos := vp.get_visible_rect().size / 2.0
+	_zoom(factor, center_pos)
 
 
 func _clamp_target() -> void:

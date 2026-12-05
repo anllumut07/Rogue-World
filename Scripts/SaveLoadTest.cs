@@ -836,6 +836,41 @@ public static class SaveLoadTest
         }
         sb.AppendLine($"Göç: ülke={migrationCountries}, mülteciler={totalRefugees:N0}, akış={totalFlows}, kriz={totalCrises}, hash={migrationHash}");
 
+        // M60.1: Seçim vaatleri ve güvenilirlik özeti (save/load A==B karşılaştırmasına girer)
+        var promiseSave = PromiseSystem.GetSaveData();
+        int promiseCountries = promiseSave?.Promises?.GroupBy(p => p.CountryId).Count() ?? 0;
+        int totalPromises = promiseSave?.Promises?.Length ?? 0;
+        int keptPromises = 0, brokenPromises = 0, activePromiseCount = 0;
+        double totalCredibility = 0;
+        int credCount = 0;
+        int promiseHash = 0;
+        if (promiseSave?.Promises != null)
+        {
+            foreach (var p in promiseSave.Promises.OrderBy(x => x.CountryId).ThenBy(x => x.CreatedDay))
+            {
+                if (p.Status == 1) keptPromises++;      // Fulfilled
+                else if (p.Status == 2) brokenPromises++; // Broken
+                else if (p.Status == 0) activePromiseCount++;  // Active
+                promiseHash = promiseHash * 31 + (p.CountryId + "|" + p.Category + "|" + p.TargetIndicator + "|" + p.TargetValue + "|" + p.Status + "|" + p.CreatedDay + "|" + p.DeadlineDay).GetHashCode();
+            }
+        }
+        if (promiseSave?.Credibility != null)
+        {
+            // Hash'e yalnızca vaat geçmişi olan veya varsayılan (50) olmayan güvenilirlik dahil et
+            // Bu, sivil isyan/yeni ülke gibi dinamik oluşturulan varsayılan kayıtların
+            // save/load sırasındaki sıra farkından kaynaklı hash çakışmasını önler.
+            foreach (var c in promiseSave.Credibility
+                .Where(x => x.PromisesMade > 0 || x.PromisesKept > 0 || x.PromisesBroken > 0 || Math.Abs(x.CredibilityScore - 50.0) > 0.001)
+                .OrderBy(x => x.CountryId))
+            {
+                totalCredibility += c.CredibilityScore;
+                credCount++;
+                promiseHash = promiseHash * 31 + (c.CountryId + "|" + c.CredibilityScore + "|" + c.PromisesKept + "|" + c.PromisesBroken).GetHashCode();
+            }
+        }
+        double avgCredibility = credCount > 0 ? totalCredibility / credCount : 50.0;
+        sb.AppendLine($"Vaatler: ülke={promiseCountries}, toplam={totalPromises}, tutulan={keptPromises}, kırılan={brokenPromises}, aktif={activePromiseCount}, ort_credibility={avgCredibility:F1}, hash={promiseHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

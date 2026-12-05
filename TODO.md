@@ -1019,11 +1019,11 @@ bir kuruma dönüşmeli.
 
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
-| 60.1 | Seçim Vaatleri & Güvenilirlik Skoru: Kampanyada seçilen somut vaatlerin (ekonomi/vergi/dış politika) 100 gün/1 yıl içinde takip edilmesi, tutulursa `Credibility` ve taban artışı, tutulmazsa muhalefet/medya tepkisi | Vaat seçilir, süre sonunda gerçekleşme kontrol edilir, güvenilirlik/destek deterministik güncellenir | [ ] |
+| 60.1 | Seçim Vaatleri & Güvenilirlik Skoru: Kampanyada seçilen somut vaatlerin (ekonomi/vergi/dış politika) 100 gün/1 yıl içinde takip edilmesi, tutulursa `Credibility` ve taban artışı, tutulmazsa muhalefet/medya tepkisi | Vaat seçilir, süre sonunda gerçekleşme kontrol edilir, güvenilirlik/destek deterministik güncellenir | [x] Tamamlandı: PromiseSystem.cs, promises.json, ElectionSystem entegrasyonu, ElectionPanel güncellemesi, Save/Load A==B PASS ✓ |
 | 60.2 | Canlı Münazara & Basın Baskısı: Seçim öncesi rakip liderlerle 3–4 turluk argüman/kart tabanlı münazara olayı (karakter statları + ülke verileri etkili) | Münazara tetiklenir, seçimler kararsız seçmen oranını etkiler | [ ] |
 | 60.3 | Koalisyon Pazarlıkları: Meclis çoğunluğu sağlanamazsa diğer partilerle bakanlık paylaşımı ve yasa sözü üzerinden koalisyon kurma; kırmızı çizgi ihlalinde hükümet düşüşü ve erken seçim | Azınlık/koalisyon senaryosunda müzakere açılır, bozulunca erken seçim tetiklenir | [ ] |
 | 60.4 | Muhalefet Modu & Geri Dönüş: Seçim kaybedildiğinde oyun bitmez; ana muhalefet lideri olarak meclis/medya üzerinden oy toplama ve sonraki seçime hazırlanma (veya otoriter seçim iptali → darbe/iç savaş riski) | Seçim kaybı sonrası muhalefet döngüsü çalışır, sonraki seçimde iktidara dönülebilir | [ ] |
-| 60.5 | Save/Load A==B determinizm + headless test (`--politics-depth-test`) | `--politics-depth-test` ve `--save-load-test` (both scenarios A==B) PASS | [ ] |
+| 60.5 | Save/Load A==B determinizm + headless test (`--politics-depth-test`) | `--politics-depth-test` ve `--save-load-test --scenario=modern_world` (A==B) PASS | [ ] |
 
 ---
 

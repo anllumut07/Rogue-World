@@ -5,13 +5,14 @@
 | Task | Command |
 |------|---------|
 | **Build** | `dotnet build` (must be 0 errors / 0 warnings) |
-| **Headless Import** | `godot --headless --import` (Godot path: `C:\Users\rogue\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`) |
-| **Run Test** | `powershell -File tools\run-test.ps1 --<test-name>` |
-| **Key Tests** | `--save-load-test` (A==B determinism), `--espionage-mission-test`, `--scenario-test`, `--soak-test`, `--balance-test`, `--occupation-test`, `--civil-war-test`, `--recognition-test` |
+| **Headless Import** | `./Godot_mono.app/Contents/MacOS/Godot --headless --import` (macOS proje kökü) |
+| **Run Test** | `./Godot_mono.app/Contents/MacOS/Godot --headless --<test-name>` (macOS) veya Windows'ta `powershell -File tools\run-test.ps1 --<test-name>` |
+| **Key Tests** | `--save-load-test --scenario=modern_world` (A==B determinism; `historical_1936` kaldırıldı), `--espionage-mission-test`, `--scenario-test`, `--soak-test`, `--balance-test`, `--occupation-test`, `--civil-war-test`, `--recognition-test` |
 | **Run All Tests** | Run each `--...-test` flag sequentially; all must exit code 0 |
 | **Editor Play** | Open Godot editor → F5 (manual visual/interaction test) |
 
-**Godot executable is fixed at:** `C:\Users\rogue\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`  
+**Godot executable (macOS):** `./Godot_mono.app/Contents/MacOS/Godot`  
+**Godot executable (Windows fallback):** `C:\Users\rogue\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`  
 **Do NOT say "Godot not installed / headless failed" — it works.**
 
 ## Code Conventions
@@ -52,7 +53,7 @@ After EVERY completed milestone or stage, when build is 0 errors/0 warnings and 
 2. `git branch --show-current` → verify on `gece-calisma`
 3. `git log --oneline -8` → recent history
 4. `dotnet build` → verify clean build
-5. Check `TODO.md` for next task (currently **M14.1** — Export, blocked on user approval)
+5. Check `TODO.md` for the last completed milestone and continue from the next unchecked gameplay task one by one (currently starting at **Milestone 60**; `S6.5` export/audio/QA tasks wait until gameplay milestones and audio assets are ready)
 
 ## Session End Protocol
 
@@ -66,9 +67,8 @@ After every completed task:
 
 ## Current Focus
 
-**Completed: M52–M56** (Recognition Consequences, Advisor System, Decisions Panel Redesign, Climate System, Migration System)
-**Next Task: M14.1** — Export presets (Windows/Linux/macOS) — **BLOCKED**: requires Godot export templates & user approval
-**Alternative**: Evaluate "Önerilen Ek Özellikler" (Advisor/Climate/Migration already done; remaining: Covert ops/leaks, Judiciary, Army morale, Localization, Achievements/History page, Difficulty/Tutorial, Mod support)
+**Completed: M52–M59 + Stage E Map Visual Fixes** (Map issue is solved and stable)
+**Next Task:** Check `TODO.md` for the latest milestone status and implement unchecked gameplay milestones sequentially starting from **Milestone 60** (60 → 61 → 62 → 63 → 64). `S6.5` (Export/Audio/Final QA) remains deferred until gameplay milestones and sound assets are ready.
 
 ## Key Files to Know
 
@@ -91,11 +91,12 @@ After every completed task:
 - Standard prohibitions still apply: no main push, no force push, no key files, no project-external deletion, no `dotnet run`
 - On API error/429: `powershell -Command "Start-Sleep 60"` then retry
 
-# Harita Görsel Kuralları
-- Hedef: Hearts of Iron 4 tarzı stratejik harita (referans: /reference/)
-- Her görsel değişiklikten sonra oyunu çalıştır, ekran görüntüsü al,
-  referansla yan yana karşılaştır ve farkları listele.
-- Hedefe ulaşılmadan "bitti" deme. Kabul kriterlerini tek tek işaretle.
-- HoI4'ün telifli dosyalarını kullanma, sadece tarzı taklit et.
-- Kullanılan her asset için CREDITS.md'ye kaynak ve lisans yaz.
-- Oyun mantığına (ülke seçimi, diplomasi, tıklama) dokunma.
+# Harita Koruma Kuralları (KESİN)
+- Harita görselleştirme ve shader sorunları çözülmüştür; çalışan harita sistemini BOZMA.
+- Aşağıdaki dosya ve klasörlere HİÇBİR ŞEKİLDE dokunma, değiştirme, yeniden adlandırma veya silme:
+  - `world_map/` (tüm `.gd` ve `.gdshader` dosyaları dahil)
+  - `Shaders/`
+  - `Scripts/WorldMap.cs`
+  - Mevcut harita render, kamera, UV, katman sırası ve harita verisi yükleme kodları.
+- Yeni bir oyun mekaniği harita verisi okuyacaksa yalnızca mevcut public API/sinyalleri kullan; harita kodunu değiştirme.
+- HoI4'ün telifli dosyalarını kullanma; kullanılan her dış asset için `CREDITS.md`'ye kaynak ve lisans yaz.

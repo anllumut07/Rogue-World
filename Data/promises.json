@@ -1,0 +1,11 @@
+{
+  "DefaultCredibility": 50.0,
+  "CredibilityGainPerKept": 5.0,
+  "CredibilityLossPerBroken": -8.0,
+  "BaseSupportGainPerKept": 1.0,
+  "BaseSupportLossPerBroken": -2.0,
+  "ShortTermDays": 100,
+  "LongTermDays": 365,
+  "MinCredibility": 0.0,
+  "MaxCredibility": 100.0
+}

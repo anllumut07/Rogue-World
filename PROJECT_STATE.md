@@ -1,7 +1,7 @@
 # Rogue World — Project State
 
 ## What is this game?
-A **grand strategy game** inspired by Hearts of Iron IV / Age of History, built in **Godot 4.7.2 (C#, .NET 8)**. Player manages a modern country (or historical 1936 scenario) through politics, economy, military, diplomacy, technology, espionage, and internal governance. Deep simulation with deterministic mechanics (no RNG except `DeterministicRNG`), full save/load with A==B verification, and 30+ integrated systems.
+A **grand strategy game** inspired by Hearts of Iron IV / Age of History, built in **Godot 4.7.2 (C#, .NET 8)**. Player creates a character, runs in elections, and manages a modern country (`modern_world` scenario only; `historical_1936` has been removed) through politics, economy, military, diplomacy, technology, espionage, and internal governance. Deep simulation with deterministic mechanics (no RNG except `DeterministicRNG`), full save/load with A==B verification, and 30+ integrated systems.
 
 ## Tech Stack & Engine
 - **Engine:** Godot 4.7.2 Mono (C#)
@@ -25,8 +25,7 @@ C:\Proje\Rogue-World\
 │   └── DeterministicRNG.cs  # xorshift64* RNG
 ├── Data\                    # All game data (JSON)
 │   ├── scenarios/
-│   │   ├── modern_world/    # Default scenario (current world ~2024)
-│   │   └── historical_1936/ # Historical scenario
+│   │   └── modern_world/    # Active scenario (current world; historical_1936 removed)
 │   ├── countries.geo.json   # Country polygons (~180)
 │   ├── countries_data.json  # Base country stats
 │   ├── technologies.json    # 73 techs per scenario
@@ -193,7 +192,7 @@ C:\Proje\Rogue-World\
 - **All tests PASS with `--map-v4` flag**: `--save-load-test` (both scenarios A==B), `--balance-test`, `--scenario-test`, `--province-test`, `--army-test`, `--map-mode-test`
 - Git: committed & pushed to `gece-calisma`
 
-**NEXT STEP:** Final export/deployment (M13-14) — export template download approval, sound asset integration, final QA sign-off.
+**NEXT STEP:** Implement new gameplay milestones in `TODO.md` sequentially starting from **Milestone 60** (60 → 64), while keeping the completed map system (`world_map/`, `Shaders/`, `Scripts/WorldMap.cs`) completely untouched. Export/deployment (`S6.5` / M13-14) follows after gameplay milestones and audio assets are complete.
 
 ## Completed in Stage 1 (UI Foundation + DecisionPanel)
 - **GameTheme** (Scripts/UI/GameTheme.cs): Central dark theme with gold accent, status colors (green/yellow/red), consistent fonts, StyleBoxes for panels/buttons/tabs/inputs/scrollbars/progress bars/tooltips
@@ -428,18 +427,22 @@ C:\Proje\Rogue-World\
 - **Tests**: `--save-load-test` both scenarios PASS A==B
 
 ## Prioritized TODO (from TODO.md)
-1. **M52.1-52.4** — Recognition consequences (org membership, trade, AI alliances, REQUEST RECOGNITION action, war tension/intervention, save/load A==B) — ALL DONE ✓
-2. **M53.1-53.5** — Advisor System (18 profiles, hire/fire, deterministic advice, 7-day cooldown, AdvisorPanel UI, HUD button, save/load A==B both scenarios) — ALL DONE ✓
-3. **M54.1-54.6** — Decisions Panel HOI4-Style Redesign (category tabs, search, tooltips, progress bars, HUD button, headless test, save/load A==B both scenarios) — ALL DONE ✓
-4. **M55.1-55.6** — Climate System (data, logic, integration, save/load, test, **UI panel**) — **ALL DONE ✓**
-5. **M56.1-56.6** — Migration & Refugee Crises (data, logic, panel, integration, save/load, test) — **ALL DONE ✓**
-6. Then evaluate "Önerilen Ek Özellikler" or proceed to M13/M14 (polish/export)
+1. **M52–M56** — Recognition, Advisor System, Decisions Panel Redesign, Climate System, Migration & Refugee Crises — **ALL DONE ✓**
+2. **M57–M59 + Stage E** — Map pipelines & visual fixes (`world_map/`, shaders, UV clamping/wrapping) — **COMPLETE & PROTECTED ✓** (DO NOT modify map files)
+3. **M60.1** — Seçim Vaatleri & Güvenilirlik Skoru — **COMPLETE ✓** (PromiseSystem, ElectionSystem entegrasyonu, ElectionPanel güncellemesi, Save/Load A==B PASS)
+3. **M60.2–M60.5** — Münazara, Koalisyon, Muhalefet Modu — **NEXT**
+4. **M61** — Gerçekçi Ticaret, Stratejik Emtia Borsası & Makroekonomi
+5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
+6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
+7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk
+8. **S6.5 (M13-14)** — War balance tuning, 180-country AI, CC0 audio, export & final QA (after M60–M64)
 
 ---
 
+**Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** feat: Stage B - WorldMapV2 with Natural Earth data pipeline  
+**Last Commit:** `730fda2` (synced with `origin/gece-calisma`, `Godot_mono.app` added to `.gitignore`)  
+**Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
-**Last Test Run:** All 70+ tests PASS ✓ (including --map-v2 flag tests)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)
 **Release:** v1.0-beta tagged with release notes and changelog

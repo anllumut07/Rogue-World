@@ -129,15 +129,29 @@ public static class ElectionSystem
     public static void InitializeAll()
     {
         LoadData();
+        // _lastElectionDay'yi tam olarak doldurmak yerine, CountryDatabase hazır olduğunda
+        // lazily başlatılacak. Bu, senaryo/ülke verilerinin henüz yüklenmemiş olabileceği
+        // erken başlatma sırasında sorun yaşamamızı sağlar.
         _lastElectionDay.Clear();
-        foreach (var c in CountryDatabase.All())
-            _lastElectionDay[c.Id] = 0; // 0 = henüz seçim yapılmadı, başlangıçtan dönem sonu
-        GD.Print($"[ElectionSystem] {_lastElectionDay.Count} ülke seçim takvimi başlatıldı.");
+        _initialized = false;
+        GD.Print($"[ElectionSystem] Veri yüklendi, seçim takvimi lazy başlatılacak.");
     }
 
     public static void ResetForNewGame()
     {
         InitializeAll();
+    }
+
+    // ElectionSystem'in ülke verilerine erişimi için lazy başlatma
+    private static bool _initialized = false;
+    private static void EnsureInitialized()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        _lastElectionDay.Clear();
+        foreach (var c in CountryDatabase.All())
+            _lastElectionDay[c.Id] = 0; // 0 = henüz seçim yapılmadı, başlangıçtan dönem sonu
+        GD.Print($"[ElectionSystem] {_lastElectionDay.Count} ülke seçim takvimi başlatıldı (lazy).");
     }
 
     // Belirli bir ülkenin anayasasına göre dönem süresi (yıl). Tanım yoksa varsayılan.
@@ -152,6 +166,7 @@ public static class ElectionSystem
     // Bir sonraki seçim günü (TotalDays cinsinden). Monarşi/tek parti için 0 (seçim yok).
     public static long GetNextElectionDay(string countryId)
     {
+        EnsureInitialized();
         var consti = ConstitutionSystem.GetConstitution(countryId);
         if (consti == null) return 0;
         if (consti.GovernmentType == ConstitutionSystem.GovernmentType.Monarchy) return 0;
@@ -168,12 +183,14 @@ public static class ElectionSystem
 
     public static bool IsElectionDue(string countryId, long currentDay)
     {
+        EnsureInitialized();
         long next = GetNextElectionDay(countryId);
         return next > 0 && currentDay >= next;
     }
 
     public static int GetDaysUntilElection(string countryId, long currentDay)
     {
+        EnsureInitialized();
         long next = GetNextElectionDay(countryId);
         if (next <= 0) return -1;
         return (int)Math.Max(0, next - currentDay);
@@ -182,6 +199,7 @@ public static class ElectionSystem
     // Seçim gerçekleşti olarak işaretle (sonraki dönem başlar). M23.3 tarafından çağrılır.
     public static void MarkElectionHeld(string countryId, long currentDay)
     {
+        EnsureInitialized();
         if (string.IsNullOrEmpty(countryId)) return;
         _lastElectionDay[countryId] = currentDay;
         GD.Print($"[ElectionSystem] {countryId}: seçim {currentDay}. günde gerçekleşti, sonraki dönem {currentDay + GetTermLength(countryId) * 365}");
@@ -237,6 +255,9 @@ public static class ElectionSystem
         list.Add(result);
 
         MarkElectionHeld(countryId, currentDay);
+
+        // M60.1: Seçim sonucu vaat sistemine bildir (kazandıysa vaatler devam, kaybettiyse iptal)
+        PromiseSystem.OnElectionResult(countryId, won, currentDay);
 
         GD.Print($"[ElectionSystem] {countryId}: seçim {currentDay}. günde {(won ? "KAZANDI — iktidar korundu" : "KAYBEDİLDİ — lider değişti: " + result.NewLeader)}, oy=%{pred.PredictedVote:F1}");
         return result;
@@ -315,8 +336,14 @@ public static class ElectionSystem
         vote += campaignBonus;
         pred.CampaignBonus = campaignBonus;
 
-        // Deterministik jitter (±JitterRange)
-        double jitter = (DeterministicRNG.NextDouble() * 2.0 - 1.0) * _config.JitterRange;
+        // M60.1: Güvenilirlik (Credibility) etkisi — vaat tutma/krama geçmişi
+        double credibilityEffect = PromiseSystem.GetCredibilityVoteEffect(countryId);
+        vote += credibilityEffect;
+
+        // Deterministik jitter (±JitterRange) — RNG yerine countryId+currentDay hash'i kullan
+        // Böylece save/load sonrası aynı gün aynı ülke için aynı jitter üretilir.
+        ulong jitterHash = DeterministicRNG.HashString($"{countryId}_{currentDay}_election_jitter");
+        double jitter = ((jitterHash % 10000) / 10000.0 * 2.0 - 1.0) * _config.JitterRange;
         vote += jitter;
 
         vote = Math.Clamp(vote, _config.MinVote, _config.MaxVote);
@@ -340,25 +367,29 @@ public static class ElectionSystem
     }
 
     // ===== M12: Save/Load =====
-    public static ElectionSave GetSaveData() => new ElectionSave
+    public static ElectionSave GetSaveData()
     {
-        Countries = _lastElectionDay.Select(kv => new CountryElectionSave
+        EnsureInitialized();
+        return new ElectionSave
         {
-            CountryId = kv.Key,
-            LastElectionDay = kv.Value
-        }).ToArray(),
-        // M23.3: geçmiş seçim sonuçları
-        Results = _electionResults.SelectMany(kv => kv.Value.Select(r => new ElectionResult
-        {
-            CountryId = kv.Key,
-            CountryName = r.CountryName,
-            Day = r.Day,
-            PredictedVote = r.PredictedVote,
-            Won = r.Won,
-            LeaderChanged = r.LeaderChanged,
-            NewLeader = r.NewLeader
-        })).ToArray()
-    };
+            Countries = _lastElectionDay.Select(kv => new CountryElectionSave
+            {
+                CountryId = kv.Key,
+                LastElectionDay = kv.Value
+            }).ToArray(),
+            // M23.3: geçmiş seçim sonuçları
+            Results = _electionResults.SelectMany(kv => kv.Value.Select(r => new ElectionResult
+            {
+                CountryId = kv.Key,
+                CountryName = r.CountryName,
+                Day = r.Day,
+                PredictedVote = r.PredictedVote,
+                Won = r.Won,
+                LeaderChanged = r.LeaderChanged,
+                NewLeader = r.NewLeader
+            })).ToArray()
+        };
+    }
 
     public static void LoadSaveData(ElectionSave data)
     {

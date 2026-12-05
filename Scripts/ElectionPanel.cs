@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// Election Panel (M23.1 + Stage 2 UI Upgrade):
-/// Shows election calendar and vote prediction.
+/// Election Panel (M23.1 + Stage 2 UI Upgrade + M60.1 Promise System):
+/// Shows election calendar, vote prediction, promises and credibility.
 /// Uses GameTheme + reusable UI components (GamePanel, OptionButton, Chip, ProgressBar, TooltipBuilder).
 /// Preserves: backdrop blocking map input, ESC to close, country selector, vote prediction visualization.
 /// </summary>
@@ -20,6 +20,7 @@ public partial class ElectionPanel : GamePanel
     private Label _factorsLabel;
     private Label _campaignBonusLabel;
     private Label _promisesLabel;
+    private Label _promiseHistoryLabel;
     private Button _fulfillPromiseBtn;
     private OptionButton _countrySelector;
     private Button _closeButton;
@@ -40,7 +41,7 @@ public partial class ElectionPanel : GamePanel
     {
         // Configure GamePanel properties
         Title = "ELECTIONS";
-        MinSize = new Vector2(860, 520);
+        MinSize = new Vector2(860, 560);
         MaxSize = new Vector2(1200, 800);
         Draggable = false;
         Closable = true;
@@ -71,14 +72,14 @@ public partial class ElectionPanel : GamePanel
 
     private void BuildUi()
     {
-        var content = ContentContainer;
-        content.AddThemeConstantOverride("separation", GameTheme.SpaceM);
+        _contentContainer = ContentContainer as VBoxContainer;
+        _contentContainer.AddThemeConstantOverride("separation", GameTheme.SpaceM);
 
         // Title
         var titleLabel = new Label { Text = "ELECTIONS — Election Calendar and Vote Prediction" };
         titleLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeLarge);
         titleLabel.AddThemeColorOverride("font_color", GameTheme.GoldBright);
-        content.AddChild(titleLabel);
+        _contentContainer.AddChild(titleLabel);
 
         // Country selector
         var selRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -90,51 +91,57 @@ public partial class ElectionPanel : GamePanel
         _countrySelector = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _countrySelector.ItemSelected += OnCountrySelected;
         selRow.AddChild(_countrySelector);
-        content.AddChild(selRow);
+        _contentContainer.AddChild(selRow);
 
-        content.AddChild(new HSeparator());
+        _contentContainer.AddChild(new HSeparator());
 
         // Next election
         _nextElectionLabel = new Label();
         _nextElectionLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeMedium);
         _nextElectionLabel.AddThemeColorOverride("font_color", GameTheme.BlueBright);
-        content.AddChild(_nextElectionLabel);
+        _contentContainer.AddChild(_nextElectionLabel);
 
         // Vote prediction
         _votePredictionLabel = new Label();
         _votePredictionLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeLarge);
-        content.AddChild(_votePredictionLabel);
+        _contentContainer.AddChild(_votePredictionLabel);
 
         // Satisfaction breakdown
         _breakdownLabel = new Label();
         _breakdownLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeNormal);
         _breakdownLabel.AddThemeColorOverride("font_color", GameTheme.TextSecondary);
-        content.AddChild(_breakdownLabel);
+        _contentContainer.AddChild(_breakdownLabel);
 
         // Factors
         _factorsLabel = new Label();
         _factorsLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeNormal);
         _factorsLabel.AddThemeColorOverride("font_color", GameTheme.TextSecondary);
-        content.AddChild(_factorsLabel);
+        _contentContainer.AddChild(_factorsLabel);
 
-        // Campaign bonus
+        // Campaign bonus + Credibility
         _campaignBonusLabel = new Label();
         _campaignBonusLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeNormal);
         _campaignBonusLabel.AddThemeColorOverride("font_color", GameTheme.GreenBright);
-        content.AddChild(_campaignBonusLabel);
+        _contentContainer.AddChild(_campaignBonusLabel);
 
         // Active promises
         _promisesLabel = new Label();
         _promisesLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeNormal);
         _promisesLabel.AddThemeColorOverride("font_color", GameTheme.OrangeBright);
-        content.AddChild(_promisesLabel);
+        _contentContainer.AddChild(_promisesLabel);
+
+        // Promise history
+        _promiseHistoryLabel = new Label();
+        _promiseHistoryLabel.AddThemeFontSizeOverride("font_size", GameTheme.FontSizeSmall);
+        _promiseHistoryLabel.AddThemeColorOverride("font_color", GameTheme.TextSecondary);
+        _contentContainer.AddChild(_promiseHistoryLabel);
 
         _fulfillPromiseBtn = new Button { Text = "FULFILL PROMISE", FocusMode = Control.FocusModeEnum.None, Visible = false };
         _fulfillPromiseBtn.Pressed += OnFulfillPromise;
         GameTheme.StyleButton(_fulfillPromiseBtn);
-        content.AddChild(_fulfillPromiseBtn);
+        _contentContainer.AddChild(_fulfillPromiseBtn);
 
-        content.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        _contentContainer.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
 
         // Close button row
         var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
@@ -142,7 +149,7 @@ public partial class ElectionPanel : GamePanel
         _closeButton.Pressed += Close;
         GameTheme.StyleButton(_closeButton);
         btnRow.AddChild(_closeButton);
-        content.AddChild(btnRow);
+        _contentContainer.AddChild(btnRow);
     }
 
     private void OnCountrySelected(long idx)
@@ -183,7 +190,7 @@ public partial class ElectionPanel : GamePanel
         if (p == null) return;
 
         // Title
-        var titleLabel = ContentContainer.GetChild(0) as Label;
+        var titleLabel = _contentContainer.GetChild(0) as Label;
         if (titleLabel != null)
             titleLabel.Text = $"ELECTIONS — {p.CountryName} ({p.CountryId})";
 
@@ -194,6 +201,10 @@ public partial class ElectionPanel : GamePanel
             _votePredictionLabel.Text = "Vote prediction: —";
             _breakdownLabel.Text = "Public satisfaction: —";
             _factorsLabel.Text = "No general election — the ruling party is governed through the party Congress.";
+            _campaignBonusLabel.Text = "";
+            _promisesLabel.Text = "";
+            _promiseHistoryLabel.Text = "";
+            _fulfillPromiseBtn.Visible = false;
             return;
         }
 
@@ -232,20 +243,41 @@ public partial class ElectionPanel : GamePanel
         _factorsLabel.Text =
             $"Factors: GDP growth %{gdpGrowth:F1} | Budget deficit %{deficit:F1} | State debt %{debt:F0} | Inflation %{inflation:F1} | Unemployment %{unemployment:F1} | Active scandals: {scandalCount}";
 
-        // Campaign bonus
-        _campaignBonusLabel.Text = $"Active campaign bonus: +{p.CampaignBonus:F1} votes";
+        // Campaign bonus + Credibility (M60.1)
+        double credibility = PromiseSystem.GetCredibility(p.CountryId);
+        Color credColor = credibility >= 70 ? GameTheme.GreenBright
+                           : credibility >= 40 ? GameTheme.YellowBright
+                           : GameTheme.RedBright;
+        _campaignBonusLabel.AddThemeColorOverride("font_color", credColor);
+        _campaignBonusLabel.Text = $"Active campaign bonus: +{p.CampaignBonus:F1} votes | Credibility: {credibility:F1}/100";
 
-        // Active promises
-        var promises = ElectionCampaignSystem.GetActivePromises(p.CountryId);
+        // Active promises (from PromiseSystem - detailed) (M60.1)
+        var promises = PromiseSystem.GetActivePromises(p.CountryId);
         if (promises.Count > 0)
         {
-            _promisesLabel.Text = $"Active promises ({promises.Count}): {string.Join(", ", promises.Select(pr => pr.ActionName))}";
-            _fulfillPromiseBtn.Visible = true;
+            var promiseDetails = promises.Select(pr =>
+                $"{pr.Category}: {pr.Description} (hedef: {pr.TargetIndicator} {pr.Direction} {pr.TargetValue:F1}, ilerleme: %{pr.Progress * 100:F0}, kalan: {pr.DeadlineDay - GameManager.Instance.TotalDays} gün)");
+            _promisesLabel.Text = $"Active promises ({promises.Count}):\n  " + string.Join("\n  ", promiseDetails);
+            _fulfillPromiseBtn.Visible = false; // Artık manuel yerine otomatik takip
         }
         else
         {
             _promisesLabel.Text = "No active promises.";
             _fulfillPromiseBtn.Visible = false;
+        }
+
+        // Promise history summary (M60.1)
+        var allPromises = PromiseSystem.GetAllPromises(p.CountryId);
+        if (allPromises.Count > 0)
+        {
+            int kept = allPromises.Count(pr => pr.Status == PromiseSystem.PromiseStatus.Fulfilled);
+            int broken = allPromises.Count(pr => pr.Status == PromiseSystem.PromiseStatus.Broken);
+            int active = allPromises.Count(pr => pr.Status == PromiseSystem.PromiseStatus.Active);
+            _promiseHistoryLabel.Text = $"Promise history: {kept} kept | {broken} broken | {active} active";
+        }
+        else
+        {
+            _promiseHistoryLabel.Text = "";
         }
     }
 

@@ -116,6 +116,8 @@ public partial class GameManager : Node
         // --prod-test (örnek üretim hatları ekle: infantry/support/light_tank/destroyer + variant switch)
         // --war-test=XXX (hedef ülkeye savaş ilanı, örn. --war-test=POL)
         // --focus-test=XXX (M9: ülkeyi seç + AI odak seçim mantığı otomatik odak seçsin)
+        var cmdArgs = OS.GetCmdlineUserArgs();
+        GD.Print($"[DEBUG] Cmdline args: {string.Join(", ", cmdArgs)}");
         string testCountry = null;
         bool prodTest = false;
         string warTestTarget = null;
@@ -584,6 +586,9 @@ public partial class GameManager : Node
 
         // M56: Göç ve Mülteci Krizleri sistemi.
         MigrationSystem.LoadData();
+
+        // M60.1: Seçim vaatleri ve güvenilirlik sistemi.
+        PromiseSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1292,6 +1297,9 @@ public partial class GameManager : Node
         // M56: Göç ve Mülteci Krizleri — kriz güncellemesi, mülteci nüfusu, akışlar.
         MigrationSystem.DailyTick();
 
+        // M60.1: Seçim vaatleri ve güvenilirlik — günlük ilerleme kontrolü.
+        PromiseSystem.DailyTick(this);
+
         // M53: Danışman ekibi — günlük cooldown azaltma.
         AdvisorSystem.DailyTick(TotalDays);
 
@@ -1670,6 +1678,9 @@ public partial class GameManager : Node
 
         // M56: Göç ve Mülteci Krizleri sistemi yeni oyun için sıfırla.
         MigrationSystem.ResetForNewGame();
+
+        // M60.1: Seçim vaatleri ve güvenilirlik sistemi yeni oyun için sıfırla.
+        PromiseSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();

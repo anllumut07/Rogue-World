@@ -510,6 +510,12 @@ public static class TimeTempoSystem
             int durationDays = ToInt(action.Effects.TryGetValue("CampaignDurationDays", out var ddObj) ? ddObj : 0);
             bool isPromise = actionId == "promise";
             ElectionCampaignSystem.RecordCampaignAction(GameManager.Instance.PlayerCountryId, actionId, actionName, GameManager.Instance.TotalDays, durationDays, voteBonus, isPromise);
+
+            // M60.1: Vaat aksiyonu tamamlandıysa PromiseSystem'e de bildir (somut vaat oluştur)
+            if (isPromise)
+            {
+                PromiseSystem.AddPromise(GameManager.Instance.PlayerCountryId, actionId, actionName, GameManager.Instance.TotalDays);
+            }
         }
     }
 

@@ -100,6 +100,20 @@ C:\Proje\Rogue-World\
 
 ## Current Focus: New World Map (Natural Earth Pipeline)
 
+**Stage E: Map Visual Fixes — COMPLETE ✓ (2026-12-05)**
+
+- Fixed blue strips at poles (UV Y clamping prevents sampling beyond texture data in 3x mesh)
+- Fixed diagonal cut at right edge (UV X wrapping prevents seam discontinuity at 0/1 boundary)
+- Fixed cloud layer artifacts (same UV clamping/wrapping applied to cloud noise)
+- Fixed initial camera distance to be within valid range (prevents startup issues)
+- **Files Modified:**
+  - `world_map/shaders/terrain.gdshader` — Added `noise_uv()` helper, `v_uv_clamped` varying, updated all procedural noise sampling
+  - `world_map/shaders/clouds.gdshader` — Added `noise_uv()` helper, `v_uv_clamped` varying, updated all cloud noise sampling
+  - `world_map/world_map.gd` — Fixed initial camera distance calculation
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** `--save-load-test` (both scenarios A==B) PASS ✓
+
+
 **Stage A: Sources + Licenses + Data Pipeline + Generated Data — COMPLETE ✓**
 
 - Downloaded 4 Natural Earth datasets (public domain, CC0 equivalent):

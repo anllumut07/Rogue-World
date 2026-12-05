@@ -1,4 +1,34 @@
-﻿# GECE-RAPOR — 2026-11-22 (gece-calisma dalı)
+﻿# GECE-RAPOR — 2026-12-05 (gece-calisma dalı)
+
+## Map Visual Fixes — UV Clamping/Wrapping for Pole Artifacts and Seam Discontinuities
+
+### Issues Fixed
+1. **Blue strips at poles** — The 3x taller mesh extended beyond valid texture data; raw UV Y was used in procedural noise without clamping
+2. **Diagonal cut at right edge** — Noise functions didn't wrap X coordinate at UV seam (0/1 boundary), causing visible diagonal discontinuity
+3. **Cloud layer artifacts** — Same issues: no Y clamping, no X wrapping in cloud noise
+4. **Initial camera distance** — Fixed to be within valid [min_distance, max_distance] range
+
+### Solution
+Added `noise_uv()` helper function in both shaders that:
+- Wraps X coordinate using `fract()` for seamless east-west world wrapping
+- Clamps Y coordinate to [0, 1] to prevent sampling beyond valid texture range
+
+Added `v_uv_clamped` varying to pass clamped/wrapped UV from vertex to fragment shader.
+
+Updated all procedural noise sampling (fbm, ridged, wave_h, cloud_density, cloud_shape) to use clamped/wrapped UV coordinates.
+
+### Files Modified
+- `world_map/shaders/terrain.gdshader` — Added noise_uv(), v_uv_clamped, updated all procedural noise calls
+- `world_map/shaders/clouds.gdshader` — Added noise_uv(), v_uv_clamped, updated all cloud noise calls
+- `world_map/world_map.gd` — Fixed initial camera distance calculation
+
+### Verification
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** `--save-load-test` (both scenarios A==B) PASS ✓
+
+---
+
+# GECE-RAPOR — 2026-11-22 (gece-calisma dalı)
 
 ## Stage 6 — WorldMapV6 HoI4 Province Bitmap Map — COMPLETE ✓
 

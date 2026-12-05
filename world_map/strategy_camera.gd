@@ -132,15 +132,10 @@ func _clamp_target() -> void:
 	var z_top_offset := target_distance * v / (v * cos(pitch) - sin(pitch))
 	var z_bottom_offset := target_distance * v / (v * cos(pitch) + sin(pitch))
 
-	# Viewport üst kenarı harita kuzey sınırında (-bounds.y) veya onun kuzeyinde olmalı (boşluk olmaması için)
-	# Viewport alt kenarı harita güney sınırında (bounds.y) veya onun güneyinde olmalı
-	var min_z := bounds.y - z_bottom_offset      # En güney pan limiti (altta boşluk yok)
-	var max_z := -bounds.y - z_top_offset        # En kuzey pan limiti (üstte boşluk yok)
-
-	# Prevent camera from going into pole fade areas (valid texture is UV Y 0 to 1, mesh extends to -0.5 and 1.5)
-	# bounds.y = mesh_h * 0.5 = world_size.y (full mesh height / 2)
-	# Valid texture area is half the mesh height in Z (world_size.y / 2)
-	var valid_bounds_y := bounds.y * 0.5
+	# Valid texture covers lat -90 to +90 (full globe). Mesh is 3x taller (extends to poles with fade).
+	# bounds.y = mesh_h * 0.5 = world_size.y * 1.5
+	# Valid texture half-height = world_size.y / 2 = bounds.y / 3.0
+	var valid_bounds_y := bounds.y / 3.0
 	var valid_min_z := valid_bounds_y - z_bottom_offset
 	var valid_max_z := -valid_bounds_y - z_top_offset
 

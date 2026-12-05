@@ -512,8 +512,19 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not ready_ok:
 		return
+	# Handle left mouse click (standard mouse)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		select_province(hovered_id)
+	# Handle trackpad tap / touch screen tap (macOS trackpad, mobile)
+	elif event is InputEventScreenTouch and event.pressed:
+		# Convert screen touch position to viewport mouse position for raycast
+		var mp := get_viewport().get_mouse_position()
+		var cam: Camera3D = _cam.camera
+		var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
+		var pid := 0
+		if not hit.is_empty():
+			pid = province_at_world(hit["pos"])
+		select_province(pid)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1:

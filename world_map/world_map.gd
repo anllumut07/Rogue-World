@@ -212,6 +212,7 @@ func _setup_ui() -> void:
 	_loading_rect = ColorRect.new()
 	_loading_rect.color = Color(0.02, 0.03, 0.05, 1.0)
 	_loading_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE  # Prevent blocking clicks even when visible
 	_ui.add_child(_loading_rect)
 	_loading_label = Label.new()
 	_loading_label.set_anchors_preset(Control.PRESET_FULL_RECT)

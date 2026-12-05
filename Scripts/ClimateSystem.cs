@@ -285,12 +285,13 @@ public static class ClimateSystem
             var data = CountryDatabase.GetOrCreate(c.Id, "");
 
             // Temel emisyon: GDP ve endüstri yapısından
-            // GDP ~ $1000B = ~5000 MtCO2/year (yaklaşık)
-            double gdpFactor = Math.Max(0.1, data.EstimatedGDP / 10000.0); // Normalize
+            // EstimatedGDP = Population * CivFactories * 150 → trilyon $ cinsinden (Örn: USA ~7.4T)
+            // 1 trilyon $ GDP ≈ 5000 MtCO2/yıl (dünya ortalaması)
+            double gdpFactor = Math.Max(0.1, data.EstimatedGDP / 1_000_000_000_000.0); // GDP trilyon $
             double industryFactor = data.MilFactories / 50.0 + data.CivFactories / 100.0;
             double energyFactor = data.CivFactories / 200.0; // Sivil fabrikalar → enerji tüketimi
 
-            double baseEmissions = (gdpFactor * 3000.0 + industryFactor * 2000.0 + energyFactor * 1500.0); // MtCO2
+            double baseEmissions = (gdpFactor * 5000.0 + industryFactor * 2000.0 + energyFactor * 1500.0); // MtCO2
 
             // Sektörel paylar
             double emissions = baseEmissions * (

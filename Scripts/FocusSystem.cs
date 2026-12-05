@@ -560,29 +560,35 @@ public static class FocusSystem
 
         var data = CountryDatabase.GetOrCreate(countryId, "");
 
-        Focus best = null;
-        double bestScore = double.MinValue;
+        // Toplam uygun odakları topla
+        var available = new List<(Focus f, double score)>();
         foreach (var f in st.Tree.Focuses)
         {
             if (GetStatusFor(st, f.Id) != FocusStatus.Available) continue;
 
             double score = f.AiPriority + ScoreEffectsForAi(f, data);
-            if (score > bestScore)
-            {
-                bestScore = score;
-                best = f;
-            }
+            available.Add((f, score));
         }
 
-        if (best == null)
+        if (available.Count == 0)
         {
             GD.Print($"[Focus][AI] {countryId}: seçilebilir odak kalmadı");
             return null;
         }
 
-        StartFocusFor(st, best.Id, isAi: true);
-        GD.Print($"[Focus][AI] {data?.Name ?? countryId} odak SEÇTİ: {best.Name} (skor {bestScore:F1})");
-        return best.Id;
+        // En yüksek skor grubunu bul (tolerans: 0.5 puan)
+        double maxScore = available.Max(x => x.score);
+        var topChoices = available.Where(x => maxScore - x.score <= 0.5).ToList();
+
+        // Çeşitlilik için: ülkeye özgü deterministik seçim (RNG yerine hash tabanlı)
+        // Bu sayede her ülke farklı odak seçebilir ama deterministik kalır
+        int countryHash = countryId.GetHashCode();
+        int choiceIndex = Math.Abs(countryHash) % topChoices.Count;
+        var chosen = topChoices[choiceIndex];
+
+        StartFocusFor(st, chosen.f.Id, isAi: true);
+        GD.Print($"[Focus][AI] {data?.Name ?? countryId} odak SEÇTİ: {chosen.f.Name} (skor {chosen.score:F1}, seçenek {choiceIndex + 1}/{topChoices.Count})");
+        return chosen.f.Id;
     }
 
     // Ülke durumuna göre efekt puanlaması: az fabrikası olan ülke sanayi,

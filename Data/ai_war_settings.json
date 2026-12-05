@@ -1,11 +1,11 @@
 {
-  "JustificationStartChance": 0.20,
-  "MaxAiCountriesAtWarPercent": 35,
+  "JustificationStartChance": 0.005,
+  "MaxAiCountriesAtWarPercent": 10,
   "TargetSelection": {
-    "OnlyNeighbors": false,
-    "OnlyWithClaims": false,
-    "OnlyIdeologicalEnemies": false,
-    "OnlyFactionCalls": false
+    "OnlyNeighbors": true,
+    "OnlyWithClaims": true,
+    "OnlyIdeologicalEnemies": true,
+    "OnlyFactionCalls": true
   },
   "NeighborDetection": {
     "Method": "GeoJsonAdjacency",

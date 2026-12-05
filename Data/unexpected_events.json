@@ -93,7 +93,7 @@
       "Id": "leak_scandal",
       "Name": "Leak Scandal",
       "Type": "LeakScandal",
-      "BaseProbabilityPerDay": 0.001,
+      "BaseProbabilityPerDay": 0.0003,
       "DurationDays": 10,
       "Flag": "scandal_exposed",
       "Significant": true,

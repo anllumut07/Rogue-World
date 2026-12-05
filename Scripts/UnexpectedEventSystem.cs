@@ -84,6 +84,13 @@ public static class UnexpectedEventSystem
         public int EventsThisWeek { get; set; }
         public int WeekIndex { get; set; }
         public int DaysSinceLastPlayerEvent { get; set; }
+        public CooldownSave[] Cooldowns { get; set; } // olay soğuma süreleri
+    }
+
+    public class CooldownSave
+    {
+        public string Key = ""; // "countryId|eventId"
+        public int Day = 0;
     }
     public class ActiveUnexpectedEventSave
     {
@@ -125,6 +132,10 @@ public static class UnexpectedEventSystem
     private static int _eventsThisWeek; // bu hafta oyuncu ülkesinde çıkan önemli karar sayısı
     private static int _weekIndex = -1; // currentDay / 7; -1 = henüz ilk tick yok
     private static int _daysSinceLastPlayerEvent; // oyuncu ülkesinde son olaydan geçen gün
+
+    // Olay soğuma süresi (ülke+olay bazlı): aynı olayın aynı ülkeye çok sık gelmesini engelle
+    private static readonly Dictionary<string, int> _eventCooldowns = new(); // "countryId|eventId" -> gün
+    private const int DefaultCooldownDays = 30; // Varsayılan 30 gün soğuma
 
     private static GameManager GM => GameManager.Instance;
 
@@ -215,6 +226,7 @@ public static class UnexpectedEventSystem
         _history.Clear();
         _flags.Clear();
         _pendingChains.Clear();
+        _eventCooldowns.Clear();
         _eventsThisWeek = 0;
         _weekIndex = -1;
         _daysSinceLastPlayerEvent = 0;
@@ -300,10 +312,19 @@ public static class UnexpectedEventSystem
             foreach (var def in _definitions)
             {
                 if (!string.IsNullOrEmpty(def.RequiresFlag) && !HasFlag(def.RequiresFlag)) continue;
+
+                // Soğuma kontrolü: aynı ülkeye aynı olay çok sık gelmesin
+                string cooldownKey = $"{c.Id}|{def.Id}";
+                if (_eventCooldowns.TryGetValue(cooldownKey, out int lastDay))
+                {
+                    if (currentDay - lastDay < DefaultCooldownDays) continue;
+                }
+
                 double p = def.BaseProbabilityPerDay;
                 if (_testMode) p = Math.Min(1.0, p * 100.0); // test modu: olasılığı artırır
                 if (DeterministicRNG.NextDouble() >= p) continue;
                 Strike(c.Id, def, currentDay);
+                _eventCooldowns[cooldownKey] = currentDay;
                 if (isPlayer && def.Significant)
                 {
                     _daysSinceLastPlayerEvent = 0;
@@ -322,17 +343,39 @@ public static class UnexpectedEventSystem
             var candidates = _definitions.Where(d =>
                 d.Significant &&
                 (string.IsNullOrEmpty(d.RequiresFlag) || HasFlag(d.RequiresFlag))).ToList();
-            if (candidates.Count > 0)
+
+            // Soğuma süresinde olanları filtrele
+            var eligible = new List<UnexpectedEventDefinition>();
+            foreach (var def in candidates)
             {
-                double total = candidates.Sum(d => Math.Max(d.BaseProbabilityPerDay, 1e-6));
+                string cooldownKey = $"{playerId}|{def.Id}";
+                if (_eventCooldowns.TryGetValue(cooldownKey, out int lastDay))
+                {
+                    if (currentDay - lastDay < DefaultCooldownDays) continue;
+                }
+                eligible.Add(def);
+            }
+
+            if (eligible.Count == 0)
+            {
+                // Hepsi soğumada ise en az soğumuş olanı al (acil durum)
+                eligible = candidates.OrderBy(d =>
+                    _eventCooldowns.TryGetValue($"{playerId}|{d.Id}", out int ld) ? currentDay - ld : int.MaxValue)
+                    .ToList();
+            }
+
+            if (eligible.Count > 0)
+            {
+                double total = eligible.Sum(d => Math.Max(d.BaseProbabilityPerDay, 1e-6));
                 double r = DeterministicRNG.NextDouble() * total;
                 double acc = 0;
-                foreach (var def in candidates)
+                foreach (var def in eligible)
                 {
                     acc += Math.Max(def.BaseProbabilityPerDay, 1e-6);
                     if (r <= acc)
                     {
                         Strike(playerId, def, currentDay);
+                        _eventCooldowns[$"{playerId}|{def.Id}"] = currentDay;
                         _daysSinceLastPlayerEvent = 0;
                         _eventsThisWeek++;
                         GD.Print($"[UnexpectedEvent] Haftalık garanti tetiklendi: {def.Name} ({def.Id}) — ülke={playerId}");
@@ -433,7 +476,8 @@ public static class UnexpectedEventSystem
             }).ToArray(),
             EventsThisWeek = _eventsThisWeek,
             WeekIndex = _weekIndex,
-            DaysSinceLastPlayerEvent = _daysSinceLastPlayerEvent
+            DaysSinceLastPlayerEvent = _daysSinceLastPlayerEvent,
+            Cooldowns = _eventCooldowns.Select(kv => new CooldownSave { Key = kv.Key, Day = kv.Value }).ToArray()
         };
     }
 
@@ -445,6 +489,7 @@ public static class UnexpectedEventSystem
         _history.Clear();
         _flags.Clear();
         _pendingChains.Clear();
+        _eventCooldowns.Clear();
         if (data.Active != null)
         {
             foreach (var a in data.Active)
@@ -482,11 +527,16 @@ public static class UnexpectedEventSystem
                     Flag = c.Flag
                 });
         }
+        if (data.Cooldowns != null)
+        {
+            foreach (var c in data.Cooldowns)
+                if (!string.IsNullOrEmpty(c.Key)) _eventCooldowns[c.Key] = c.Day;
+        }
         _eventsThisWeek = data.EventsThisWeek;
         _weekIndex = data.WeekIndex;
         // Eski kayıtlarda alan yoktur; DTO varsayılanı 0 kabul edilir.
         _daysSinceLastPlayerEvent = data.DaysSinceLastPlayerEvent;
-        GD.Print($"[UnexpectedEventSystem] {_active.Count} aktif + {_history.Count} kayıtlı olay + {_flags.Count} bayrak + {_pendingChains.Count} bekleyen zincir yüklendi.");
+        GD.Print($"[UnexpectedEventSystem] {_active.Count} aktif + {_history.Count} kayıtlı olay + {_flags.Count} bayrak + {_pendingChains.Count} bekleyen zincir + {_eventCooldowns.Count} soğuma yüklendi.");
     }
 
     // ===== Public API (UI / Test) =====

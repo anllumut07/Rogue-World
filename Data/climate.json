@@ -6,10 +6,10 @@
     "WarmingPerDoubling": 3.0,
     "WarmingPerYearBase": 0.02,
     "TippingPoints": [
-      { "Id": "permafrost", "Name": "Permafrost Çözülmesi", "ThresholdCO2": 450.0, "ThresholdWarming": 1.5, "ExtraWarming": 0.3, "Triggered": false },
-      { "Id": "ice_sheets", "Name": "Kıta Buzulları Çöküşü", "ThresholdCO2": 500.0, "ThresholdWarming": 2.0, "ExtraWarming": 0.5, "Triggered": false },
-      { "Id": "amazon_dieback", "Name": "Amazon Ormanı Kuruma", "ThresholdCO2": 550.0, "ThresholdWarming": 2.5, "ExtraWarming": 0.2, "Triggered": false },
-      { "Id": "methane_hydrates", "Name": "Metan Hidratları", "ThresholdCO2": 600.0, "ThresholdWarming": 3.0, "ExtraWarming": 0.8, "Triggered": false }
+      { "Id": "permafrost", "Name": "Permafrost Çözülmesi", "ThresholdCO2": 550.0, "ThresholdWarming": 2.5, "ExtraWarming": 0.3, "Triggered": false },
+      { "Id": "ice_sheets", "Name": "Kıta Buzulları Çöküşü", "ThresholdCO2": 600.0, "ThresholdWarming": 3.0, "ExtraWarming": 0.5, "Triggered": false },
+      { "Id": "amazon_dieback", "Name": "Amazon Ormanı Kuruma", "ThresholdCO2": 650.0, "ThresholdWarming": 3.5, "ExtraWarming": 0.2, "Triggered": false },
+      { "Id": "methane_hydrates", "Name": "Metan Hidratları", "ThresholdCO2": 750.0, "ThresholdWarming": 4.5, "ExtraWarming": 0.8, "Triggered": false }
     ],
     "CopFrequencyYears": 1,
     "BaseAdaptationCost": 50.0

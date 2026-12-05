@@ -1014,4 +1014,65 @@ bir kuruma dönüşmeli.
 
 ---
 
+### 📋 Milestone 60: Seçim & Siyasi Kariyer Derinliği (Vaatler, Münazara, Koalisyon, Muhalefet)
+**Hedef:** Karakterin kampanya sürecinden iktidara ve seçim kaybı sonrası muhalefete uzanan kesintisiz, sonuçları olan siyasi yaşam döngüsü.
+
+| Alt Görev | Açıklama | Test Kriteri | Durum |
+|-----------|----------|--------------|-------|
+| 60.1 | Seçim Vaatleri & Güvenilirlik Skoru: Kampanyada seçilen somut vaatlerin (ekonomi/vergi/dış politika) 100 gün/1 yıl içinde takip edilmesi, tutulursa `Credibility` ve taban artışı, tutulmazsa muhalefet/medya tepkisi | Vaat seçilir, süre sonunda gerçekleşme kontrol edilir, güvenilirlik/destek deterministik güncellenir | [ ] |
+| 60.2 | Canlı Münazara & Basın Baskısı: Seçim öncesi rakip liderlerle 3–4 turluk argüman/kart tabanlı münazara olayı (karakter statları + ülke verileri etkili) | Münazara tetiklenir, seçimler kararsız seçmen oranını etkiler | [ ] |
+| 60.3 | Koalisyon Pazarlıkları: Meclis çoğunluğu sağlanamazsa diğer partilerle bakanlık paylaşımı ve yasa sözü üzerinden koalisyon kurma; kırmızı çizgi ihlalinde hükümet düşüşü ve erken seçim | Azınlık/koalisyon senaryosunda müzakere açılır, bozulunca erken seçim tetiklenir | [ ] |
+| 60.4 | Muhalefet Modu & Geri Dönüş: Seçim kaybedildiğinde oyun bitmez; ana muhalefet lideri olarak meclis/medya üzerinden oy toplama ve sonraki seçime hazırlanma (veya otoriter seçim iptali → darbe/iç savaş riski) | Seçim kaybı sonrası muhalefet döngüsü çalışır, sonraki seçimde iktidara dönülebilir | [ ] |
+| 60.5 | Save/Load A==B determinizm + headless test (`--politics-depth-test`) | `--politics-depth-test` ve `--save-load-test` (both scenarios A==B) PASS | [ ] |
+
+---
+
+### 📋 Milestone 61: Gerçekçi Ticaret, Stratejik Emtia Borsası & Makroekonomi
+**Hedef:** Kaynakların küresel arz-talep fiyatlarına bağlandığı, ticaret anlaşmaları, tarifeler, deniz koridorları ve merkez bankası/IMF ikilemleriyle yaşayan bir dünya ekonomisi.
+
+| Alt Görev | Açıklama | Test Kriteri | Durum |
+|-----------|----------|--------------|-------|
+| 61.1 | Stratejik Emtia Piyasası: Petrol, doğalgaz, buğday, yarı iletken (çip) ve nadir elementler için küresel arz-talep fiyat simülasyonu; savaş/kriz anında fiyat şokları | Fiyatlar arz-talep ve savaş durumuna göre deterministik güncellenir | [ ] |
+| 61.2 | İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar: Serbest ticaret, kota, misilleme tarifesi ve kritik ürün ambargoları (çip/enerji kısıtlamasının üretim/teknoloji etkisi) | Anlaşma/tarife/ambargo ülke ekonomisi ve üretim hızını ölçülebilir etkiler | [ ] |
+| 61.3 | Ticaret Koridorları Entegrasyonu: Deniz/kara rotalarının `SeaZone` hâkimiyeti ve savaş durumuna göre kesintiye uğraması, enflasyon ve halk memnuniyetsizliği yaratması | Abluka/savaş durumunda ticaret hacmi düşer, fiyat/istikrar etkilenir | [ ] |
+| 61.4 | Merkez Bankası, Enflasyon & IMF İkilemi: Faiz/para basma kararlarının kısa vadeli oy vs. kur/enflasyon krizi dengesi; IMF/büyük güç kredilerinin kemer sıkma şartı | Para politikası ve kredi kararları enflasyon/GDP/oy oranlarını etkiler | [ ] |
+| 61.5 | Ticaret/Ekonomi UI Paneli entegrasyonu + Save/Load A==B + headless test (`--trade-test`) | Panel açılır/işlevsel, `--trade-test` ve `--save-load-test` PASS | [ ] |
+
+---
+
+### 📋 Milestone 62: Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
+**Hedef:** Tek tık diplomasi yerine karşılıklı tavizlerin verildiği çok maddeli pazarlık masası, gizli anlaşmalar ve dönemsel uluslararası zirveler.
+
+| Alt Görev | Açıklama | Test Kriteri | Durum |
+|-----------|----------|--------------|-------|
+| 62.1 | Çok Maddeli "Al-Ver" Pazarlık Masası: Ticaret, enerji indirimi, üs izni, tanınma (`Recognition`), yaptırım kaldırma, borç silme maddelerini aynı masada birleştirme; lider kişilik profiline göre kabul skoru | Birden fazla madde eklenip çıkarılır, lider kişiliğine göre kabul/ret skoru doğru hesaplanır | [ ] |
+| 62.2 | Gizli Anlaşmalar & Sızıntı Riski: Gizli etki alanı veya saldırmazlık anlaşmaları; istihbarat operasyonuyla basına sızdırıldığında uluslararası yaptırım ve mecliste güvenoyu krizi | Gizli anlaşma yapılır, istihbarat sızıntısı diplomatik/iç kriz tetikler | [ ] |
+| 62.3 | Uluslararası Zirveler (G20 / BM / Bölgesel): Periyodik zirvelerde koridor görüşmeleri, ortak bildiri imzalama veya masayı terk ederek içeride milliyetçi tabandan oy kazanma | Zirve eventi tetiklenir, kararlar dış ilişki ve iç destek skorlarını etkiler | [ ] |
+| 62.4 | Pazarlık Masası & Zirve UI + Save/Load A==B + headless test (`--negotiation-test`) | UI çalışır, `--negotiation-test` ve `--save-load-test` PASS | [ ] |
+
+---
+
+### 📋 Milestone 63: Karakter Yaşamı, Bağışçılar & Halef Sistemi
+**Hedef:** Oyuncunun oluşturduğu karakterin kişisel finans/çıkar ağları, yaşlanması ve halef yetiştirerek nesiller boyu süren bir siyasi miras kurması.
+
+| Alt Görev | Açıklama | Test Kriteri | Durum |
+|-----------|----------|--------------|-------|
+| 63.1 | Kampanya Bağışçıları, Medya Patronları & Yolsuzluk İkilemi: Kampanya finansmanı karşılığı ihale/vergi indirimi beklentisi; reddedilirse medya baskısı, kabul edilirse yolsuzluk skandalı riski | Bağışçı ilişkisi kampanya bütçesini ve iktidar sonrası olayları etkiler | [ ] |
+| 63.2 | Karakter Yaşlanması, Sağlık & Enerji: Yıllar ilerledikçe liderin yaşlanması, sağlık krizleri ve aksiyon/karizma değişimleri | Zaman ilerledikçe yaş ve sağlık durumu deterministik güncellenir | [ ] |
+| 63.3 | Halef Yetiştirme (Succession): Parti içi veya aile/çevreden halef belirleme ve yetiştirme; lider emekli olduğunda/öldüğünde kontrolün halefe devredilmesi | Lider değişiminde oyun kesintisiz halef karakterle devam eder | [ ] |
+| 63.4 | Karakter/Halef UI entegrasyonu + Save/Load A==B + headless test (`--character-legacy-test`) | UI güncellenir, `--character-legacy-test` ve `--save-load-test` PASS | [ ] |
+
+---
+
+### 📋 Milestone 64: Savaşın İç Politikaya Etkisi & Arabuluculuk
+**Hedef:** Savaşların yalnızca haritada değil, iç siyasette, ekonomide ve uluslararası arabuluculukta ağır sonuçlar doğurması.
+
+| Alt Görev | Açıklama | Test Kriteri | Durum |
+|-----------|----------|--------------|-------|
+| 64.1 | Savaş Yorgunluğu & Seçim Baskısı: Uzayan savaşlarda kayıp ve ekonomik yükün barış mitingleri, zorunlu askerlik tepkisi ve seçim kaybı riski doğurması | Savaş süresi/kayıplar arttıkça savaş yorgunluğu ve seçim/istikrar cezası artar | [ ] |
+| 64.2 | Arabuluculuk & Vekâlet Desteği: Üçüncü taraf savaşlarda barış masası ev sahipliği (diplomatik prestij) veya bir tarafa gizli silah/istihbarat satışı (keşif riskiyle) | Arabuluculuk barış sürecini hızlandırır; gizli silah satışı gelir ve diplomatik risk üretir | [ ] |
+| 64.3 | Save/Load A==B determinizm + headless test (`--war-politics-test`) | `--war-politics-test` ve `--save-load-test` PASS | [ ] |
+
+---
+
 ## Notlar

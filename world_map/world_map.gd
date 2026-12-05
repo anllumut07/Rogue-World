@@ -249,11 +249,14 @@ func _load_and_build() -> void:
 	# Camera bounds = mesh bounds
 	_cam.bounds = Vector2(mesh_w * 0.5, mesh_h * 0.5)
 	_cam.max_distance = mesh_w * 0.45  # Allow zooming out further to see more
+	# Initial distance must be within [min_distance, max_distance] range
+	var max_dist: float = _cam.max_distance
+	var initial_distance: float = min(max_dist * 0.9, 90.0)
 	var start := lonlat_to_world_flat(start_lon, start_lat)
 	_cam.target_pos = start
 	_cam.position = start
-	_cam.distance = 120.0
-	_cam.target_distance = 120.0
+	_cam.distance = initial_distance
+	_cam.target_distance = initial_distance
 
 	_create_owner_texture()
 	_build_terrain()

@@ -35,7 +35,8 @@ uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.38;
 uniform float cloud_height = 3.5;
 uniform float cloud_shadow_strength : hint_range(0.0, 1.0) = 0.3;
 
-varying vec2 v_uv;
+varying vec2 v_uv;           // Raw UV (0..1 on X, extends beyond on Y for 3x mesh)
+varying vec2 v_uv_clamped;   // Clamped UV for procedural noise (Y clamped to [0,1], X wrapped)
 varying vec3 v_world;
 
 // ===================== Noise =====================
@@ -86,8 +87,14 @@ float wave_h(vec2 p, float t) {
 	return a + 0.5 * b + 1.2 * c;
 }
 
+// World-wrapped noise coordinate: wraps X, clamps Y
+vec2 noise_uv(vec2 uv) {
+	return vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0));
+}
+
 float cloud_density(vec2 uv, float t) {
-	vec2 p = uv * world_size * 0.045;
+	// Use wrapped/clamped UV for noise to avoid pole artifacts and seam discontinuities
+	vec2 p = noise_uv(uv) * world_size * 0.045;
 	p += vec2(t * 0.004, t * 0.0015);
 	vec2 q = vec2(fbm(p), fbm(p + vec2(5.2, 1.3)));
 	float d = fbm(p * 1.2 + q * 1.6);
@@ -106,6 +113,9 @@ void vertex() {
 	// Map to UV X: 0..1 (with fract for wrapping in fragment)
 	vec2 uv = vec2(VERTEX.x / world_size.x + 0.5, VERTEX.z / world_size.y + 0.5);
 	v_uv = uv;
+	// Clamped/wrapped UV for procedural noise - avoids pole stretching and seam discontinuities
+	v_uv_clamped = noise_uv(uv);
+
 	// Clamp UV Y for texture sampling to valid data range [0, 1]
 	// Texture data only covers lat_top to lat_bottom (UV Y 0 to 1)
 	vec2 uv_tex = vec2(uv.x, clamp(uv.y, 0.0, 1.0));
@@ -140,6 +150,7 @@ vec3 alb_tex(vec2 uv) {
 
 void fragment() {
 	vec2 uv = v_uv;
+	vec2 uv_clamped = v_uv_clamped;  // Use clamped/wrapped UV for procedural calculations
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	float cam_dist = distance(cam, v_world);
 
@@ -153,7 +164,8 @@ void fragment() {
 		float h = height_m(uv);
 		float ground_y = max(h, 0.0) * units_per_meter;
 		vec2 off = sun_toward.xz / max(sun_toward.y, 0.2) * (cloud_height - ground_y);
-		shadow_c = cloud_density(uv + off / world_size, (animate ? TIME : 0.0));
+		// Use clamped UV for cloud density to avoid pole artifacts
+		shadow_c = cloud_density(uv_clamped + off / world_size, (animate ? TIME : 0.0));
 	}
 
 	// Variables for BIRLESTIR (must be declared before if/else)
@@ -180,9 +192,9 @@ void fragment() {
 		// Reduced albedo influence (was 0.35) to avoid greenish coastal waters from satellite imagery
 		wcol = mix(wcol, alb * 0.9, 0.10 * (1.0 - t_deep));
 
-		// Simple waves at distance
+		// Simple waves at distance - use clamped UV for noise continuity
 		float amp = wave_strength * (1.0 - smoothstep(30.0, 90.0, cam_dist));
-		vec2 wp2 = uv * world_size * 1.6;
+		vec2 wp2 = uv_clamped * world_size * 1.6;
 		float w0 = wave_h(wp2, (animate ? TIME : 0.0));
 		float w1 = wave_h(wp2 + vec2(0.04, 0.0), (animate ? TIME : 0.0));
 		float w2 = wave_h(wp2 + vec2(0.0, 0.04), (animate ? TIME : 0.0));
@@ -201,8 +213,10 @@ void fragment() {
 				shore += bd_tex(uv + dir * px1 * 10.0 * rs).b;
 			}
 			shore /= 16.0;
-			float foam_n = fbm(uv * world_size * 6.0 + vec2((animate ? TIME : 0.0) * 0.08, 0.0));
-			foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin((animate ? TIME : 0.0) * 1.1 + uv.x * world_size.x * 4.0));
+			// Use clamped UV for foam noise
+			vec2 foam_uv = uv_clamped * world_size * 6.0 + vec2((animate ? TIME : 0.0) * 0.08, 0.0);
+			float foam_n = fbm(noise_uv(foam_uv));
+			foam = smoothstep(0.10, 0.5, shore) * smoothstep(0.35, 0.75, foam_n + 0.2 * sin((animate ? TIME : 0.0) * 1.1 + uv_clamped.x * world_size.x * 4.0));
 			wcol += vec3(0.02, 0.10, 0.09) * smoothstep(0.0, 0.5, shore);
 			wcol = mix(wcol, vec3(0.80, 0.90, 0.92), foam * 0.5 * (1.0 - smoothstep(40.0, 100.0, cam_dist)));
 		}
@@ -215,55 +229,56 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	} else {
 		// ======================= KARA (optimized) =======================
-	vec3 alb = alb_tex(uv);
-	float h = height_m(uv);
-	float lum0 = dot(alb, vec3(0.2126, 0.7152, 0.0722));
-	vec2 wp = uv * world_size;
-	float detail_fade = 1.0 - smoothstep(12.0, 55.0, cam_dist);
+		vec3 alb = alb_tex(uv);
+		float h = height_m(uv);
+		float lum0 = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+		// Use clamped UV for procedural detail to avoid pole stretching
+		vec2 wp = uv_clamped * world_size;
+		float detail_fade = 1.0 - smoothstep(12.0, 55.0, cam_dist);
 
-	// ---------- relief normali (optimized - fewer samples at distance) ----------
-	float st = clamp(cam_dist * 0.05, 1.0, 5.0);
-	vec2 hpx = 1.0 / height_px;
-	vec2 e = hpx * st;
-	float hc = max(h, 0.0);
+		// ---------- relief normali (optimized - fewer samples at distance) ----------
+		float st = clamp(cam_dist * 0.05, 1.0, 5.0);
+		vec2 hpx = 1.0 / height_px;
+		vec2 e = hpx * st;
+		float hc = max(h, 0.0);
 
-	// Use fewer height samples at distance (LOD)
-	int samples = cam_dist < 50.0 ? 4 : 2;
-	float hl = max(height_m(uv - vec2(e.x, 0.0)), 0.0);
-	float hr = max(height_m(uv + vec2(e.x, 0.0)), 0.0);
-	float hu = max(height_m(uv - vec2(0.0, e.y)), 0.0);
-	float hd = max(height_m(uv + vec2(0.0, e.y)), 0.0);
+		// Use fewer height samples at distance (LOD)
+		int samples = cam_dist < 50.0 ? 4 : 2;
+		float hl = max(height_m(uv - vec2(e.x, 0.0)), 0.0);
+		float hr = max(height_m(uv + vec2(e.x, 0.0)), 0.0);
+		float hu = max(height_m(uv - vec2(0.0, e.y)), 0.0);
+		float hd = max(height_m(uv + vec2(0.0, e.y)), 0.0);
 
-	// At distance, skip diagonal samples
-	if (samples == 2) {
-		hu = (hl + hr) * 0.5;
-		hd = hu;
-	}
+		// At distance, skip diagonal samples
+		if (samples == 2) {
+			hu = (hl + hr) * 0.5;
+			hd = hu;
+		}
 
-	vec2 dxz = 2.0 * e * world_size;
-	vec3 n_geo = normalize(vec3(
-		-(hr - hl) * units_per_meter * relief_boost / dxz.x,
-		1.0,
-		-(hd - hu) * units_per_meter * relief_boost / dxz.y));
-	float slope = 1.0 - n_geo.y;
+		vec2 dxz = 2.0 * e * world_size;
+		vec3 n_geo = normalize(vec3(
+			-(hr - hl) * units_per_meter * relief_boost / dxz.x,
+			1.0,
+			-(hd - hu) * units_per_meter * relief_boost / dxz.y));
+		float slope = 1.0 - n_geo.y;
 
-	// ---------- varsayilanlar ----------
-	lcol = alb;
-	nl = n_geo;
-	lrough = 0.9;
-	emis = vec3(0.0);
-	wcol = vec3(0.01, 0.08, 0.15);
-	nw = vec3(0.0, 1.0, 0.0);
+		// ---------- varsayilanlar ----------
+		lcol = alb;
+		nl = n_geo;
+		lrough = 0.9;
+		emis = vec3(0.0);
+		wcol = vec3(0.01, 0.08, 0.15);
+		nw = vec3(0.0, 1.0, 0.0);
 
-	// ======================= KARA =======================
-	lcol = mix(vec3(lum0), alb, saturation);
+		// ======================= KARA =======================
+		lcol = mix(vec3(lum0), alb, saturation);
 
-		float nA = fbm(wp * 0.35);
-		float nB = fbm(wp * 3.0 + 7.0);
+		float nA = fbm(noise_uv(wp * 0.35));
+		float nB = fbm(noise_uv(wp * 3.0 + 7.0));
 		lcol *= 0.9 + 0.2 * nA;
 		lcol *= 1.0 + (nB - 0.47) * 0.5 * detail_fade;
 
-		float lat = abs(lat_top - uv.y * lat_span);
+		float lat = abs(lat_top - uv_clamped.y * lat_span);
 		float snow_line = mix(5000.0, 400.0, pow(clamp(lat / 80.0, 0.0, 1.0), 1.3));
 		float snowf = smoothstep(snow_line, snow_line + 900.0, h) * (1.0 - smoothstep(0.2, 0.6, slope) * 0.6) * 0.5;
 		float rockf = smoothstep(0.12, 0.45, slope) * smoothstep(300.0, 1800.0, h) * 0.45;
@@ -277,13 +292,13 @@ void fragment() {
 		float cav = clamp(lap / 500.0, -0.5, 0.5);
 		lcol *= 1.0 - cav * 0.35;
 
-		// yakin plan prosedurel kaya detayi
+		// yakin plan prosedurel kaya detayi - use clamped UV
 		if (detail_fade > 0.01 && h > 5.0) {
 			float rug = clamp(smoothstep(100.0, 1500.0, h) * 0.9 + 0.1 + slope, 0.0, 1.5);
 			vec2 dp = wp * 9.0;
-			float d0 = ridged(dp);
-			float d1 = ridged(dp + vec2(0.05, 0.0));
-			float d2 = ridged(dp + vec2(0.0, 0.05));
+			float d0 = ridged(noise_uv(dp));
+			float d1 = ridged(noise_uv(dp + vec2(0.05, 0.0)));
+			float d2 = ridged(noise_uv(dp + vec2(0.0, 0.05)));
 			vec2 g = vec2(d1 - d0, d2 - d0) / 0.05;
 			float k = 0.08 * rug * detail_fade;
 			nl = normalize(vec3(n_geo.x - g.x * k, n_geo.y, n_geo.z - g.y * k));

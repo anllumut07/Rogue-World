@@ -454,6 +454,8 @@ func _process(delta: float) -> void:
 	if not ready_ok:
 		return
 	var mp := get_viewport().get_mouse_position()
+	# Ensure camera transform is current after potential keyboard input
+	_cam._apply()
 	var cam: Camera3D = _cam.camera
 	var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
 	var pid := 0

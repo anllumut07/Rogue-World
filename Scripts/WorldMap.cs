@@ -4,23 +4,18 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// WorldMap — Compatibility layer providing the interface that game systems expect.
-/// The actual visual map is WorldMapV5. This class provides province data access,
-/// map mode state, and other utilities without being a visual Node2D.
+/// WorldMap — Main map data provider and interface for game systems.
+/// Wraps world_map.gd (3D Node3D) to provide province/country data access,
+/// map mode state, and other utilities.
 /// </summary>
 [GlobalClass]
 public partial class WorldMap : Node
 {
-    [Signal]
-    public delegate void CountrySelectedEventHandler(string countryId, string countryName);
+    [Signal] public delegate void CountrySelectedEventHandler(string countryId, string countryName);
+    [Signal] public delegate void CountryDeselectedEventHandler();
+    [Signal] public delegate void ProvinceSelectionChangedEventHandler(string[] provinceIds);
 
-    [Signal]
-    public delegate void CountryDeselectedEventHandler();
-
-    [Signal]
-    public delegate void ProvinceSelectionChangedEventHandler(string[] provinceIds);
-
-    // Singleton instance for backward compatibility
+    // Singleton instance for global access
     public static WorldMap Instance { get; private set; }
 
     // M39.2: Fast province access for naval invasion system
@@ -35,12 +30,17 @@ public partial class WorldMap : Node
         return ProvinceDataCache.GetForCountry(countryId);
     }
 
-    // M13.3: Map view modes
+    // Map view modes (delegated to world_map.gd)
     public enum MapMode { Political, Terrain, Supply, Factories, Resources, AirZones, Culture }
     public MapMode CurrentMapMode
     {
-        get => MapViewSystem.Mode;
-        private set => MapViewSystem.SetMode(value);
+        get
+        {
+            if (_worldMap == null) return MapMode.Political;
+            var result = _worldMap.Call("get_map_mode");
+            return result.Obj != null ? (MapMode)(int)result : MapMode.Political;
+        }
+        set => _worldMap?.Call("set_map_mode", (int)value);
     }
 
     // Factories mode max factory count for brightness normalization
@@ -51,7 +51,7 @@ public partial class WorldMap : Node
         set => _maxFactories = Math.Max(1, value);
     }
 
-    // Visual settings (delegated to MapViewSystem or no-op for WorldMapV5)
+    // Visual settings
     private bool _terrainBandsVisible = false;
     private bool _terminatorVisible = false;
     private bool _vignetteVisible = false;
@@ -74,16 +74,16 @@ public partial class WorldMap : Node
         set { _vignetteVisible = value; GD.Print($"WorldMap: vinyet {(value ? "AÇIK" : "KAPALI")}"); }
     }
 
-    // Culture highlight (for CultureLegendPanel, MapViewSystem integration)
+    // Culture highlight
     public string CultureHighlight
     {
-        get => MapViewSystem.CultureHighlight;
-        set => MapViewSystem.SetCultureHighlight(value);
+        get => (string)_worldMap?.Call("get_culture_highlight") ?? "";
+        set => _worldMap?.Call("set_culture_highlight", value);
     }
 
     public void SetCultureHighlight(string culture)
     {
-        MapViewSystem.SetCultureHighlight(culture);
+        _worldMap?.Call("set_culture_highlight", culture);
     }
 
     public void SetMapMode(MapMode mode)
@@ -150,14 +150,16 @@ public partial class WorldMap : Node
         GD.Print($"WorldMap: Province selection changed - {_selectedProvinceIds.Count} selected");
     }
 
-    // M19.6: Frontlines (empty for WorldMapV5 compatibility)
+    // M19.6: Frontlines
     public void RebuildFrontlines() { }
     public void ClearFrontlines() { }
 
-    // M7: Ownership colors refresh (no-op for WorldMapV5)
+    // M7: Ownership colors refresh
     public void RefreshOwnershipColors()
     {
-        GD.Print("WorldMap: RefreshOwnershipColors called (no-op for WorldMapV5)");
+        // Delegate to world_map.gd if it has the method
+        _worldMap?.Call("refresh_ownership_colors");
+        GD.Print("WorldMap: RefreshOwnershipColors called");
     }
 
     // M46.3: Culture mismatch provinces
@@ -178,8 +180,7 @@ public partial class WorldMap : Node
     // Apply saved map view state (mode + culture highlight)
     public void ApplyMapViewState()
     {
-        // MapViewSystem already holds the state; just ensure WorldMapV5 knows about it if needed
-        GD.Print($"WorldMap: ApplyMapViewState - Mode={MapViewSystem.Mode}, Highlight={MapViewSystem.CultureHighlight}");
+        GD.Print($"WorldMap: ApplyMapViewState - Mode={CurrentMapMode}, Highlight={CultureHighlight}");
     }
 
     // M39.2: Issue army move order (stub for CountryAI compatibility)
@@ -222,61 +223,59 @@ public partial class WorldMap : Node
     }
 
     // Camera reference (for systems that need it)
-    public Camera2D _camera;
-
-    public Camera2D Camera => _camera;
-
-    public void SetCamera(Camera2D camera)
-    {
-        _camera = camera;
-    }
-
-    // Static accessors for backward compatibility
-    public static Camera2D StaticCamera => Instance?._camera;
-    public static void StaticSetCamera(Camera2D camera)
-    {
-        if (Instance != null) Instance._camera = camera;
-    }
+    public Camera3D Camera => (Camera3D)_worldMap?.Call("get_camera");
 
     // Map size (for systems that reference it)
     public static Vector2 MapSize => new Vector2(2160, 1280);
 
-    // Forward country data access to WorldMapV5 for MiniMapPanel
-    // Using a compatible interface type
-    public static IReadOnlyDictionary<string, WorldMapV5.CountryData> Countries
+    // Get world_map reference
+    public Node3D WorldMapNode => _worldMap;
+
+    // Forward province data access to world_map.gd
+    public int GetProvinceCount()
     {
-        get
-        {
-            if (WorldMapV5.Instance != null)
-                return WorldMapV5.Instance.Countries;
-            return new Dictionary<string, WorldMapV5.CountryData>();
-        }
+        return (int)(_worldMap?.Call("get_province_count") ?? 0);
     }
 
-    // Get country at world position (for MiniMapPanel)
-    public static string GetCountryAt(Vector2 worldPos)
+    public Godot.Collections.Dictionary GetProvince(int id)
     {
-        if (WorldMapV5.Instance != null)
-            return WorldMapV5.Instance.GetCountryAt(worldPos);
-        return null;
+        return (Godot.Collections.Dictionary)_worldMap?.Call("get_province", id) ?? new Godot.Collections.Dictionary();
     }
 
-    // Get country at screen position (for MiniMapPanel)
-    public static string GetCountryAtScreenPos(Vector2 screenPos)
+    public Godot.Collections.Dictionary GetCountry(int id)
     {
-        if (WorldMapV5.Instance != null && WorldMapV5.Instance.Camera != null)
-        {
-            var viewport = WorldMapV5.Instance.GetViewport();
-            var viewportSize = viewport.GetVisibleRect().Size;
-            var worldPos = WorldMapV5.Instance.Camera.Position + (screenPos - viewportSize / 2f) / WorldMapV5.Instance.Camera.Zoom.X;
-            return WorldMapV5.Instance.GetCountryAt(worldPos);
-        }
-        return null;
+        return (Godot.Collections.Dictionary)_worldMap?.Call("get_country", id) ?? new Godot.Collections.Dictionary();
     }
+
+    public int GetCountryCount()
+    {
+        return (int)(_worldMap?.Call("get_country_count") ?? 0);
+    }
+
+    public int ProvinceAtWorld(Vector3 pos)
+    {
+        return (int)(_worldMap?.Call("province_at_world", pos) ?? 0);
+    }
+
+    public Vector3 ProvinceWorldPosition(int id)
+    {
+        return (Vector3)(_worldMap?.Call("province_world_position", id) ?? Vector3.Zero);
+    }
+
+    public Vector3 LonLatToWorld(double lon, double lat)
+    {
+        return (Vector3)(_worldMap?.Call("lonlat_to_world", lon, lat) ?? Vector3.Zero);
+    }
+
+    // Set world_map reference (called from Game.cs)
+    public void SetWorldMap(Node3D worldMap)
+    {
+        _worldMap = worldMap;
+    }
+
+    private Node3D _worldMap;
 
     // Stub members for test compatibility (--map-mode-test, --culture-test, etc.)
-    // These are no-ops since WorldMapV5 uses a different architecture.
-
     public Color ProvinceFillColor(string provinceId) => Colors.White;
 
     public void UpdateHover(Vector2 screenPos) { }
@@ -300,7 +299,7 @@ public partial class WorldMap : Node
     public override void _Ready()
     {
         Instance = this;
-        GD.Print("WorldMap: Compatibility layer ready (visual map is WorldMapV5)");
+        GD.Print("WorldMap: Data provider ready (visual map is world_map.gd)");
     }
 
     public override void _ExitTree()

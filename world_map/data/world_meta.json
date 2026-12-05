@@ -1,15 +1,15 @@
 {
  "width": 6144,
- "height": 2424,
+ "height": 3072,
  "height_width": 4096,
- "height_height": 1616,
- "lat_top": 84.0,
- "lat_bottom": -58.0,
+ "height_height": 2048,
+ "lat_top": 90.0,
+ "lat_bottom": -90.0,
  "lon_left": -180.0,
  "lon_right": 180.0,
- "elev_min": -10631.708984375,
- "elev_max": 6606.45263671875,
- "province_count": 4609,
+ "elev_min": -10539.3935546875,
+ "elev_max": 6533.1630859375,
+ "province_count": 4608,
  "country_count": 258,
  "version": 1
 }

@@ -11,22 +11,23 @@ using SysBinaryReader = System.IO.BinaryReader;
 using SysSeekOrigin = System.IO.SeekOrigin;
 
 /// <summary>
-/// Loads HoI4 province bitmap (provinces.bmp) and builds RGB→ProvinceID lookup table.
-/// Handles 5632×2048 24-bit BMP with 16,290 provinces.
+/// Loads HoI4 province bitmap (provinces.png/bmp) and builds RGB→ProvinceID lookup table.
+/// Handles 5632×2048 province map with 242+ provinces.
 /// </summary>
 public static class ProvinceBitmapLoader
 {
-    // BMP file path in the HoI4 mod - configurable, defaults to project's hoi4_style folder
+    // Map file path in the HoI4 mod - configurable, defaults to project's hoi4_style folder
     private static string _hoi4MapPath = "res://Data/map/hoi4_style";
-    private static string _provincesBmpPath;
+    private static string _provincesMapPath; // Can be .png or .bmp
     private static string _definitionCsvPath;
 
-    // Cache file for processed data (avoid re-parsing BMP every startup)
+    // Cache file for processed data (avoid re-parsing every startup)
     private const string CachePath = "user://hoi4_province_cache.json";
 
     public static int MapWidth { get; private set; } = 5632;
     public static int MapHeight { get; private set; } = 2048;
     public static int ProvinceCount { get; private set; }
+    public static bool IsInitialized { get; private set; } = false;
 
     /// <summary>
     /// Set custom HoI4 map path (use before InitializeAsync). Use Godot resource path (res://) or absolute path.
@@ -34,23 +35,41 @@ public static class ProvinceBitmapLoader
     public static void SetHoI4MapPath(string path)
     {
         _hoi4MapPath = path;
-        _provincesBmpPath = null; // Will be recomputed on next InitializeAsync
+        _provincesMapPath = null; // Will be recomputed on next InitializeAsync
         _definitionCsvPath = null;
         GD.Print($"[ProvinceBitmapLoader] HoI4 map path set to: {path}");
     }
 
-    private static string GetProvincesBmpPath()
+    private static string GetProvincesMapPath()
     {
-        if (_provincesBmpPath != null) return _provincesBmpPath;
+        if (_provincesMapPath != null) return _provincesMapPath;
+
+        // Try PNG first (our actual file), then BMP (legacy HoI4 format)
+        string pngPath, bmpPath;
         if (_hoi4MapPath.StartsWith("res://"))
         {
-            _provincesBmpPath = _hoi4MapPath + "/provinces.bmp";
+            pngPath = _hoi4MapPath + "/provinces.png";
+            bmpPath = _hoi4MapPath + "/provinces.bmp";
         }
         else
         {
-            _provincesBmpPath = System.IO.Path.Combine(_hoi4MapPath, "provinces.bmp");
+            pngPath = System.IO.Path.Combine(_hoi4MapPath, "provinces.png");
+            bmpPath = System.IO.Path.Combine(_hoi4MapPath, "provinces.bmp");
         }
-        return _provincesBmpPath;
+
+        if (File.Exists(pngPath))
+        {
+            _provincesMapPath = pngPath;
+        }
+        else if (File.Exists(bmpPath))
+        {
+            _provincesMapPath = bmpPath;
+        }
+        else
+        {
+            _provincesMapPath = pngPath; // Default to PNG for error message
+        }
+        return _provincesMapPath;
     }
 
     private static string GetDefinitionCsvPath()
@@ -78,7 +97,7 @@ public static class ProvinceBitmapLoader
     private static byte[] _provinceBmpPixels; // R,G,B per pixel (width * height * 3)
 
     /// <summary>
-    /// Initialize the province system - loads definition.csv and provinces.bmp
+    /// Initialize the province system - loads definition.csv and provinces.png/bmp
     /// </summary>
     public static async Task InitializeAsync()
     {
@@ -89,14 +108,15 @@ public static class ProvinceBitmapLoader
         {
             GD.Print($"[ProvinceBitmapLoader] Loaded from cache: {ProvinceCount} provinces");
             await ComputeCentroidsAsync();
+            IsInitialized = true;
             return;
         }
 
         // Load definition.csv first (builds RGB→ID mapping)
         LoadDefinitionCsv();
 
-        // Load provinces.bmp and build province data
-        await LoadProvincesBmpAsync();
+        // Load provinces map (PNG or BMP) and build province data
+        await LoadProvincesMapAsync();
 
         // Compute centroids for each province
         await ComputeCentroidsAsync();
@@ -104,12 +124,13 @@ public static class ProvinceBitmapLoader
         // Save to cache for next startup
         SaveToCache();
 
+        IsInitialized = true;
         GD.Print($"[ProvinceBitmapLoader] Initialization complete: {ProvinceCount} provinces, Map={MapWidth}x{MapHeight}");
     }
 
     /// <summary>
     /// Load definition.csv - maps RGB colors to province IDs and metadata
-    /// Format: ID;R;G;B;Type;IsWater;TerrainCategory;Unknown
+    /// Actual format: id;red;green;blue;name;is_water;is_coastal
     /// </summary>
     private static void LoadDefinitionCsv()
     {
@@ -126,10 +147,18 @@ public static class ProvinceBitmapLoader
         using (var reader = new StreamReader(csvPath))
         {
             string line;
+            bool isHeader = true;
             while ((line = reader.ReadLine()) != null)
             {
                 if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#"))
                     continue;
+
+                // Skip header line
+                if (isHeader)
+                {
+                    isHeader = false;
+                    continue;
+                }
 
                 var parts = line.Split(';');
                 if (parts.Length < 7)
@@ -137,16 +166,27 @@ public static class ProvinceBitmapLoader
 
                 try
                 {
+                    int id = int.Parse(parts[0]);
+                    byte r = byte.Parse(parts[1]);
+                    byte g = byte.Parse(parts[2]);
+                    byte b = byte.Parse(parts[3]);
+                    string name = parts[4];
+                    int isWater = int.Parse(parts[5]); // 0 or 1
+                    int isCoastal = int.Parse(parts[6]); // 0 or 1
+
+                    // Determine province type from is_water flag
+                    ProvinceType type = isWater == 1 ? ProvinceType.Sea : ProvinceType.Land;
+
                     var prov = new ProvinceDefinition
                     {
-                        Id = int.Parse(parts[0]),
-                        R = byte.Parse(parts[1]),
-                        G = byte.Parse(parts[2]),
-                        B = byte.Parse(parts[3]),
-                        Type = ParseProvinceType(parts[4]),
-                        IsWater = parts[5].ToLower() == "true",
-                        TerrainCategory = parts[6],
-                        Unknown = parts.Length > 7 ? int.Parse(parts[7]) : 0
+                        Id = id,
+                        R = r,
+                        G = g,
+                        B = b,
+                        Type = type,
+                        IsWater = isWater == 1,
+                        TerrainCategory = name, // Store name in TerrainCategory for now
+                        Unknown = isCoastal
                     };
 
                     prov.RgbColor = new Color(prov.R / 255f, prov.G / 255f, prov.B / 255f);
@@ -166,109 +206,56 @@ public static class ProvinceBitmapLoader
         GD.Print($"[ProvinceBitmapLoader] Loaded {loaded} province definitions from CSV");
     }
 
-    private static ProvinceType ParseProvinceType(string typeStr)
-    {
-        return typeStr.ToLower() switch
-        {
-            "land" => ProvinceType.Land,
-            "sea" => ProvinceType.Sea,
-            "lake" => ProvinceType.Lake,
-            _ => ProvinceType.Land
-        };
-    }
-
     /// <summary>
-    /// Load provinces.bmp (5632×2048, 24-bit) and associate pixels with province definitions
+    /// Load provinces map (PNG or BMP, 5632×2048) and associate pixels with province definitions
     /// </summary>
-    private static async Task LoadProvincesBmpAsync()
+    private static async Task LoadProvincesMapAsync()
     {
-        var bmpPath = GetProvincesBmpPath();
-        GD.Print($"[ProvinceBitmapLoader] Loading provinces.bmp from {bmpPath}...");
+        var mapPath = GetProvincesMapPath();
+        GD.Print($"[ProvinceBitmapLoader] Loading province map from {mapPath}...");
 
-        if (!File.Exists(bmpPath))
+        if (!File.Exists(mapPath))
         {
-            GD.PrintErr($"[ProvinceBitmapLoader] provinces.bmp not found at {bmpPath}");
+            GD.PrintErr($"[ProvinceBitmapLoader] Province map not found at {mapPath}");
             return;
         }
 
-        // Read BMP header
-        using (var fs = new SysFileStream(bmpPath, SysFileMode.Open, SysFileAccess.Read))
-        using (var br = new SysBinaryReader(fs))
+        // Use Godot's Image loader to handle both PNG and BMP
+        var image = Image.LoadFromFile(mapPath);
+        if (image == null)
         {
-            // BMP Header
-            var signature = br.ReadBytes(2);
-            if (signature[0] != 'B' || signature[1] != 'M')
-            {
-                GD.PrintErr("[ProvinceBitmapLoader] Not a valid BMP file");
-                return;
-            }
-
-            br.ReadBytes(4); // file size
-            br.ReadBytes(4); // reserved
-            int dataOffset = br.ReadInt32();
-
-            // DIB Header
-            int headerSize = br.ReadInt32();
-            MapWidth = br.ReadInt32();
-            MapHeight = br.ReadInt32();
-            br.ReadInt16(); // planes
-            short bitsPerPixel = br.ReadInt16();
-            br.ReadBytes(4); // compression
-            br.ReadBytes(4); // image size
-            br.ReadBytes(4); // x ppm
-            br.ReadBytes(4); // y ppm
-            br.ReadBytes(4); // colors used
-            br.ReadBytes(4); // colors important
-
-            // Handle negative height (top-down BMP)
-            bool topDown = MapHeight < 0;
-            MapHeight = Math.Abs(MapHeight);
-
-            GD.Print($"[ProvinceBitmapLoader] BMP: {MapWidth}x{MapHeight}, {bitsPerPixel}-bit, topDown={topDown}");
-
-            if (bitsPerPixel != 24)
-            {
-                GD.PrintErr($"[ProvinceBitmapLoader] Expected 24-bit BMP, got {bitsPerPixel}-bit");
-                return;
-            }
-
-            // Calculate row size (padded to 4 bytes)
-            int rowSize = ((MapWidth * 3 + 3) / 4) * 4;
-            _provinceBmpPixels = new byte[MapWidth * MapHeight * 3];
-
-            // Seek to pixel data
-            fs.Seek(dataOffset, SeekOrigin.Begin);
-
-            // Read pixel rows
-            byte[] rowBuffer = new byte[rowSize];
-            for (int y = 0; y < MapHeight; y++)
-            {
-                int bytesRead = fs.Read(rowBuffer, 0, rowSize);
-                if (bytesRead < rowSize)
-                {
-                    GD.PrintErr($"[ProvinceBitmapLoader] Unexpected end of file at row {y}");
-                    break;
-                }
-
-                int targetY = topDown ? y : (MapHeight - 1 - y);
-                int targetOffset = targetY * MapWidth * 3;
-
-                for (int x = 0; x < MapWidth; x++)
-                {
-                    // BMP is BGR order
-                    int srcOffset = x * 3;
-                    _provinceBmpPixels[targetOffset + x * 3 + 0] = rowBuffer[srcOffset + 2]; // R
-                    _provinceBmpPixels[targetOffset + x * 3 + 1] = rowBuffer[srcOffset + 1]; // G
-                    _provinceBmpPixels[targetOffset + x * 3 + 2] = rowBuffer[srcOffset + 0]; // B
-                }
-
-                // Yield every 256 rows to avoid blocking
-                if (y % 256 == 0)
-                    await Task.Yield();
-            }
+            GD.PrintErr($"[ProvinceBitmapLoader] Failed to load image from {mapPath}");
+            return;
         }
 
-        GD.Print($"[ProvinceBitmapLoader] BMP pixel data loaded: {_provinceBmpPixels.Length / 3} pixels");
+        MapWidth = image.GetWidth();
+        MapHeight = image.GetHeight();
+        GD.Print($"[ProvinceBitmapLoader] Province map: {MapWidth}x{MapHeight}, Format={image.GetFormat()}");
+
+        // Convert to RGB8 if needed
+        if (image.GetFormat() != Image.Format.Rgb8 && image.GetFormat() != Image.Format.Rgba8)
+        {
+            image.Convert(Image.Format.Rgb8);
+        }
+
+        // Get pixel data
+        byte[] pixelData = image.GetData();
+        int channels = image.GetFormat() == Image.Format.Rgba8 ? 4 : 3;
+
+        _provinceBmpPixels = new byte[MapWidth * MapHeight * 3];
+
+        // Copy pixel data (Godot images are top-down, RGB/RGBA order)
+        int pixelCount = MapWidth * MapHeight;
+        for (int i = 0; i < pixelCount; i++)
+        {
+            int srcIdx = i * channels;
+            int dstIdx = i * 3;
+            _provinceBmpPixels[dstIdx + 0] = pixelData[srcIdx + 0]; // R
+            _provinceBmpPixels[dstIdx + 1] = pixelData[srcIdx + 1]; // G
+            _provinceBmpPixels[dstIdx + 2] = pixelData[srcIdx + 2]; // B
+        }
+
+        GD.Print($"[ProvinceBitmapLoader] Map pixel data loaded: {_provinceBmpPixels.Length / 3} pixels");
 
         // Validate: sample some pixels and check they map to known provinces
         ValidateBmpMapping();

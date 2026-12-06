@@ -98,6 +98,51 @@
 
 ---
 
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı) - Part 2
+
+## M63.1 — Kampanya Bağışçıları, Medya Patronları & Yolsuzluk İkilemi — COMPLETE ✓
+
+### Özellikler
+- **DonorSystem.cs** (yeni, ~800 satır): Kampanya bağışçıları sistemi
+  - 6 bağışçı tipi: Business, Media Mogul, Foreign Lobby, Union Leader, Ideological Patron, Defense Contractor
+  - 18 beklenti tipi: tax_break, deregulation, contract, media_favor, advertising_contract, foreign_policy, sanctions_relief, trade_deal, labor_law, minimum_wage, protection, social_policy, judicial_appointment, education, defense_spending, procurement, export_license
+  - Her beklentinin yerine getirme maliyeti (PP), etkileri (StatisticsSystem göstergeleri), reddetme sonuçları (medya baskısı, bağışçı öfkes, skandal riski, grev/protest/diplomasik olay riski)
+  - Bağışçı risk profilleri: low, moderate, high, very_high
+  - Kampanya başlangıcında/yıllık olarak 2-5 bağışçı oluşturulur (deterministik)
+  - Beklentilere yanıt verme: yerine getir (PP maliyeti + etki) / reddet (sonuçlar uygulanır)
+  - Skandal mekanizması: beklenti reddedilince/yerine getirilince risk, medya baskısı/bağışçı öfkesine bağlı maruziyet, skandal türü (Corruption, InfluencePedaling, ForeignInterference, MediaManipulation, CampaignFinance), şiddet skoru
+  - Skandal açığa çıkınca: istikrar/memnuniyet/istikrar düşüşü, medya baskısı artışı, uluslararası gerilim (yabancı müdahale skandalında)
+  - DailyTick: medya baskısı/öfke azalma, bağışçı süresi dolma (1 yıl), skandal maruziyet kontrolü
+- **Data/donors.json** (yeni): Konfigürasyon dosyası (bağışçı tipleri, beklenti tipleri, sistem ayarları)
+- **GameManager.cs**: DonorSystem.Initialize/DailyTick entegrasyonu, `--donor-test` kancağı
+- **SaveSystem.cs**: DonorSystem Save/Load entegrasyonu (DonorSave DTO)
+
+### Dosyalar
+- `Scripts/DonorSystem.cs` (yeni, ~800 satır)
+- `Data/donors.json` (yeni konfigürasyon)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, --donor-test)
+- `Scripts/SaveSystem.cs` (güncellendi: DonorSave DTO, WriteSave, LoadGameInternal)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--donor-test` | ~15 sn | PASS ✓ |
+| `--save-load-test --scenario=modern_world` (A==B) | ~25 sn | PASS ✓ |
+| `--negotiation-summit-panel-test` | ~8 sn | PASS ✓ |
+| `--negotiation-test` | ~10 sn | PASS ✓ |
+| `--espionage-mission-test` | ~5 sn | PASS ✓ |
+
+**Notlar:**
+- JSON deserialization sorunu (RejectionConsequence object → JsonElement) JsonElement → object çevirici ile çözüldü
+- DeterministicRNG kullanılarak tam deterministik sonuçlar sağlandı
+- Save/Load determinizmi A==B doğrulandı (aktif bağışçı, skandal, geçmiş)
+- Panel GameTheme uyumlu (GamePanel, TabBar, SearchBox, FlagBox, ProgressBar, EmptyState)
+
+---
+
 # GECE-RAPOR — 2026-12-05 (gece-calisma dalı)
 
 ## Map Visual Fixes — UV Clamping/Wrapping for Pole Artifacts and Seam Discontinuities

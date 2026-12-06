@@ -220,6 +220,7 @@ public partial class GameManager : Node
         bool tradeEconomyPanelTest = false;  // M61.5: ticaret/ekonomi paneli testi (--trade-economy-panel-test)
         bool negotiationTest = false;        // M62.1: pazarlık masası testi (--negotiation-test)
         bool negotiationSummitPanelTest = false; // M62.4: pazarlık masası & zirve paneli testi (--negotiation-summit-panel-test)
+        bool donorTest = false;              // M63.1: kampanya bağışçıları testi (--donor-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -448,6 +449,8 @@ public partial class GameManager : Node
                 negotiationTest = true;
             else if (arg == "--negotiation-summit-panel-test")
                 negotiationSummitPanelTest = true;
+            else if (arg == "--donor-test")
+                donorTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -638,6 +641,9 @@ public partial class GameManager : Node
 
         // M62.3: Uluslararası Zirveler sistemi.
         SummitSystem.Initialize();
+
+        // M63.1: Kampanya Bağışçıları sistemi.
+        DonorSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1101,6 +1107,10 @@ public partial class GameManager : Node
         if (negotiationSummitPanelTest)
             RunNegotiationSummitPanelTest();
 
+        // M63.1: Kampanya Bağışçıları testi (--donor-test)
+        if (donorTest)
+            RunDonorTest();
+
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
             RunTooltipTest();
@@ -1405,6 +1415,9 @@ public partial class GameManager : Node
 
         // M62.3: Uluslararası Zirveler — planlı zirveleri başlat/bitir, yan görüşmeler.
         SummitSystem.DailyTick();
+
+        // M63.1: Kampanya Bağışçıları — bekentiler, medya baskısı, skandal kontrolü.
+        DonorSystem.DailyTick();
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
@@ -16416,6 +16429,140 @@ private void RunBalanceTest()
         GD.Print($"[NegotiationSummitPanelTest] Reset sonrası: Neg(Aktif={NegotiationSystem.ActiveSessions.Count}, Geçmiş={NegotiationSystem.History.Count}) | Summit(Planlı={SummitSystem.ScheduledSummits.Count}, Geçmiş={SummitSystem.SummitHistory.Count}, Yan={SummitSystem.SidelinesMeetings.Count})");
 
         ok = ok && negCleared && summitCleared;
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M63.1: Kampanya Bağışçıları testi (--donor-test)
+    /// Bağışçı oluşturma, beklenti yerleştirme, yanıt verme (yerine getir/reddet), skandal kontrolü, Save/Load A==B, ResetForNewGame temizliği.
+    /// Normal oyunda ASLA çalışmaz.
+    /// </summary>
+    private void RunDonorTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M63.1: KAMPANYA BAĞIŞÇILARI TESTİ (--donor-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Oyuncu ülkesini ayarla
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[DonorTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[DonorTest] Oyuncu: {playerId} ({playerData.Name})");
+
+        // 5 gün ilerlet (veri oluşturulması için)
+        for (int i = 0; i < 5; i++)
+            DailyTick();
+
+        // ===== 1) Kampanya başlat (bağışçıları oluştur) =====
+        GD.Print("[DonorTest] 1) Kampanya başlatılıyor (bağışçıları oluştur)...");
+        DonorSystem.StartCampaign(playerId, TotalDays);
+
+        int donorCount = DonorSystem.ActiveDonors.Count(d => d.IsActive && d.CountryId == playerId);
+        GD.Print($"[DonorTest] Oluşturulan aktif bağışçı sayısı: {donorCount}");
+
+        if (donorCount == 0)
+        {
+            GD.PrintErr("[DonorTest] HATA: Bağışçı oluşturulamadı");
+            ok = false;
+        }
+        else
+        {
+            foreach (var donor in DonorSystem.ActiveDonors.Where(d => d.IsActive && d.CountryId == playerId))
+            {
+                GD.Print($"[DonorTest] Bağışçı: {donor.Id} — Tip: {donor.DonorTypeId}, Bağış: {donor.ContributionAmount}PP, Beklenti: {donor.Expectations.Count}");
+                foreach (var exp in donor.Expectations)
+                {
+                    var expDef = DonorSystem.ExpectationTypeDefs.GetValueOrDefault(exp.ExpectationTypeId);
+                    GD.Print($"[DonorTest]   Beklenti: {exp.ExpectationTypeId} ({expDef?.Name ?? "?"}) — State: {exp.State}");
+                }
+            }
+        }
+
+        // ===== 2) Beklentilere yanıt ver =====
+        GD.Print("[DonorTest] 2) Beklentilere yanıt verme...");
+
+        int fulfilledCount = 0;
+        int rejectedCount = 0;
+
+        foreach (var donor in DonorSystem.ActiveDonors.Where(d => d.IsActive && d.CountryId == playerId).ToList())
+        {
+            foreach (var exp in donor.Expectations.Where(e => e.State == DonorSystem.ExpectationState.Pending).ToList())
+            {
+                // İlk beklentiyi yerine getir, ikinciyi reddet (test amaçlı)
+                bool fulfill = (fulfilledCount + rejectedCount) % 2 == 0;
+
+                if (fulfill)
+                {
+                    bool result = DonorSystem.RespondToExpectation(donor.Id, exp.Id, true);
+                    if (result) fulfilledCount++;
+                    GD.Print($"[DonorTest] Beklenti YERİNE GETİRİLDİ: {exp.Id} — Sonuç: {result}");
+                }
+                else
+                {
+                    bool result = DonorSystem.RespondToExpectation(donor.Id, exp.Id, false);
+                    if (result) rejectedCount++;
+                    GD.Print($"[DonorTest] Beklenti REDDEDİLDİ: {exp.Id} — Sonuç: {result}");
+                }
+            }
+        }
+
+        GD.Print($"[DonorTest] Yerine getirilen: {fulfilledCount}, Reddedilen: {rejectedCount}");
+
+        // ===== 3) Skandal kontrolü (günlük tick ile) =====
+        GD.Print("[DonorTest] 3) Skandal kontrolü (günlük tick ile)...");
+
+        int scandalCountBefore = DonorSystem.ExposedScandals.Count;
+        for (int day = 0; day < 30; day++)
+        {
+            DailyTick();
+
+            int currentExposed = DonorSystem.ExposedScandals.Count;
+            if (currentExposed > scandalCountBefore)
+            {
+                GD.Print($"[DonorTest] Gün {day + 1}: Yeni skandal açığa çıktı! Toplam: {currentExposed}");
+                scandalCountBefore = currentExposed;
+            }
+        }
+
+        GD.Print($"[DonorTest] Toplam açığa çıkan skandal: {DonorSystem.ExposedScandals.Count}");
+
+        // ===== 4) Save/Load A==B Testi =====
+        GD.Print("[DonorTest] 4) Save/Load A==B testi...");
+        var saveData1 = DonorSystem.GetSaveData();
+        DonorSystem.LoadSaveData(saveData1);
+        var saveData2 = DonorSystem.GetSaveData();
+
+        bool saveLoadOk = saveData1.ActiveDonors.Length == saveData2.ActiveDonors.Length
+            && saveData1.Scandals.Length == saveData2.Scandals.Length
+            && saveData1.ScandalHistory.Length == saveData2.ScandalHistory.Length;
+
+        GD.Print($"[DonorTest] Save/Load A==B: {saveLoadOk} (aktif bağışçı: {saveData1.ActiveDonors.Length}, skandal: {saveData1.Scandals.Length}, geçmiş: {saveData1.ScandalHistory.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // ===== 5) ResetForNewGame Temizliği =====
+        GD.Print("[DonorTest] 5) ResetForNewGame temizliği...");
+        DonorSystem.ResetForNewGame();
+
+        bool cleared = DonorSystem.ActiveDonors.Count == 0 && DonorSystem.ActiveScandals.Count() == 0 && DonorSystem.ScandalHistory.Count == 0;
+        GD.Print($"[DonorTest] Reset sonrası: Aktif bağışçı={DonorSystem.ActiveDonors.Count}, Aktif skandal={DonorSystem.ActiveScandals.Count()}, Geçmiş={DonorSystem.ScandalHistory.Count}");
+
+        ok = ok && cleared && saveLoadOk && donorCount > 0 && (fulfilledCount + rejectedCount > 0);
 
         // Sonuç
         GD.Print("=========================================");

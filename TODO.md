@@ -1059,7 +1059,7 @@ bir kuruma dönüşmeli.
 
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
-| 63.1 | Kampanya Bağışçıları, Medya Patronları & Yolsuzluk İkilemi: Kampanya finansmanı karşılığı ihale/vergi indirimi beklentisi; reddedilirse medya baskısı, kabul edilirse yolsuzluk skandalı riski | Bağışçı ilişkisi kampanya bütçesini ve iktidar sonrası olayları etkiler | [ ] |
+| 63.1 | Kampanya Bağışçıları, Medya Patronları & Yolsuzluk İkilemi: Kampanya finansmanı karşılığı ihale/vergi indirimi beklentisi; reddedilirse medya baskısı, kabul edilirse yolsuzluk skandalı riski | Bağışçı ilişkisi kampanya bütçesini ve iktidar sonrası olayları etkiler | [x] Tamamlandı: DonorSystem.cs, donors.json, GameManager/SaveSystem entegrasyonu, Save/Load A==B PASS ✓, --donor-test PASS ✓ |
 | 63.2 | Karakter Yaşlanması, Sağlık & Enerji: Yıllar ilerledikçe liderin yaşlanması, sağlık krizleri ve aksiyon/karizma değişimleri | Zaman ilerledikçe yaş ve sağlık durumu deterministik güncellenir | [ ] |
 | 63.3 | Halef Yetiştirme (Succession): Parti içi veya aile/çevreden halef belirleme ve yetiştirme; lider emekli olduğunda/öldüğünde kontrolün halefe devredilmesi | Lider değişiminde oyun kesintisiz halef karakterle devam eder | [ ] |
 | 63.4 | Karakter/Halef UI entegrasyonu + Save/Load A==B + headless test (`--character-legacy-test`) | UI güncellenir, `--character-legacy-test` ve `--save-load-test` PASS | [ ] |

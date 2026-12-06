@@ -1,0 +1,211 @@
+{
+  "DonorTypes": [
+    {
+      "Id": "business",
+      "Name": "Business Magnate",
+      "Category": "Business",
+      "Description": "Large corporation owner seeking favorable regulations and tax breaks",
+      "BaseContribution": 50,
+      "MaxContribution": 200,
+      "ExpectationTypes": ["tax_break", "deregulation", "contract"],
+      "RiskProfile": "moderate"
+    },
+    {
+      "Id": "media_mogul",
+      "Name": "Media Mogul",
+      "Category": "Media",
+      "Description": "Media empire owner seeking influence over public discourse",
+      "BaseContribution": 30,
+      "MaxContribution": 150,
+      "ExpectationTypes": ["media_favor", "advertising_contract", "regulation"],
+      "RiskProfile": "high"
+    },
+    {
+      "Id": "foreign_lobby",
+      "Name": "Foreign Lobby",
+      "Category": "Foreign",
+      "Description": "Foreign government or entity seeking policy influence",
+      "BaseContribution": 100,
+      "MaxContribution": 500,
+      "ExpectationTypes": ["foreign_policy", "sanctions_relief", "trade_deal"],
+      "RiskProfile": "very_high"
+    },
+    {
+      "Id": "union_leader",
+      "Name": "Union Leader",
+      "Category": "Labor",
+      "Description": "Labor union leader seeking worker protections",
+      "BaseContribution": 20,
+      "MaxContribution": 80,
+      "ExpectationTypes": ["labor_law", "minimum_wage", "protection"],
+      "RiskProfile": "low"
+    },
+    {
+      "Id": "ideological_patron",
+      "Name": "Ideological Patron",
+      "Category": "Ideological",
+      "Description": "Wealthy individual funding ideology-aligned candidates",
+      "BaseContribution": 40,
+      "MaxContribution": 120,
+      "ExpectationTypes": ["social_policy", "judicial_appointment", "education"],
+      "RiskProfile": "moderate"
+    },
+    {
+      "Id": "defense_contractor",
+      "Name": "Defense Contractor",
+      "Category": "Military",
+      "Description": "Arms manufacturer seeking defense contracts",
+      "BaseContribution": 60,
+      "MaxContribution": 300,
+      "ExpectationTypes": ["defense_spending", "procurement", "export_license"],
+      "RiskProfile": "high"
+    }
+  ],
+  "ExpectationTypes": [
+    {
+      "Id": "tax_break",
+      "Name": "Tax Break",
+      "Description": "Reduced corporate or income tax rate",
+      "FulfillmentCostPP": 30,
+      "FulfillmentEffect": { "budget_deficit": 0.5 },
+      "RejectionConsequence": { "media_pressure": 10, "donor_anger": 20 }
+    },
+    {
+      "Id": "deregulation",
+      "Name": "Deregulation",
+      "Description": "Reduced regulatory burden on industry",
+      "FulfillmentCostPP": 25,
+      "FulfillmentEffect": { "corruption": 2.0, "business_confidence": 5.0 },
+      "RejectionConsequence": { "media_pressure": 5, "donor_anger": 15 }
+    },
+    {
+      "Id": "contract",
+      "Name": "Government Contract",
+      "Description": "Lucrative government procurement contract",
+      "FulfillmentCostPP": 40,
+      "FulfillmentEffect": { "budget_deficit": 1.0, "corruption": 3.0 },
+      "RejectionConsequence": { "media_pressure": 15, "donor_anger": 25, "scandal_risk": 0.15 }
+    },
+    {
+      "Id": "media_favor",
+      "Name": "Favorable Media Coverage",
+      "Description": "Positive media portrayal and suppressed criticism",
+      "FulfillmentCostPP": 15,
+      "FulfillmentEffect": { "stability": 2.0 },
+      "RejectionConsequence": { "media_pressure": 25, "donor_anger": 30, "scandal_risk": 0.2 }
+    },
+    {
+      "Id": "advertising_contract",
+      "Name": "Government Advertising Contract",
+      "Description": "State advertising budget directed to donor's media outlets",
+      "FulfillmentCostPP": 20,
+      "FulfillmentEffect": { "budget_deficit": 0.3, "corruption": 1.5 },
+      "RejectionConsequence": { "media_pressure": 20, "donor_anger": 25 }
+    },
+    {
+      "Id": "foreign_policy",
+      "Name": "Foreign Policy Alignment",
+      "Description": "Shift foreign policy to favor donor's country",
+      "FulfillmentCostPP": 50,
+      "FulfillmentEffect": { "world_tension": -5.0 },
+      "RejectionConsequence": { "media_pressure": 10, "donor_anger": 30, "diplomatic_incident_risk": 0.1 }
+    },
+    {
+      "Id": "sanctions_relief",
+      "Name": "Sanctions Relief",
+      "Description": "Lift or ease sanctions on donor's country",
+      "FulfillmentCostPP": 60,
+      "FulfillmentEffect": { "world_tension": -10.0 },
+      "RejectionConsequence": { "media_pressure": 5, "donor_anger": 35, "diplomatic_incident_risk": 0.15 }
+    },
+    {
+      "Id": "trade_deal",
+      "Name": "Preferential Trade Deal",
+      "Description": "Favorable trade terms for donor's country",
+      "FulfillmentCostPP": 40,
+      "FulfillmentEffect": { "gdp_growth": 0.2 },
+      "RejectionConsequence": { "media_pressure": 8, "donor_anger": 25 }
+    },
+    {
+      "Id": "labor_law",
+      "Name": "Pro-Labor Legislation",
+      "Description": "Strengthen worker protections and union rights",
+      "FulfillmentCostPP": 35,
+      "FulfillmentEffect": { "unemployment": -0.5, "corruption": -1.0 },
+      "RejectionConsequence": { "media_pressure": 5, "donor_anger": 10, "strike_risk": 0.1 }
+    },
+    {
+      "Id": "minimum_wage",
+      "Name": "Minimum Wage Increase",
+      "Description": "Raise statutory minimum wage",
+      "FulfillmentCostPP": 25,
+      "FulfillmentEffect": { "unemployment": 0.3, "inflation": 0.2 },
+      "RejectionConsequence": { "media_pressure": 8, "donor_anger": 15, "protest_risk": 0.05 }
+    },
+    {
+      "Id": "protection",
+      "Name": "Industry Protection",
+      "Description": "Tariffs or subsidies protecting domestic industry",
+      "FulfillmentCostPP": 30,
+      "FulfillmentEffect": { "gdp_growth": -0.1, "budget_deficit": 0.4 },
+      "RejectionConsequence": { "media_pressure": 5, "donor_anger": 20 }
+    },
+    {
+      "Id": "social_policy",
+      "Name": "Social Policy Alignment",
+      "Description": "Implement policies aligned with donor's ideology",
+      "FulfillmentCostPP": 20,
+      "FulfillmentEffect": { "stability": 1.0 },
+      "RejectionConsequence": { "media_pressure": 10, "donor_anger": 15 }
+    },
+    {
+      "Id": "judicial_appointment",
+      "Name": "Judicial Appointment",
+      "Description": "Appoint ideologically aligned judges",
+      "FulfillmentCostPP": 15,
+      "FulfillmentEffect": { "judicial_independence": -2.0 },
+      "RejectionConsequence": { "media_pressure": 12, "donor_anger": 20 }
+    },
+    {
+      "Id": "education",
+      "Name": "Education Curriculum Influence",
+      "Description": "Shape education curriculum to match ideology",
+      "FulfillmentCostPP": 25,
+      "FulfillmentEffect": { "education": 1.0 },
+      "RejectionConsequence": { "media_pressure": 8, "donor_anger": 15 }
+    },
+    {
+      "Id": "defense_spending",
+      "Name": "Increased Defense Spending",
+      "Description": "Boost military budget benefiting defense contractors",
+      "FulfillmentCostPP": 50,
+      "FulfillmentEffect": { "budget_deficit": 1.5, "military_power": 5.0 },
+      "RejectionConsequence": { "media_pressure": 5, "donor_anger": 25 }
+    },
+    {
+      "Id": "procurement",
+      "Name": "Defense Procurement Contract",
+      "Description": "Award specific weapons contract to donor's company",
+      "FulfillmentCostPP": 45,
+      "FulfillmentEffect": { "budget_deficit": 1.2, "corruption": 2.5 },
+      "RejectionConsequence": { "media_pressure": 10, "donor_anger": 30, "scandal_risk": 0.2 }
+    },
+    {
+      "Id": "export_license",
+      "Name": "Arms Export License",
+      "Description": "Approve controversial arms exports",
+      "FulfillmentCostPP": 20,
+      "FulfillmentEffect": { "world_tension": 3.0, "trade_balance": 2.0 },
+      "RejectionConsequence": { "media_pressure": 15, "donor_anger": 20, "diplomatic_incident_risk": 0.1 }
+    }
+  ],
+  "Config": {
+    "MaxActiveDonors": 5,
+    "DonorRefreshIntervalDays": 365,
+    "BaseScandalChancePerExpectation": 0.05,
+    "MediaPressureDecayPerDay": 0.5,
+    "DonorAngerDecayPerDay": 0.3,
+    "ScandalExposureThreshold": 3,
+    "MinContributionForExpectation": 20
+  }
+}

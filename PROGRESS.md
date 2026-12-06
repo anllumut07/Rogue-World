@@ -147,3 +147,93 @@ kapattığı için durum oluşmaz.
 - Save/Load determinizmi A==B doğrulandı
 - Panel GameTheme + reusable UI components (GamePanel, TabBar, SearchBox, FlagBox, ProgressBar, EmptyState) kullanılarak GameTheme uyumlu olarak yazıldı
 - 1152x648 sınırına uygun, MouseFilter.Stop backdrop, ESC kapatma kuralları korundu
+
+---
+
+## M63.1 — Kampanya Bağışçıları, Medya Patronları & Yolsuzluk İkilemi (2026-12-06)
+
+**Yapılanlar:**
+- **DonorSystem.cs** (yeni, ~800 satır): Kampanya bağışçıları sistemi
+  - 6 bağışçı tipi: Business, Media Mogul, Foreign Lobby, Union Leader, Ideological Patron, Defense Contractor
+  - 18 beklenti tipi: tax_break, deregulation, contract, media_favor, advertising_contract, foreign_policy, sanctions_relief, trade_deal, labor_law, minimum_wage, protection, social_policy, judicial_appointment, education, defense_spending, procurement, export_license
+  - Her beklentinin yerine getirme maliyeti (PP), etkileri (StatisticsSystem göstergeleri), reddetme sonuçları (medya baskısı, bağışçı öfkes, skandal riski, grev/protest/diplomasik olay riski)
+  - Bağışçı risk profilleri: low, moderate, high, very_high
+  - Kampanya başlangıcında/yıllık olarak 2-5 bağışçı oluşturulur (deterministik)
+  - Beklentilere yanıt verme: yerine getir (PP maliyeti + etki) / reddet (sonuçlar uygulanır)
+  - Skandal mekanizması: beklenti reddedilince/yerine getirilince risk, medya baskısı/bağışçı öfkesine bağlı maruziyet, skandal türü (Corruption, InfluencePedaling, ForeignInterference, MediaManipulation, CampaignFinance), şiddet skoru
+  - Skandal açığa çıkınca: istikrar/memnuniyet/istikrar düşüşü, medya baskısı artışı, uluslararası gerilim (yabancı müdahale skandalında)
+  - DailyTick: medya baskısı/öfke azalma, bağışçı süresi dolma (1 yıl), skandal maruziyet kontrolü
+- **Data/donors.json** (yeni): Konfigürasyon dosyası (bağışçı tipleri, beklenti tipleri, sistem ayarları)
+- **GameManager.cs**: DonorSystem.Initialize/DailyTick entegrasyonu, `--donor-test` kancağı
+- **SaveSystem.cs**: DonorSystem Save/Load entegrasyonu (DonorSave DTO)
+
+**Dosyalar:**
+- `Scripts/DonorSystem.cs` (yeni, ~800 satır)
+- `Data/donors.json` (yeni konfigürasyon)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, --donor-test)
+- `Scripts/SaveSystem.cs` (güncellendi: DonorSave DTO, WriteSave, LoadGameInternal)
+
+**Test sonuçları:**
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--donor-test` | ~15 sn | PASS ✓ |
+| `--save-load-test --scenario=modern_world` (A==B) | ~25 sn | PASS ✓ |
+| `--negotiation-summit-panel-test` | ~8 sn | PASS ✓ |
+| `--negotiation-test` | ~10 sn | PASS ✓ |
+| `--espionage-mission-test` | ~5 sn | PASS ✓ |
+
+**Notlar:**
+- JSON deserialization sorunu (RejectionConsequence object → JsonElement) JsonElement → object çevirici ile çözüldü
+- DeterministicRNG kullanılarak tam deterministik sonuçlar sağlandı
+- Save/Load determinizmi A==B doğrulandı (aktif bağışçı, skandal, geçmiş)
+- Panel GameTheme uyumlu (GamePanel, TabBar, SearchBox, FlagBox, ProgressBar, EmptyState)
+
+---
+
+## M63.2 — Karakter Yaşlanması, Sağlık & Enerji (Planned)
+
+**Yapılanlar:**
+- **NegotiationSummitPanel.cs** (yeni, ~1100 satır): GamePanel tabanlı UI paneli
+  - Ana sekmeler: NEGOTIATION / SUMMIT
+  - Negotiation alt sekmeleri: ACTIVE / HISTORY / SECRET AGREEMENTS
+  - Summit alt sekmeleri: SCHEDULED / IN PROGRESS / HISTORY / SIDELINES
+  - Arama/filtre (SearchBox) her sekme için ayrı
+  - Liste satırları (HBoxContainer): FlagBox bayrak + ülke adı + durum bilgisi
+  - Durum rozetleri (Chip): Renkli etiketler (Success=yeşil, Partial=sarı, Failed=kırmızı, Signed=mavi, InProgress=turuncu)
+  - Kabul skoru ProgressBar (aktif müzakerelerde)
+  - Gizli anlaşma durumu: ACTIVE/LEAKED/EXPIRED rozetleri, sızıntı günü/kaynağı
+  - Zirve durumu: Concluded/InProgress/Cancelled rozetleri, bildiri tonu (Consensus/Compromise/Divisive/Walkout), imza/terk sayıları
+  - Yan görüşmeler: Sonuç rozetleri (Success/Partial/Failed/Walkout), başarı skoru, uzlaşıldı maddeler
+  - Zengin TooltipText: Tüm detaylar (ülke, tarih, madde sayısı, skor, açıklama)
+  - EmptyState: Boş listeler için açıklayıcı mesaj + ikon
+  - Boyut: 1080x600 minimum, 1152x648 maksimum
+  - Modal backdrop: MouseFilter.Stop ile harita girdisi bloke edilir
+  - ESC ile kapatma, FadeIn/FadeOut/PopIn/PopOut animasyonları
+- **GameHud.cs**: MENU popup'ına "Negotiations & Summits" butonu eklendi
+- **GameManager.cs**: `--negotiation-summit-panel-test` kancağı eklendi
+  - Panel boyut/özellik doğrulaması
+  - Test verisi oluşturma (müzakere + gizli anlaşma)
+  - Save/Load A==B testi (NegotiationSystem + SummitSystem)
+  - ResetForNewGame temizliği doğrulaması
+
+**Dosyalar:**
+- `Scripts/NegotiationSummitPanel.cs` (yeni, ~1100 satır)
+- `Scripts/GameHud.cs` (güncellendi: menü butonu)
+- `Scripts/GameManager.cs` (güncellendi: test kancası)
+
+**Test sonuçları:**
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--negotiation-summit-panel-test` | ~8 sn | PASS ✓ |
+| `--negotiation-test` | ~10 sn | PASS ✓ |
+| `--save-load-test --scenario=modern_world` (A==B) | ~25 sn | PASS ✓ |
+| `--espionage-mission-test` | ~5 sn | PASS ✓ |
+| `--scenario-test` | ~2 sn | PASS ✓ |
+
+**Notlar:**
+- NegotiationSystem ve SummitSystem (M62.1, M62.3) halihazırda implement edilmiş, UI paneli entegrasyonu tamamlandı
+- Save/Load determinizmi A==B doğrulandı
+- Panel GameTheme + reusable UI components (GamePanel, TabBar, SearchBox, FlagBox, ProgressBar, EmptyState) kullanılarak GameTheme uyumlu olarak yazıldı
+- 1152x648 sınırına uygun, MouseFilter.Stop backdrop, ESC kapatma kuralları korundu

@@ -126,6 +126,7 @@ public static class SaveSystem
         public CentralBankSystem.CentralBankSave CentralBank { get; set; } // M61.4: merkez bankası ve IMF
         public NegotiationSave Negotiation { get; set; } // M62.1: çok maddeli pazarlık masası
         public SummitSave Summit { get; set; } // M62.3: uluslararası zirveler
+        public DonorSave Donor { get; set; } // M63.1: kampanya bağışçıları
     }
 
     // ===== Economy DTOs =====
@@ -810,6 +811,8 @@ public static class SaveSystem
             TradeRoutes = TradeRouteSystem.GetSaveData(), // M61.3: ticaret koridorları ve SeaZone entegrasyonu
             CentralBank = CentralBankSystem.GetSaveData(), // M61.4: merkez bankası ve IMF
             Negotiation = NegotiationSystem.GetSaveData(), // M62.1: çok maddeli pazarlık masası
+            Summit = SummitSystem.GetSaveData(), // M62.3: uluslararası zirveler
+            Donor = DonorSystem.GetSaveData(), // M63.1: kampanya bağışçıları
         };
 
         EnsureSavesDir();
@@ -1087,6 +1090,14 @@ public static class SaveSystem
             // M62.1: çok maddeli pazarlık masası — kayıtta varsa geri yüklenir
             if (save.Negotiation != null)
                 NegotiationSystem.LoadSaveData(save.Negotiation);
+
+            // M62.3: uluslararası zirveler — kayıtta varsa geri yüklenir
+            if (save.Summit != null)
+                SummitSystem.LoadSaveData(save.Summit);
+
+            // M63.1: kampanya bağışçıları — kayıtta varsa geri yüklenir
+            if (save.Donor != null)
+                DonorSystem.LoadSaveData(save.Donor);
 
             // 5) Sinyaller: harita sahipliği, UI, tarih
             var gm = GameManager.Instance;

@@ -434,7 +434,8 @@ C:\Proje\Rogue-World\
 4. **M60.3** — Koalisyon Pazarlıkları — **COMPLETE ✓** (CoalitionSystem, coalitions.json, ElectionSystem/ParliamentSystem entegrasyonu, DailyTick, Save/Load, --politics-depth-test PASS)
 5. **M60.4–M60.5** — Muhalefet Modu & Geri Dönüş — **COMPLETE ✓** (OppositionSystem, opposition.json, ElectionSystem entegrasyonu, DailyTick muhalefet aksiyonları/otoriter riskler, Save/Load A==B PASS, --politics-depth-test PASS)
 4. **M61.1** — Stratejik Emtia Piyasası — **COMPLETE ✓** (CommodityMarketSystem, commodities.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, DailyTick fiyat/şok güncellemesi, WarSystem entegrasyonu)
-5. **M61.2–M61.5** — Gerçekçi Ticaret, Stratejik Emtia Borsası & Makroekonomi (kalan)
+5. **M61.2** — İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar — **COMPLETE ✓** (BilateralTradeSystem, trade_agreements.json, GameManager/SaveSystem entegrasyonu, Save/Load A==B PASS, --trade-test PASS)
+6. **M61.3–M61.5** — Ticaret Koridorları, Merkez Bankası/IMF, UI Paneli (kalan)
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
 7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk
@@ -444,7 +445,7 @@ C:\Proje\Rogue-World\
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** M61.1 local changes (Stratejik Emtia Piyasası)  
+**Last Commit:** M61.2 local changes (İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar)  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)

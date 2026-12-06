@@ -1,0 +1,229 @@
+{
+  "GlobalSettings": {
+    "BaseTariffRate": 0.10,
+    "MaxTariffRate": 0.50,
+    "EmbargoPenaltyMultiplier": 3.0,
+    "FTAFormationCost": 100,
+    "CustomsUnionCost": 150,
+    "TradeDealDurationDays": 365,
+    "TariffChangeCooldownDays": 30,
+    "EmbargoDurationDays": 180,
+    "MostFavoredNationClauses": true,
+    "DisputeSettlementEnabled": true
+  },
+  "TradeAgreementTypes": [
+    {
+      "Type": "FreeTradeAgreement",
+      "Name": "Serbest Ticaret Anlaşması",
+      "Description": "Gümrük vergilerini %0'a indirir, kota kaldırır, standartları harmonize eder",
+      "TariffReduction": 1.0,
+      "QuotaRemoval": true,
+      "StandardHarmonization": true,
+      "CostPP": 100,
+      "DurationDays": 365,
+      "Renewable": true,
+      "MinRelation": 30,
+      "RequiresRecognition": true,
+      "Effects": {
+        "TradeVolumeMultiplier": 1.3,
+        "GDPGrowthBonus": 0.005,
+        "ConsumerPriceReduction": 0.05
+      }
+    },
+    {
+      "Type": "CustomsUnion",
+      "Name": "Gümrük Birliği",
+      "Description": "Serbest ticaret + ortak dış gümrük tarifesi + politika koordinasyonu",
+      "TariffReduction": 1.0,
+      "QuotaRemoval": true,
+      "StandardHarmonization": true,
+      "CommonExternalTariff": true,
+      "CostPP": 150,
+      "DurationDays": 730,
+      "Renewable": true,
+      "MinRelation": 50,
+      "RequiresRecognition": true,
+      "Effects": {
+        "TradeVolumeMultiplier": 1.5,
+        "GDPGrowthBonus": 0.01,
+        "ConsumerPriceReduction": 0.08,
+        "PolicyCoordinationBonus": 0.02
+      }
+    },
+    {
+      "Type": "PreferentialTradeAgreement",
+      "Name": "İmtiyazlı Ticaret Anlaşması",
+      "Description": "Belirli ürünlerde gümrük indirimi, sınırlı kapsam",
+      "TariffReduction": 0.5,
+      "QuotaRemoval": false,
+      "StandardHarmonization": false,
+      "CostPP": 50,
+      "DurationDays": 365,
+      "Renewable": true,
+      "MinRelation": 10,
+      "RequiresRecognition": false,
+      "Effects": {
+        "TradeVolumeMultiplier": 1.15,
+        "GDPGrowthBonus": 0.002,
+        "ConsumerPriceReduction": 0.02
+      }
+    },
+    {
+      "Type": "StrategicPartnership",
+      "Name": "Stratejik Ortaklık",
+      "Description": "Ticaret + yatırım + teknoloji transferi + askeri işbirliği",
+      "TariffReduction": 0.7,
+      "QuotaRemoval": true,
+      "StandardHarmonization": true,
+      "TechTransfer": true,
+      "InvestmentProtection": true,
+      "CostPP": 200,
+      "DurationDays": 1095,
+      "Renewable": true,
+      "MinRelation": 60,
+      "RequiresRecognition": true,
+      "Effects": {
+        "TradeVolumeMultiplier": 1.25,
+        "GDPGrowthBonus": 0.008,
+        "TechResearchBonus": 0.1,
+        "InvestmentBonus": 0.15
+      }
+    }
+  ],
+  "TariffCategories": [
+    {
+      "Category": "RawMaterials",
+      "Name": "Hammadde",
+      "Products": ["Oil", "NaturalGas", "RareEarth", "Wheat", "Rubber", "Steel", "Aluminum", "Tungsten", "Chromium"],
+      "BaseRate": 0.05,
+      "StrategicImportance": "High"
+    },
+    {
+      "Category": "IntermediateGoods",
+      "Name": "Ara Mamul",
+      "Products": ["Semiconductor", "Chemicals", "MachineryParts"],
+      "BaseRate": 0.10,
+      "StrategicImportance": "High"
+    },
+    {
+      "Category": "ConsumerGoods",
+      "Name": "Tüketim Malları",
+      "Products": ["Textiles", "Electronics", "FoodProducts", "Vehicles"],
+      "BaseRate": 0.15,
+      "StrategicImportance": "Medium"
+    },
+    {
+      "Category": "HighTech",
+      "Name": "Yüksek Teknoloji",
+      "Products": ["Semiconductor", "Aerospace", "Defense", "AI"],
+      "BaseRate": 0.20,
+      "StrategicImportance": "Critical"
+    }
+  ],
+  "EmbargoTemplates": [
+    {
+      "Type": "FullEmbargo",
+      "Name": "Tam Ambargo",
+      "Description": "Tüm ticaret kesilir, varlıklar dondurulur",
+      "TradeBlockMultiplier": 1.0,
+      "AssetFreeze": true,
+      "FinancialBlock": true,
+      "TravelBan": true,
+      "DurationDays": 180,
+      "CostPP": 50,
+      "MinRelation": -50,
+      "WorldTensionIncrease": 5,
+      "RequiresUNApproval": false
+    },
+    {
+      "Type": "ArmsEmbargo",
+      "Name": "Silah Ambargosu",
+      "Description": "Askeri ekipman ve çift kullanımlı teknoloji ihracatı yasaklanır",
+      "TradeBlockMultiplier": 0.3,
+      "TargetCategories": ["HighTech", "Defense"],
+      "AssetFreeze": false,
+      "FinancialBlock": false,
+      "TravelBan": false,
+      "DurationDays": 365,
+      "CostPP": 25,
+      "MinRelation": -20,
+      "WorldTensionIncrease": 2,
+      "RequiresUNApproval": false
+    },
+    {
+      "Type": "TechnologyEmbargo",
+      "Name": "Teknoloji Ambargosu",
+      "Description": "Yüksek teknoloji, yarı iletken, AI ürünleri ihracatı kısıtlanır",
+      "TradeBlockMultiplier": 0.5,
+      "TargetCategories": ["HighTech", "IntermediateGoods"],
+      "AssetFreeze": false,
+      "FinancialBlock": false,
+      "TravelBan": false,
+      "DurationDays": 365,
+      "CostPP": 30,
+      "MinRelation": -30,
+      "WorldTensionIncrease": 3,
+      "RequiresUNApproval": false
+    },
+    {
+      "Type": "EnergyEmbargo",
+      "Name": "Enerji Ambargosu",
+      "Description": "Petrol, doğalgaz, kömür ihracatı kesilir",
+      "TradeBlockMultiplier": 0.8,
+      "TargetCategories": ["RawMaterials"],
+      "TargetProducts": ["Oil", "NaturalGas"],
+      "AssetFreeze": false,
+      "FinancialBlock": false,
+      "TravelBan": false,
+      "DurationDays": 180,
+      "CostPP": 40,
+      "MinRelation": -40,
+      "WorldTensionIncrease": 4,
+      "RequiresUNApproval": false
+    },
+    {
+      "Type": "FinancialSanctions",
+      "Name": "Finansal Yaptırımlar",
+      "Description": "Bankacılık işlemleri bloke edilir, SWIFT erişimi kısıtlanır",
+      "TradeBlockMultiplier": 0.4,
+      "AssetFreeze": true,
+      "FinancialBlock": true,
+      "TravelBan": false,
+      "DurationDays": 365,
+      "CostPP": 60,
+      "MinRelation": -60,
+      "WorldTensionIncrease": 6,
+      "RequiresUNApproval": true
+    }
+  ],
+  "DisputeTypes": [
+    {
+      "Type": "AntiDumping",
+      "Name": "Damping Suçlaması",
+      "Description": "Maliyetin altına satış iddiası",
+      "ResolutionDays": 90,
+      "TariffIfProven": 0.30
+    },
+    {
+      "Type": "SubsidyViolation",
+      "Name": "Destek İhlali",
+      "Description": "Yasadışı devlet destekleri",
+      "ResolutionDays": 120,
+      "TariffIfProven": 0.25
+    },
+    {
+      "Type": "IPTheft",
+      "Name": "Fikri Mülkiyet Hırsızlığı",
+      "Description": "Teknoloji ve patent hırsızlığı",
+      "ResolutionDays": 180,
+      "TariffIfProven": 0.40
+    },
+    {
+      "Type": "StandardsBarrier",
+      "Name": "Standart Engeli",
+      "Description": "Teknik standartlar ticaret engeli olarak kullanılıyor",
+      "ResolutionDays": 60,
+      "TariffIfProven": 0.15
+    }
+  ]
+}

@@ -215,6 +215,7 @@ public partial class GameManager : Node
         bool weatherTest = false;            // WeatherSystem testi (--weather-test)
         bool uiTest = false;              // M-UI: UI sistemi testi (--ui-test)
         bool politicsDepthTest = false;      // M60.2: seçim derinliği testi (münazara, koalisyon, muhalefet) (--politics-depth-test)
+        bool tradeTest = false;              // M61.2: ikili ticaret testi (--trade-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -433,6 +434,8 @@ public partial class GameManager : Node
                 uiTest = true;
             else if (arg == "--politics-depth-test")
                 politicsDepthTest = true;
+            else if (arg == "--trade-test")
+                tradeTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -608,6 +611,9 @@ public partial class GameManager : Node
 
         // M61.1: Stratejik Emtia Piyasası sistemi.
         CommodityMarketSystem.Initialize();
+
+        // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar sistemi.
+        BilateralTradeSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1051,6 +1057,10 @@ public partial class GameManager : Node
         if (politicsDepthTest)
             RunPoliticsDepthTest();
 
+        // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar testi (--trade-test)
+        if (tradeTest)
+            RunTradeTest();
+
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
             RunTooltipTest();
@@ -1340,6 +1350,9 @@ public partial class GameManager : Node
 
         // M61.1: Stratejik Emtia Piyasası — arz/talep fiyat güncellemesi, şok çürümesi.
         CommodityMarketSystem.DailyTick(this);
+
+        // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar — ambargo süreleri, uyuşmazlık çözümü, anlaşma yenileme.
+        BilateralTradeSystem.DailyTick(TotalDays);
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
@@ -1725,6 +1738,9 @@ public partial class GameManager : Node
 
         // M61.1: Stratejik Emtia Piyasası sistemi yeni oyun için sıfırla.
         CommodityMarketSystem.ResetForNewGame();
+
+        // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar sistemi yeni oyun için sıfırla.
+        BilateralTradeSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -15446,6 +15462,219 @@ private void RunBalanceTest()
         int inOppAfterReset = emptyOpp.Values.Count(o => o.IsInOpposition);
         GD.Print($"[PoliticsDepthTest] Reset sonrası muhalefette olan: {inOppAfterReset}");
         if (inOppAfterReset != 0) ok = false;
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar testi (--trade-test)
+    /// Anlaşma imzalama, tarife ayarlama, ambargo uygulama, uyuşmazlık, Save/Load A==B doğrular.
+    /// Normal oyunda ASLA çalışmaz.
+    /// </summary>
+    private void RunTradeTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M61.2: İKİLİ TİCARET TESTİ (--trade-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Oyuncu ülkesini ayarla
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[TradeTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // Hedef ülke
+        string targetId = "CHN";
+        var targetData = CountryDatabase.Get(targetId);
+        if (targetData == null)
+        {
+            GD.PrintErr($"[TradeTest] {targetId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[TradeTest] Oyuncu: {playerId} ({playerData.Name}), Hedef: {targetId} ({targetData.Name})");
+
+        // İlişkileri test için ayarla (FTA/Gümrük Birliği için minimum +30 gerekli)
+        DiplomacySystem.ModifyRelation(playerId, targetId, 80);  // USA-CHN
+        DiplomacySystem.ModifyRelation(targetId, playerId, 80);
+        DiplomacySystem.ModifyRelation(playerId, "CAN", 80);     // USA-CAN
+        DiplomacySystem.ModifyRelation("CAN", playerId, 80);
+        DiplomacySystem.ModifyRelation(playerId, "MEX", 50);     // USA-MEX
+        DiplomacySystem.ModifyRelation("MEX", playerId, 50);
+        DiplomacySystem.ModifyRelation(playerId, "JPN", 50);     // USA-JPN
+        DiplomacySystem.ModifyRelation("JPN", playerId, 50);
+
+        // PP top-up for agreement costs (both player and target countries)
+        if (playerData != null && playerData.PoliticalPower < 500)
+            playerData.PoliticalPower = 500;
+        var td = CountryDatabase.Get(targetId);
+        if (td != null && td.PoliticalPower < 500)
+            td.PoliticalPower = 500;
+        td = CountryDatabase.Get("CAN");
+        if (td != null && td.PoliticalPower < 500)
+            td.PoliticalPower = 500;
+        td = CountryDatabase.Get("MEX");
+        if (td != null && td.PoliticalPower < 500)
+            td.PoliticalPower = 500;
+        td = CountryDatabase.Get("RUS");
+        if (td != null && td.PoliticalPower < 500)
+            td.PoliticalPower = 500;
+        td = CountryDatabase.Get("JPN");
+        if (td != null && td.PoliticalPower < 500)
+            td.PoliticalPower = 500;
+
+        // ===== 1) FTA (Serbest Ticaret Anlaşması) İmzalama =====
+        GD.Print("[TradeTest] 1) FTA imzalanıyor...");
+        bool ftaSigned = BilateralTradeSystem.SignTradeAgreement(playerId, targetId, BilateralTradeSystem.TradeAgreementType.FreeTradeAgreement, TotalDays);
+        GD.Print($"[TradeTest] FTA imza sonucu: {ftaSigned}");
+        if (!ftaSigned) ok = false;
+
+        var agreements = BilateralTradeSystem.GetAgreementsFor(playerId);
+        GD.Print($"[TradeTest] Aktif anlaşmalar: {agreements.Count}");
+
+        // ===== 2) Gümrük Birliği (Customs Union) =====
+        GD.Print("[TradeTest] 2) Gümrük Birliği imzalanıyor...");
+        string target2 = "CAN";
+        var targetData2 = CountryDatabase.Get(target2);
+        if (targetData2 != null)
+        {
+            bool cuSigned = BilateralTradeSystem.SignTradeAgreement(playerId, target2, BilateralTradeSystem.TradeAgreementType.CustomsUnion, TotalDays);
+            GD.Print($"[TradeTest] Gümrük Birliği imza sonucu: {cuSigned}");
+            if (!cuSigned) ok = false;
+        }
+
+        // ===== 3) Tarife Ayarla (Tek Taraflı) =====
+        GD.Print("[TradeTest] 3) Tek taraflı tarife ayarlanıyor...");
+        string target3 = "MEX";
+        var targetData3 = CountryDatabase.Get(target3);
+        if (targetData3 != null)
+        {
+            bool tariffSet = BilateralTradeSystem.SetTariff(playerId, target3, BilateralTradeSystem.TariffCategory.HighTech, "semiconductor", 0.35, TotalDays);
+            GD.Print($"[TradeTest] Tarife ayarlama (USA->MEX, Çip, %35): {tariffSet}");
+            if (!tariffSet) ok = false;
+
+            double tariff = BilateralTradeSystem.GetEffectiveTariff(playerId, target3, "semiconductor", BilateralTradeSystem.TariffCategory.HighTech);
+            GD.Print($"[TradeTest] Etkin tarife: %{tariff*100:F1}");
+        }
+
+        // ===== 4) Ambargo Uygula =====
+        GD.Print("[TradeTest] 4) Teknoloji Ambargosu uygulanıyor...");
+        string target4 = "RUS";
+        var targetData4 = CountryDatabase.Get(target4);
+        if (targetData4 != null)
+        {
+            // İlişkiyi düşür ki ambargo koşulu sağlansın
+            DiplomacySystem.ModifyRelation(playerId, target4, -60);
+            DiplomacySystem.ModifyRelation(target4, playerId, -60);
+
+            bool embargoSet = BilateralTradeSystem.ImposeEmbargo(playerId, target4, BilateralTradeSystem.EmbargoType.TechnologyEmbargo, 180, TotalDays);
+            GD.Print($"[TradeTest] Teknoloji ambargosu (USA->RUS): {embargoSet}");
+            if (!embargoSet) ok = false;
+
+            var embargoes = BilateralTradeSystem.GetActiveEmbargoesFor(playerId);
+            GD.Print($"[TradeTest] Aktif ambargolar: {embargoes.Count}");
+            foreach (var e in embargoes)
+            {
+                GD.Print($"  - {e.Type} → {e.TargetId} (Süre: {e.DurationDays} gün, Blokaj: %{e.TradeBlockMultiplier*100:F0})");
+            }
+
+            // Ambargo etkili tarife
+            double embargoTariff = BilateralTradeSystem.GetEffectiveTariff(playerId, target4, "semiconductor", BilateralTradeSystem.TariffCategory.HighTech);
+            GD.Print($"[TradeTest] Ambargo altındaki etkin tarife (USA->RUS, Çip): %{embargoTariff*100:F1}");
+        }
+
+        // ===== 5) Ticaret Uyuşmazlığı =====
+        GD.Print("[TradeTest] 5) Ticaret uyuşmazlığı (Anti-Dumping) açılıyor...");
+        string target5 = "JPN";
+        var targetData5 = CountryDatabase.Get(target5);
+        if (targetData5 != null)
+        {
+            bool disputeFiled = BilateralTradeSystem.FileDispute(playerId, target5, BilateralTradeSystem.DisputeType.AntiDumping, "steel", TotalDays);
+            GD.Print($"[TradeTest] Uyuşmazlık açma (USA->JPN, Çelik): {disputeFiled}");
+            if (!disputeFiled) ok = false;
+
+            var disputes = BilateralTradeSystem.GetActiveDisputesFor(playerId);
+            GD.Print($"[TradeTest] Aktif uyuşmazlıklar: {disputes.Count}");
+            foreach (var d in disputes)
+            {
+                GD.Print($"  - {d.Type} → {d.RespondentId} ({d.Product}), Kalan: {d.DaysRemaining} gün");
+            }
+        }
+
+        // ===== 6) Ekonomik Etki Hesaplamaları =====
+        GD.Print("[TradeTest] 6) Ekonomik etki hesaplamaları...");
+        double tradeMult = BilateralTradeSystem.GetTradeVolumeMultiplier(playerId);
+        double gdpBonus = BilateralTradeSystem.GetGDPGrowthBonus(playerId);
+        double priceReduction = BilateralTradeSystem.GetConsumerPriceReduction(playerId);
+        double techBonus = BilateralTradeSystem.GetTechResearchBonus(playerId);
+        double investmentBonus = BilateralTradeSystem.GetInvestmentBonus(playerId);
+
+        GD.Print($"[TradeTest] Ticaret hacmi çarpanı: {tradeMult:F2}");
+        GD.Print($"[TradeTest] GSYİH büyüme bonusu: %{gdpBonus*100:F2}");
+        GD.Print($"[TradeTest] Tüketici fiyatı indirimi: %{priceReduction*100:F2}");
+        GD.Print($"[TradeTest] Teknoloji araştırma bonusu: %{techBonus*100:F2}");
+        GD.Print($"[TradeTest] Yatırım bonusu: %{investmentBonus*100:F2}");
+
+        if (tradeMult < 1.0) { GD.PrintErr("[TradeTest] HATA: Ticaret çarpanı 1.0'ın altına düşmemeli"); ok = false; }
+        if (gdpBonus < 0) { GD.PrintErr("[TradeTest] HATA: GSYİH bonusu negatif olmamalı"); ok = false; }
+
+        // ===== 7) Save/Load A==B Testi =====
+        GD.Print("[TradeTest] 7) Save/Load A==B testi...");
+        var saveData = BilateralTradeSystem.GetSaveData();
+        BilateralTradeSystem.LoadSaveData(saveData);
+        var saveData2 = BilateralTradeSystem.GetSaveData();
+
+        bool saveLoadOk = saveData.Agreements.Length == saveData2.Agreements.Length
+            && saveData.Tariffs.Length == saveData2.Tariffs.Length
+            && saveData.Embargoes.Length == saveData2.Embargoes.Length
+            && saveData.Disputes.Length == saveData2.Disputes.Length;
+
+        GD.Print($"[TradeTest] Save/Load A==B: {saveLoadOk} (anlaşma: {saveData.Agreements.Length}, tarife: {saveData.Tariffs.Length}, ambargo: {saveData.Embargoes.Length}, uyuşmazlık: {saveData.Disputes.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // Detaylı karşılaştırma
+        if (saveData.Agreements.Length > 0)
+        {
+            for (int i = 0; i < saveData.Agreements.Length; i++)
+            {
+                var a = saveData.Agreements[i];
+                var b = saveData2.Agreements[i];
+                if (a.Id != b.Id || a.Type != b.Type || a.CountryA != b.CountryA || a.CountryB != b.CountryB)
+                {
+                    GD.PrintErr($"[TradeTest] HATA: Anlaşma veri uyuşmazlığı: {a.Id} vs {b.Id}");
+                    ok = false;
+                }
+            }
+        }
+
+        // ===== 8) ResetForNewGame Temizliği =====
+        GD.Print("[TradeTest] 8) ResetForNewGame temizliği...");
+        BilateralTradeSystem.ResetForNewGame();
+        var emptyAgreements = BilateralTradeSystem.Agreements;
+        var emptyTariffs = BilateralTradeSystem.Tariffs;
+        var emptyEmbargoes = BilateralTradeSystem.Embargoes;
+        var emptyDisputes = BilateralTradeSystem.Disputes;
+
+        GD.Print($"[TradeTest] Reset sonrası: Anlaşma={emptyAgreements.Count}, Tarife={emptyTariffs.Count}, Ambargo={emptyEmbargoes.Count}, Uyuşmazlık={emptyDisputes.Count}");
+        if (emptyAgreements.Count != 0 || emptyEmbargoes.Count != 0 || emptyDisputes.Count != 0)
+        {
+            GD.PrintErr("[TradeTest] HATA: Reset sonrası temiz veri bekleniyor");
+            ok = false;
+        }
 
         // Sonuç
         GD.Print("=========================================");

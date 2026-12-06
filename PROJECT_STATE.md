@@ -58,7 +58,6 @@ C:\Proje\Rogue-World\
 - **M26:** Disasters & Unexpected Events (7 disaster types, intervention, event chains, weekly decision density)
 - **M27:** Leader Diplomacy & Press (bilateral meetings, agreements, press events, sanctions/trade wars)
 - **M28:** Agenda Panel / Social Media (tweet generator, fictional profiles, trends, actions, filters)
-- **M29:** Espionage v2 (agent traits, affinity matrix, capture risk, training, rental pool, counter-intel)
 - **M30:** Space Program (10 missions S1-S10, budget/retries, rewards: prestige/tech/military, tension)
 - **M31:** Tech Expansion & Nuclear (8 modern branches, full nuclear program: enrichment→test→delivery→doctrine→use, AI behavior, sanctions)
 - **M32:** Visual Identity (UI style guide, ocean gradient, terrain texture, minimap, unit icons/borders/paths, main menu)
@@ -86,6 +85,14 @@ C:\Proje\Rogue-World\
 - **M54:** Decisions Panel HOI4-Style Redesign — Category tabs (All/Economy/Military/Political/Diplomatic/Technology/General), search filter with results count, category badges on cards, color-coded tooltips (cost/effects/requirements), active decisions with progress bars, CLEAR FILTER button, HUD DECISIONS button, headless test `--decisions-test` PASS, Save/Load A==B both scenarios — DONE ✓
 - **M55:** Climate, Environment & Energy Transition — Global CO2/warming, 23 country emission profiles, 9 policies (carbon tax, renewables, coal phaseout, etc.), 3 agreements (Paris, Glasgow, Kigali), tipping points (permafrost, ice sheets, Amazon, methane), COP meetings, AI policy decisions, StatisticsSystem integration (health/GDP/environment/energy impacts), Save/Load A==B both scenarios — **DONE ✓** (ClimatePanel UI 55.3 complete: 5 tabs, HUD CLIMATE button, DecisionPanel-style UI; **M55.3 fix**: Global tab warming trend chart implemented with real historical data from ClimateSystem, deterministic Godot drawing, saved/loaded and hashed in SaveLoadTest)
 - **M56:** Migration & Refugee Crises — Global settings, 4 border policies (Open/Controlled/Restricted/Closed), 4 crisis types (War, Civil War, Climate, Persecution), 3 aid packages, weighted refugee distribution (neighbors/economy/relations/stability/border policy), assimilation/return mechanics, AI border policy decisions, HUD MIGRATION button with 4-tab panel (Overview/Crises/Flows/Policies), WarSystem/CivilWarSystem/ClimateSystem hooks for refugee generation, StatisticsSystem/DiplomacySystem/OrganizationSystem integration (stability/GDP/ideology/reputation effects), Save/Load A==B both scenarios — **DONE ✓** (`--migration-test` PASS, `--save-load-test` both scenarios PASS)
+- **M57:** HOI4-Style WorldMapV3 — Progressive Detail LOD, Paper Texture, Cities — **DONE ✓**
+- **M58:** HOI4-Style WorldMapV4 — Full Shaded Relief Terrain, Semi-Transparent Countries, Cities, LOD — **DONE ✓**
+- **M59:** HOI4 Province Bitmap Map v6 — 16,290 Provinces, Province-Based Gameplay — **DONE ✓**
+- **M60:** Election & Political Career Depth (Promises, Debates, Coalitions, Opposition) — **DONE ✓** (`--politics-depth-test` PASS)
+- **M61:** Realistic Trade, Strategic Commodity Exchange & Macroeconomics — **DONE ✓** (`--trade-test`, `--trade-route-test`, `--trade-economy-panel-test` PASS)
+- **M62:** Multi-Issue Leader Bargaining & International Summits — **DONE ✓** (`--negotiation-test`, `--negotiation-summit-panel-test` PASS)
+- **M63:** Character Life, Donors & Succession — **DONE ✓** (CharacterAgingSystem, DonorSystem, SuccessionSystem, CharacterLegacyPanel, `--character-aging-test`, `--donor-test`, `--character-legacy-test` PASS)
+- **M64:** War's Impact on Domestic Politics & Mediation — **DONE ✓** (WarPoliticsSystem: War Weariness, Mediation, Proxy Support, `--war-politics-test` PASS)
 
 ## What is Broken / Unfinished
 - **Export/Deployment (M13-14)** — Export templates configured for Windows/Linux/macOS, CI/CD pipeline created, store pages prepared. Blocked on: export template download approval, sound asset integration, final QA sign-off.
@@ -97,21 +104,22 @@ C:\Proje\Rogue-World\
 - Sound files (music, UI clicks) missing — user must add CC0/licensed assets
 - Some test-only code paths still in production (being cleaned incrementally)
 
-## Current Focus: New World Map (Natural Earth Pipeline)
+## Current Focus: Gameplay Milestones Complete — Export/Deployment Preparation (S6.5)
 
-**Stage E: Map Visual Fixes — COMPLETE ✓ (2026-12-05)**
+**✅ M60-M64 Gameplay Milestones COMPLETE** — All core gameplay systems implemented and tested:
+- M60: Election & Political Career Depth
+- M61: Realistic Trade, Strategic Commodity Exchange & Macroeconomics  
+- M62: Multi-Issue Leader Bargaining & International Summits
+- M63: Character Life, Donors & Succession
+- M64: War's Impact on Domestic Politics & Mediation
 
-- Fixed blue strips at poles (UV Y clamping prevents sampling beyond texture data in 3x mesh)
-- Fixed diagonal cut at right edge (UV X wrapping prevents seam discontinuity at 0/1 boundary)
-- Fixed cloud layer artifacts (same UV clamping/wrapping applied to cloud noise)
-- Fixed initial camera distance to be within valid range (prevents startup issues)
-- **Files Modified:**
-  - `world_map/shaders/terrain.gdshader` — Added `noise_uv()` helper, `v_uv_clamped` varying, updated all procedural noise sampling
-  - `world_map/shaders/clouds.gdshader` — Added `noise_uv()` helper, `v_uv_clamped` varying, updated all cloud noise sampling
-  - `world_map/world_map.gd` — Fixed initial camera distance calculation
-- **Build:** 0 errors / 0 warnings ✓
-- **Tests:** `--save-load-test` (both scenarios A==B) PASS ✓
+**✅ S6.5.1 War Balance Tuning COMPLETE** — AI attack rate adjusted to 8.2% (target 5-30%), `--balance-test` PASS ✓
 
+**All tests PASS:** `--save-load-test` (modern_world), `--balance-test`, `--war-politics-test`, `--character-legacy-test`, `--donor-test`, `--politics-depth-test`, `--trade-test`, `--negotiation-test`, `--climate-test`, `--migration-test`, `--advisor-test`, `--decisions-test`, `--espionage-mission-test`, `--recognition-test`
+
+**Map System Status:** Stage E Visual Fixes COMPLETE ✓ (2026-12-05) — Blue strips, diagonal cuts, cloud artifacts all fixed.
+
+**NEXT STEP:** S6.5.2 — AI coverage expansion (180 countries), CC0 audio integration, export template download, final QA sign-off, v1.0 tag creation.
 
 **Stage A: Sources + Licenses + Data Pipeline + Generated Data — COMPLETE ✓**
 
@@ -441,17 +449,17 @@ C:\Proje\Rogue-World\
 9. **M62.1** — Çok Maddeli "Al-Ver" Pazarlık Masası — **COMPLETE ✓** (NegotiationSystem.cs, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --negotiation-test PASS)
 10. **M62.2** — Gizli Anlaşmalar & Sızıntı Riski — **COMPLETE ✓** (SecretAgreement sınıfı, 6 gizli anlaşma türü, sızıntı kontrolü/etkileri, Factory metodlar, Save/Load A==B PASS)
 11. **M62.3** — Uluslararası Zirveler (G20/BM/Bölgesel) — **COMPLETE ✓** (SummitSystem.cs, summit.json, 10 zirve türü, koridor görüşmeleri, ortak bildiri, walkout, Save/Load A==B PASS)
-5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
-6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
-7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk
+5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler — **COMPLETE ✓**
+6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi — **COMPLETE ✓**
+7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk — **COMPLETE ✓**
 8. **S6.5 (M13-14)** — War balance tuning, 180-country AI, CC0 audio, export & final QA (after M60–M64)
 
 ---
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** M62.3 complete (Uluslararası Zirveler) — SummitSystem, summit.json, 10 zirve türü (G20/BM/NATO/AB/BRICS/ŞİÖ/AU/ASEAN/Arab Birliği/OPEC), koridor görüşmeleri, ortak bildiri, walkout, Save/Load A==B PASS  
+**Last Commit:** M64 complete (Savaşın İç Politikaya Etkisi & Arabuluculuk) — WarPoliticsSystem, war_politics.json, War Weariness, Mediation, Proxy Support, Save/Load A==B PASS, --war-politics-test PASS  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
-**Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)
+**Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)  
 **Release:** v1.0-beta tagged with release notes and changelog

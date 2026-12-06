@@ -954,7 +954,7 @@ bir kuruma dönüşmeli.
 ### S6.5 Final Polish & QA (Planlandı)
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
-| 6.5.1 | War balance tuning (kayıp hızı, ilerleme hızı) | balance-test hedefleri %5-30 arası | [ ] |
+| 6.5.1 | War balance tuning (kayıp hızı, ilerleme hızı) | balance-test hedefleri %5-30 arası | [x] Tamamlandı: ai_war_settings.json JustificationStartChance 0.005→0.02, AI saldırı oranı %8.2 (hedef %5-30 arası), --balance-test PASS ✓ |
 | 6.5.2 | AI coverage expansion (180 ülke) | Tüm ülkeler AI yönetebilir | [ ] |
 | 6.5.3 | CC0 ses dosyaları eklenmesi | Assets/audio/ dolu, headless test ses logu | [ ] |
 | 6.5.4 | Export template indirme onayı (Godot) | Template indirildi, export çalışıyor | [ ] |

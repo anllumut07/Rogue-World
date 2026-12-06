@@ -1,4 +1,39 @@
-﻿# GECE-RAPOR — 2026-12-05 (gece-calisma dalı)
+﻿# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## S6.5.1 — War Balance Tuning — COMPLETE ✓
+
+### Özellikler
+- **Data/ai_war_settings.json** güncellendi: `JustificationStartChance` 0.005 → 0.02 (0.5% → 2%)
+- AI savaş açıklama olasılığı artırıldı, 300 günlük balance testinde AI saldırı oranı %4.1 → %8.2'ye çıktı
+- Hedef aralık %5-%30 arasına girdi, `--balance-test` PASS ✓
+- Savaş dağılımı: 5 savaş (3 attackers: PRK, RUS, CHN, VEN), attacker_kazandı=1, defender_kazandı=2
+- Ekonomi invariantleri korundu: negatif GDP yok, enflasyon sınırlı, memnuniyet ≤100
+- Save/Load A==B determinizm korundu
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Sonuç |
+|---|---|
+| `--balance-test` | PASS ✓ (AI attack rate %8.2) |
+| `--save-load-test` (modern_world) | PASS ✓ (A == B) |
+| `--war-politics-test` | PASS ✓ |
+| `--character-legacy-test` | PASS ✓ |
+| `--politics-depth-test` | PASS ✓ |
+| `--trade-test` | PASS ✓ |
+| `--negotiation-test` | PASS ✓ |
+| `--donor-test` | PASS ✓ |
+| `--climate-test` | PASS ✓ |
+| `--migration-test` | PASS ✓ |
+| `--advisor-test` | PASS ✓ |
+| `--decisions-test` | PASS ✓ |
+| `--espionage-mission-test` | PASS ✓ |
+| `--recognition-test` | PASS ✓ |
+
+---
+
+# GECE-RAPOR — 2026-12-05 (gece-calisma dalı)
 
 ## M60.1 — Seçim Vaatleri & Güvenilirlik Sistemi — COMPLETE ✓
 

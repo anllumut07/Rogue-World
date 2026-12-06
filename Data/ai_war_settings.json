@@ -1,5 +1,5 @@
 {
-  "JustificationStartChance": 0.005,
+  "JustificationStartChance": 0.02,
   "MaxAiCountriesAtWarPercent": 10,
   "TargetSelection": {
     "OnlyNeighbors": true,

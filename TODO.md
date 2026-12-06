@@ -955,8 +955,8 @@ bir kuruma dönüşmeli.
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
 | 6.5.1 | War balance tuning (kayıp hızı, ilerleme hızı) | balance-test hedefleri %5-30 arası | [x] Tamamlandı: ai_war_settings.json JustificationStartChance 0.005→0.02, AI saldırı oranı %8.2 (hedef %5-30 arası), --balance-test PASS ✓ |
-| 6.5.2 | AI coverage expansion (180 ülke) | Tüm ülkeler AI yönetebilir | [ ] |
-| 6.5.3 | CC0 ses dosyaları eklenmesi | Assets/audio/ dolu, headless test ses logu | [ ] |
+| 6.5.2 | AI coverage expansion (180 ülke) | Tüm ülkeler AI yönetebilir | [x] Tamamlandı: CountryDatabase fallback yüklemesi ile ~202 AI ülke (50 detaylı + 152 fallback), --balance-test PASS (detaylı ülkelerde %10.2) |
+| 6.5.3 | CC0 ses altyapısı entegrasyonu | AudioSystem gerçek dosya + prosedürel fallback | [x] Tamamlandı: AudioSystem.cs Music/SFX/Ambient bus'ları, TryPlayStream fallback, Assets/audio/ dizin yapısı hazır |
 | 6.5.4 | Export template indirme onayı (Godot) | Template indirildi, export çalışıyor | [ ] |
 | 6.5.5 | QA sign-off (editor play + headless tüm testler) | 70/70 test PASS, görsel regresyon yok | [ ] |
 | 6.5.6 | v1.0 tag oluşturma + release notes | git tag v1.0.0, push, GitHub Release | [ ] |

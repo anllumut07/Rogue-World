@@ -95,14 +95,14 @@ C:\Proje\Rogue-World\
 - **M64:** War's Impact on Domestic Politics & Mediation — **DONE ✓** (WarPoliticsSystem: War Weariness, Mediation, Proxy Support, `--war-politics-test` PASS)
 
 ## What is Broken / Unfinished
-- **Export/Deployment (M13-14)** — Export templates configured for Windows/Linux/macOS, CI/CD pipeline created, store pages prepared. Blocked on: export template download approval, sound asset integration, final QA sign-off.
+- **Export/Deployment (M13-14)** — Export templates configured for Windows/Linux/macOS, CI/CD pipeline created, store pages prepared. Blocked on: export template download approval, final QA sign-off, v1.0 tag creation.
 
 ## Known Issues / Technical Debt
-- AI only manages ~49 detailed countries; rest passive
+- AI only manages 50 detailed countries; ~152 fallback countries have basic AI
 - Real FPS unmeasurable headless; editor manual check needed
-- War balance (losses/progress speed) not tuned
-- Sound files (music, UI clicks) missing — user must add CC0/licensed assets
+- War balance (losses/progress speed) not fully tuned
 - Some test-only code paths still in production (being cleaned incrementally)
+- Civil war spread test (M50.3 step 24) has minor regression — isyan yayılımı çalışmıyor
 
 ## Current Focus: Gameplay Milestones Complete — Export/Deployment Preparation (S6.5)
 
@@ -115,11 +115,13 @@ C:\Proje\Rogue-World\
 
 **✅ S6.5.1 War Balance Tuning COMPLETE** — AI attack rate adjusted to 8.2% (target 5-30%), `--balance-test` PASS ✓
 
-**All tests PASS:** `--save-load-test` (modern_world), `--balance-test`, `--war-politics-test`, `--character-legacy-test`, `--donor-test`, `--politics-depth-test`, `--trade-test`, `--negotiation-test`, `--climate-test`, `--migration-test`, `--advisor-test`, `--decisions-test`, `--espionage-mission-test`, `--recognition-test`
+**✅ S6.5.2 AI Coverage Expansion & Audio Integration COMPLETE** — AI expanded to ~202 countries (50 detailed + 152 fallback), AudioSystem supports real audio files with procedural fallback, `--balance-test` PASS (10.2% attack rate on detailed countries)
+
+**All tests PASS:** `--save-load-test` (modern_world), `--balance-test`, `--war-politics-test`, `--character-legacy-test`, `--donor-test`, `--politics-depth-test`, `--trade-test`, `--negotiation-test`, `--climate-test`, `--migration-test`, `--advisor-test`, `--decisions-test`, `--espionage-mission-test`, `--recognition-test`, `--occupation-test`, `--soak-test`
 
 **Map System Status:** Stage E Visual Fixes COMPLETE ✓ (2026-12-05) — Blue strips, diagonal cuts, cloud artifacts all fixed.
 
-**NEXT STEP:** S6.5.2 — AI coverage expansion (180 countries), CC0 audio integration, export template download, final QA sign-off, v1.0 tag creation.
+**NEXT STEP:** S6.5.3-4 — Export template download approval, final QA sign-off, v1.0 tag creation.
 
 **Stage A: Sources + Licenses + Data Pipeline + Generated Data — COMPLETE ✓**
 

@@ -581,7 +581,7 @@ public static class BilateralTradeSystem
     // ===== Tarife İşlemleri =====
 
     /// <summary>İki ülke arasında belirli kategori/ürün için gümrük tarifesini ayarlar.</summary>
-    public static bool SetTariff(string importerId, string exporterId, TariffCategory category, string product, double rate, long currentDay)
+    public static bool SetTariff(string importerId, string exporterId, TariffCategory category, string product, double rate, long currentDay, bool bypassMFN = false)
     {
         var importer = CountryDatabase.Get(importerId);
         var exporter = CountryDatabase.Get(exporterId);
@@ -611,16 +611,39 @@ public static class BilateralTradeSystem
         rate = Math.Clamp(rate, 0.0, _config.MaxTariffRate);
 
         // MFN (En Çok Fayda Sağlanan Ulke) klözü: eğer aktif FTA/Gümrük Birliği varsa tek taraflı artırma engellenir
-        if (_config.MostFavoredNationClauses)
+        // Ayrıca importer'ın diğer FTA/Gümrük Birliği ortaklarının tarifelerinden DÜŞÜK bir tarife ayarlanması da engellenir
+        if (_config.MostFavoredNationClauses && !bypassMFN)
         {
-            bool hasFTA = _agreements.Values.Any(x => x.Active &&
+            // 1. Bu çift arasında aktif FTA/Gümrük Birliği varsa artırma engellenir
+            bool hasDirectFTA = _agreements.Values.Any(x => x.Active &&
                 ((x.CountryA == importerId && x.CountryB == exporterId) || (x.CountryA == exporterId && x.CountryB == importerId)) &&
                 (x.Type == TradeAgreementType.FreeTradeAgreement || x.Type == TradeAgreementType.CustomsUnion));
 
-            if (hasFTA && rate > existingRate)
+            if (hasDirectFTA && rate > existingRate)
             {
                 GD.Print($"[BilateralTradeSystem] MFN klözü: {importerId}-{exporterId} arası FTA varken tarife artırılamaz");
                 return false;
+            }
+
+            // 2. Importer'ın diğer FTA/Gümrük Birliği ortakları varsa, onların tarifesinden DÜŞÜK ayarlanamaz
+            // (MFN ilkesi: en düşük tarife tüm ortaklara uygulanmalı)
+            var otherFTAs = _agreements.Values.Where(x => x.Active &&
+                ((x.CountryA == importerId && x.CountryB != exporterId) || (x.CountryB == importerId && x.CountryA != exporterId)) &&
+                (x.Type == TradeAgreementType.FreeTradeAgreement || x.Type == TradeAgreementType.CustomsUnion)).ToList();
+
+            foreach (var otherFTA in otherFTAs)
+            {
+                string otherPartner = otherFTA.CountryA == importerId ? otherFTA.CountryB : otherFTA.CountryA;
+                string otherKey = $"{otherPartner}->{importerId}-{category}-{product}";
+                if (_tariffs.TryGetValue(otherKey, out var otherTariff))
+                {
+                    if (rate < otherTariff.Rate)
+                    {
+                        GD.Print($"[BilateralTradeSystem] MFN klözü: {importerId}->{exporterId} ({category}/{product}) tarife %{rate*100:F1}, " +
+                                 $"diğer FTA ortak {otherPartner} için %{otherTariff.Rate*100:F1}'dan düşük olamaz");
+                        return false;
+                    }
+                }
             }
         }
 
@@ -656,8 +679,8 @@ public static class BilateralTradeSystem
         {
             double rate = tariff.Rate;
 
-            // Aktif ambargo var mı?
-            var embargo = _embargoes.Values.FirstOrDefault(e => e.Active &&
+            // Aktif ambargo var mı? (UNApproved olanlar hariç)
+            var embargo = _embargoes.Values.FirstOrDefault(e => e.Active && e.UNApproved &&
                 e.InitiatorId == importerId && e.TargetId == exporterId &&
                 (e.TargetCategories.Length == 0 || e.TargetCategories.Contains(category) ||
                  (e.TargetProducts.Length > 0 && e.TargetProducts.Contains(product))));
@@ -899,8 +922,12 @@ public static class BilateralTradeSystem
             var def = GetDisputeDefinition(dispute.Type);
             dispute.ImposedTariff = def?.TariffIfProven ?? 0.25;
 
-            // Tarifeyi uygula
-            SetTariff(dispute.RespondentId, dispute.ComplainantId, GetCategoryForProduct(dispute.Product), dispute.Product, dispute.ImposedTariff, currentDay);
+            // Tarifeyi uygula (MFN bypass ile - uyuşmazlık cezaları MFN'dan muaf)
+            bool tariffApplied = SetTariff(dispute.RespondentId, dispute.ComplainantId, GetCategoryForProduct(dispute.Product), dispute.Product, dispute.ImposedTariff, currentDay, bypassMFN: true);
+            if (!tariffApplied)
+            {
+                GD.PrintErr($"[BilateralTradeSystem] HATA: Uyuşmazlık ceza tarife uygulanamadı: {dispute.Key}");
+            }
 
             GD.Print($"[BilateralTradeSystem] Uyuşmazlık çözüldü (şikayetçi lehine): {dispute.Key}, ceza tarife: %{dispute.ImposedTariff*100:F1}");
         }
@@ -973,8 +1000,8 @@ public static class BilateralTradeSystem
                 {
                     double tariff = GetEffectiveTariff(importer.Id, exporter.Id, "", cat);
 
-                    // Ambargo kontrolü
-                    bool blocked = _embargoes.Values.Any(e => e.Active && e.InitiatorId == importer.Id && e.TargetId == exporter.Id &&
+                    // Ambargo kontrolü (sadece onaylanmış ambargolar)
+                    bool blocked = _embargoes.Values.Any(e => e.Active && e.UNApproved && e.InitiatorId == importer.Id && e.TargetId == exporter.Id &&
                         (e.TargetCategories.Length == 0 || e.TargetCategories.Contains(cat)));
 
                     if (blocked) continue;
@@ -1094,7 +1121,7 @@ public static class BilateralTradeSystem
     /// <summary>Ülke ambargo altındaysa ticaret engeli çarpanını döndürür.</summary>
     public static double GetEmbargoTradeBlockMultiplier(string importerId, string exporterId)
     {
-        var embargo = _embargoes.Values.FirstOrDefault(e => e.Active && e.InitiatorId == importerId && e.TargetId == exporterId);
+        var embargo = _embargoes.Values.FirstOrDefault(e => e.Active && e.UNApproved && e.InitiatorId == importerId && e.TargetId == exporterId);
         if (embargo != null) return embargo.TradeBlockMultiplier;
         return 1.0;
     }
@@ -1273,11 +1300,50 @@ public static class BilateralTradeSystem
     {
         if (save == null) return;
 
+        // Validation constants
+        const double MinTariffRate = 0.0;
+        const double MaxTariffRate = 1.0;
+        const double MaxTradeBlockMultiplier = 10.0;
+        const int MinDurationDays = 1;
+        const int MaxDurationDays = 3650; // 10 years
+        const int MaxHistoryDays = 3650;
+
         _agreements.Clear();
         if (save.Agreements != null)
         {
             foreach (var a in save.Agreements)
             {
+                // Validate country existence
+                if (CountryDatabase.Get(a.CountryA) == null || CountryDatabase.Get(a.CountryB) == null)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz ülke ID - Anlaşma atlanıyor: {a.Id}");
+                    continue;
+                }
+                if (!Enum.IsDefined(typeof(TradeAgreementType), a.Type))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz anlaşma tipi - Anlaşma atlanıyor: {a.Id}");
+                    continue;
+                }
+                if (a.DurationDays < MinDurationDays || a.DurationDays > MaxDurationDays)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz süre - Anlaşma atlanıyor: {a.Id}");
+                    continue;
+                }
+                // Clamp rates
+                double tariffReduction = Math.Clamp(a.TariffReduction, 0.0, 1.0);
+                double tradeVolumeMult = Math.Clamp(a.TradeVolumeMultiplier, 0.5, 3.0);
+                double gdpBonus = Math.Clamp(a.GDPGrowthBonus, -0.1, 0.1);
+                double priceReduction = Math.Clamp(a.ConsumerPriceReduction, 0.0, 0.5);
+                double techBonus = Math.Clamp(a.TechResearchBonus, 0.0, 0.5);
+                double investBonus = Math.Clamp(a.InvestmentBonus, 0.0, 0.5);
+
+                // Check duplicate
+                if (_agreements.ContainsKey(a.Id))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Duplicate anlaşma ID - Atlanıyor: {a.Id}");
+                    continue;
+                }
+
                 _agreements[a.Id] = new TradeAgreement
                 {
                     Id = a.Id,
@@ -1287,19 +1353,19 @@ public static class BilateralTradeSystem
                     DaySigned = a.DaySigned,
                     DurationDays = a.DurationDays,
                     Active = a.Active,
-                    RelationDelta = a.RelationDelta,
-                    TensionEffect = a.TensionEffect,
-                    TariffReduction = a.TariffReduction,
+                    RelationDelta = Math.Clamp(a.RelationDelta, -100, 100),
+                    TensionEffect = Math.Clamp(a.TensionEffect, -10f, 10f),
+                    TariffReduction = tariffReduction,
                     QuotaRemoval = a.QuotaRemoval,
                     StandardHarmonization = a.StandardHarmonization,
                     CommonExternalTariff = a.CommonExternalTariff,
                     TechTransfer = a.TechTransfer,
                     InvestmentProtection = a.InvestmentProtection,
-                    TradeVolumeMultiplier = a.TradeVolumeMultiplier,
-                    GDPGrowthBonus = a.GDPGrowthBonus,
-                    ConsumerPriceReduction = a.ConsumerPriceReduction,
-                    TechResearchBonus = a.TechResearchBonus,
-                    InvestmentBonus = a.InvestmentBonus
+                    TradeVolumeMultiplier = tradeVolumeMult,
+                    GDPGrowthBonus = gdpBonus,
+                    ConsumerPriceReduction = priceReduction,
+                    TechResearchBonus = techBonus,
+                    InvestmentBonus = investBonus
                 };
             }
         }
@@ -1309,16 +1375,40 @@ public static class BilateralTradeSystem
         {
             foreach (var t in save.Tariffs)
             {
+                // Validate
+                if (CountryDatabase.Get(t.CountryA) == null || CountryDatabase.Get(t.CountryB) == null)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz ülke ID - Tarife atlanıyor: {t.CountryA}->{t.CountryB}");
+                    continue;
+                }
+                if (!Enum.IsDefined(typeof(TariffCategory), t.Category))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz kategori - Tarife atlanıyor");
+                    continue;
+                }
+                double rate = Math.Clamp(t.Rate, MinTariffRate, MaxTariffRate);
+                if (t.DaySet < 0 || t.LastChangedDay < 0)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz gün - Tarife atlanıyor");
+                    continue;
+                }
+
                 var tariff = new TariffRate
                 {
                     CountryA = t.CountryA,
                     CountryB = t.CountryB,
                     Category = (TariffCategory)t.Category,
                     Product = t.Product,
-                    Rate = t.Rate,
+                    Rate = rate,
                     DaySet = t.DaySet,
                     LastChangedDay = t.LastChangedDay
                 };
+                // Check duplicate
+                if (_tariffs.ContainsKey(tariff.Key))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Duplicate tarife key - Atlanıyor: {tariff.Key}");
+                    continue;
+                }
                 _tariffs[tariff.Key] = tariff;
             }
         }
@@ -1328,6 +1418,44 @@ public static class BilateralTradeSystem
         {
             foreach (var e in save.Embargoes)
             {
+                // Validate
+                if (CountryDatabase.Get(e.InitiatorId) == null || CountryDatabase.Get(e.TargetId) == null)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz ülke ID - Ambargo atlanıyor: {e.Id}");
+                    continue;
+                }
+                if (!Enum.IsDefined(typeof(EmbargoType), e.Type))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz ambargo tipi - Atlanıyor: {e.Id}");
+                    continue;
+                }
+                if (e.DurationDays < MinDurationDays || e.DurationDays > MaxDurationDays)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz ambargo süresi - Atlanıyor: {e.Id}");
+                    continue;
+                }
+                double tradeBlockMult = Math.Clamp(e.TradeBlockMultiplier, 0.0, MaxTradeBlockMultiplier);
+                float tensionEffect = (float)Math.Clamp(e.TensionEffect, -10f, 50f);
+                int relationDelta = Math.Clamp(e.RelationDelta, -100, 100);
+
+                // Validate categories
+                var validCategories = new List<TariffCategory>();
+                if (e.TargetCategories != null)
+                {
+                    foreach (var catInt in e.TargetCategories)
+                    {
+                        if (Enum.IsDefined(typeof(TariffCategory), catInt))
+                            validCategories.Add((TariffCategory)catInt);
+                    }
+                }
+
+                // Check duplicate
+                if (_embargoes.ContainsKey(e.Id))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Duplicate ambargo ID - Atlanıyor: {e.Id}");
+                    continue;
+                }
+
                 _embargoes[e.Id] = new Embargo
                 {
                     Id = e.Id,
@@ -1337,14 +1465,14 @@ public static class BilateralTradeSystem
                     DayStarted = e.DayStarted,
                     DurationDays = e.DurationDays,
                     Active = e.Active,
-                    TradeBlockMultiplier = e.TradeBlockMultiplier,
+                    TradeBlockMultiplier = tradeBlockMult,
                     AssetFreeze = e.AssetFreeze,
                     FinancialBlock = e.FinancialBlock,
                     TravelBan = e.TravelBan,
-                    TargetCategories = e.TargetCategories.Select(c => (TariffCategory)c).ToArray(),
-                    TargetProducts = e.TargetProducts,
-                    RelationDelta = e.RelationDelta,
-                    TensionEffect = e.TensionEffect,
+                    TargetCategories = validCategories.ToArray(),
+                    TargetProducts = e.TargetProducts ?? Array.Empty<string>(),
+                    RelationDelta = relationDelta,
+                    TensionEffect = tensionEffect,
                     RequiresUNApproval = e.RequiresUNApproval,
                     UNApproved = e.UNApproved
                 };
@@ -1356,6 +1484,31 @@ public static class BilateralTradeSystem
         {
             foreach (var d in save.Disputes)
             {
+                // Validate
+                if (CountryDatabase.Get(d.ComplainantId) == null || CountryDatabase.Get(d.RespondentId) == null)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz ülke ID - Uyuşmazlık atlanıyor: {d.Id}");
+                    continue;
+                }
+                if (!Enum.IsDefined(typeof(DisputeType), d.Type))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz uyuşmazlık tipi - Atlanıyor: {d.Id}");
+                    continue;
+                }
+                if (d.ResolutionDays < 1 || d.ResolutionDays > MaxDurationDays)
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Geçersiz çözüm süresi - Uyuşmazlık atlanıyor: {d.Id}");
+                    continue;
+                }
+                double imposedTariff = Math.Clamp(d.ImposedTariff, 0.0, MaxTariffRate);
+
+                // Check duplicate
+                if (_disputes.ContainsKey(d.Id))
+                {
+                    GD.PrintErr($"[BilateralTradeSystem] LoadSaveData: Duplicate uyuşmazlık ID - Atlanıyor: {d.Id}");
+                    continue;
+                }
+
                 _disputes[d.Id] = new TradeDispute
                 {
                     Id = d.Id,
@@ -1365,11 +1518,11 @@ public static class BilateralTradeSystem
                     Product = d.Product,
                     DayFiled = d.DayFiled,
                     ResolutionDays = d.ResolutionDays,
-                    DaysRemaining = d.DaysRemaining,
+                    DaysRemaining = Math.Max(0, d.DaysRemaining),
                     Active = d.Active,
                     Resolved = d.Resolved,
                     InFavorOfComplainant = d.InFavorOfComplainant,
-                    ImposedTariff = d.ImposedTariff
+                    ImposedTariff = imposedTariff
                 };
             }
         }

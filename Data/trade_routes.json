@@ -1,0 +1,13 @@
+{
+  "BaseLandEfficiency": 1.0,
+  "BaseSeaEfficiency": 0.85,
+  "BaseAirEfficiency": 0.5,
+  "PiracyBaseRisk": 0.05,
+  "PiracySupremacyThreshold": 65.0,
+  "PiracyMaxRisk": 0.4,
+  "EmbargoBlockMultiplier": 1.0,
+  "DisruptionRecoveryPerDay": 0.1,
+  "TransitFeeRate": 0.02,
+  "MinSecurityForFullEfficiency": 0.7,
+  "MaxIncidentDurationDays": 365
+}

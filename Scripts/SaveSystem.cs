@@ -122,6 +122,8 @@ public static class SaveSystem
         public OppositionSystem.OppositionSave Opposition { get; set; } // M60.4: muhalefet modu & geri dönüş
         public CommodityMarketSystem.CommodityMarketSave CommodityMarket { get; set; } // M61.1: stratejik emtia piyasası
         public BilateralTradeSystem.BilateralTradeSave BilateralTrade { get; set; } // M61.2: ikili ticaret anlaşmaları, tarifeler, ambargolar
+        public TradeRouteSystem.TradeRouteSave TradeRoutes { get; set; } // M61.3: ticaret koridorları ve SeaZone entegrasyonu
+        public CentralBankSystem.CentralBankSave CentralBank { get; set; } // M61.4: merkez bankası ve IMF
     }
 
     // ===== Economy DTOs =====
@@ -803,6 +805,8 @@ public static class SaveSystem
             Opposition = OppositionSystem.GetSaveData(), // M60.4: muhalefet modu & geri dönüş
             CommodityMarket = CommodityMarketSystem.GetSaveData(), // M61.1: stratejik emtia piyasası
             BilateralTrade = BilateralTradeSystem.GetSaveData(), // M61.2: ikili ticaret anlaşmaları, tarifeler, ambargolar
+            TradeRoutes = TradeRouteSystem.GetSaveData(), // M61.3: ticaret koridorları ve SeaZone entegrasyonu
+            CentralBank = CentralBankSystem.GetSaveData(), // M61.4: merkez bankası ve IMF
         };
 
         EnsureSavesDir();
@@ -1068,6 +1072,14 @@ public static class SaveSystem
             // M61.2: ikili ticaret anlaşmaları, tarifeler, ambargolar — kayıtta varsa geri yüklenir
             if (save.BilateralTrade != null)
                 BilateralTradeSystem.LoadSaveData(save.BilateralTrade);
+
+            // M61.3: ticaret koridorları ve SeaZone entegrasyonu — kayıtta varsa geri yüklenir
+            if (save.TradeRoutes != null)
+                TradeRouteSystem.LoadSaveData(save.TradeRoutes);
+
+            // M61.4: merkez bankası ve IMF — kayıtta varsa geri yüklenir
+            if (save.CentralBank != null)
+                CentralBankSystem.LoadSaveData(save.CentralBank);
 
             // 5) Sinyaller: harita sahipliği, UI, tarih
             var gm = GameManager.Instance;

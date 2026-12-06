@@ -973,6 +973,72 @@ public static class SaveLoadTest
         double rarePrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "rare_earth")?.CurrentPrice ?? 0.0;
         sb.AppendLine($"Emtia: emtia={commodityCount}, şok={activeShockCount}, petrol=${oilPrice:F2}, gaz=${gasPrice:F2}, buğday=${wheatPrice:F2}, çip=${chipPrice:F2}, nadir=${rarePrice:F0}, hash={commodityHash}");
 
+        // M61.2: İkili Ticaret Anlaşmaları özeti (save/load A==B karşılaştırmasına girer)
+        var bilateralSave = BilateralTradeSystem.GetSaveData();
+        int agrCount = bilateralSave?.Agreements?.Length ?? 0;
+        int tariffCount = bilateralSave?.Tariffs?.Length ?? 0;
+        int embargoCount = bilateralSave?.Embargoes?.Length ?? 0;
+        int disputeCount = bilateralSave?.Disputes?.Length ?? 0;
+        int bilateralHash = 0;
+        if (bilateralSave != null)
+        {
+            if (bilateralSave.Agreements != null)
+            {
+                foreach (var a in bilateralSave.Agreements.OrderBy(x => x.Id))
+                    bilateralHash = bilateralHash * 31 + (a.Id + "|" + a.Type + "|" + a.CountryA + "|" + a.CountryB + "|" + a.Active + "|" + a.DaySigned + "|" + a.DurationDays).GetHashCode();
+            }
+            if (bilateralSave.Embargoes != null)
+            {
+                foreach (var e in bilateralSave.Embargoes.OrderBy(x => x.Id))
+                    bilateralHash = bilateralHash * 31 + (e.Id + "|" + e.Type + "|" + e.InitiatorId + "|" + e.TargetId + "|" + e.Active + "|" + e.DayStarted + "|" + e.DurationDays).GetHashCode();
+            }
+        }
+        sb.AppendLine($"İkiliTicaret: anlaşma={agrCount}, tarife={tariffCount}, ambargo={embargoCount}, uyuşmazlık={disputeCount}, hash={bilateralHash}");
+
+        // M61.3: Ticaret Koridorları özeti (save/load A==B karşılaştırmasına girer)
+        var tradeRouteSave = TradeRouteSystem.GetSaveData();
+        int corridorCount = tradeRouteSave?.Corridors?.Length ?? 0;
+        int incidentCount = tradeRouteSave?.ActiveIncidents?.Length ?? 0;
+        int tradeRouteHash = 0;
+        if (tradeRouteSave != null)
+        {
+            if (tradeRouteSave.Corridors != null)
+            {
+                foreach (var c in tradeRouteSave.Corridors.OrderBy(x => x.Id))
+                    tradeRouteHash = tradeRouteHash * 31 + (c.Id + "|" + c.Type + "|" + c.OriginCountryId + "|" + c.DestinationCountryId + "|" + c.Status + "|" + c.SecurityLevel.ToString("R") + "|" + c.CurrentEfficiency.ToString("R")).GetHashCode();
+            }
+            if (tradeRouteSave.ActiveIncidents != null)
+            {
+                foreach (var i in tradeRouteSave.ActiveIncidents.OrderBy(x => x.Id))
+                    tradeRouteHash = tradeRouteHash * 31 + (i.Id + "|" + i.CorridorId + "|" + i.Reason + "|" + i.Severity.ToString("R") + "|" + i.DayStarted + "|" + i.DurationDays).GetHashCode();
+            }
+        }
+        sb.AppendLine($"TicaretKoridorları: koridor={corridorCount}, olay={incidentCount}, hash={tradeRouteHash}");
+
+        // M61.4: Merkez Bankası ve IMF özeti (save/load A==B karşılaştırmasına girer)
+        var centralBankSave = CentralBankSystem.GetSaveData();
+        int bankCount = centralBankSave?.CentralBanks?.Length ?? 0;
+        int imfProgramCount = centralBankSave?.IMFPrograms?.Length ?? 0;
+        int reviewCount = centralBankSave?.ReviewHistory?.Length ?? 0;
+        int centralBankHash = 0;
+        if (centralBankSave != null)
+        {
+            if (centralBankSave.CentralBanks != null)
+            {
+                foreach (var b in centralBankSave.CentralBanks.OrderBy(x => x.CountryId))
+                    centralBankHash = centralBankHash * 31 + (b.CountryId + "|" + b.PolicyRate.ToString("R") + "|" + b.ForeignReserves.ToString("R") + "|" + b.ExchangeRate.ToString("R") + "|" + b.Stance).GetHashCode();
+            }
+            if (centralBankSave.IMFPrograms != null)
+            {
+                foreach (var p in centralBankSave.IMFPrograms.OrderBy(x => x.Id))
+                    centralBankHash = centralBankHash * 31 + (p.Id + "|" + p.Type + "|" + p.Active + "|" + p.TotalAmount.ToString("R") + "|" + p.DisbursedAmount.ToString("R") + "|" + p.CompletedReviews).GetHashCode();
+            }
+        }
+        double avgPolicyRate = centralBankSave?.CentralBanks?.Average(b => b.PolicyRate) ?? 0.0;
+        double totalReserves = centralBankSave?.CentralBanks?.Sum(b => b.ForeignReserves) ?? 0.0;
+        int activeIMF = centralBankSave?.IMFPrograms?.Count(p => p.Active) ?? 0;
+        sb.AppendLine($"MerkezBankası: banka={bankCount}, ort_faiz={avgPolicyRate:F2}%, toplam_rezerv=${totalReserves:F1}mld, IMF_programı={imfProgramCount}, aktif_IMF={activeIMF}, hash={centralBankHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

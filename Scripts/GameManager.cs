@@ -216,6 +216,7 @@ public partial class GameManager : Node
         bool uiTest = false;              // M-UI: UI sistemi testi (--ui-test)
         bool politicsDepthTest = false;      // M60.2: seçim derinliği testi (münazara, koalisyon, muhalefet) (--politics-depth-test)
         bool tradeTest = false;              // M61.2: ikili ticaret testi (--trade-test)
+        bool tradeRouteTest = false;         // M61.3: ticaret koridorları testi (--trade-route-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -436,6 +437,8 @@ public partial class GameManager : Node
                 politicsDepthTest = true;
             else if (arg == "--trade-test")
                 tradeTest = true;
+            else if (arg == "--trade-route-test")
+                tradeRouteTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -614,6 +617,12 @@ public partial class GameManager : Node
 
         // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar sistemi.
         BilateralTradeSystem.Initialize();
+
+        // M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu sistemi.
+        TradeRouteSystem.Initialize();
+
+        // M61.4: Merkez Bankası ve IMF sistemi.
+        CentralBankSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1061,6 +1070,10 @@ public partial class GameManager : Node
         if (tradeTest)
             RunTradeTest();
 
+        // M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu testi (--trade-route-test)
+        if (tradeRouteTest)
+            RunTradeRouteTest();
+
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
             RunTooltipTest();
@@ -1353,6 +1366,12 @@ public partial class GameManager : Node
 
         // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar — ambargo süreleri, uyuşmazlık çözümü, anlaşma yenileme.
         BilateralTradeSystem.DailyTick(TotalDays);
+
+        // M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu — koridor güvenliği, verimlilik, olay işleme.
+        TradeRouteSystem.DailyTick(TotalDays);
+
+        // M61.4: Merkez Bankası ve IMF — faiz politikası, rezerv yönetimi, IMF programları.
+        CentralBankSystem.DailyTick(TotalDays);
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
@@ -1741,6 +1760,12 @@ public partial class GameManager : Node
 
         // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar sistemi yeni oyun için sıfırla.
         BilateralTradeSystem.ResetForNewGame();
+
+        // M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu sistemi yeni oyun için sıfırla.
+        TradeRouteSystem.ResetForNewGame();
+
+        // M61.4: Merkez Bankası ve IMF sistemi yeni oyun için sıfırla.
+        CentralBankSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -15673,6 +15698,247 @@ private void RunBalanceTest()
         if (emptyAgreements.Count != 0 || emptyEmbargoes.Count != 0 || emptyDisputes.Count != 0)
         {
             GD.PrintErr("[TradeTest] HATA: Reset sonrası temiz veri bekleniyor");
+            ok = false;
+        }
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu testi (--trade-route-test)
+    /// Koridor oluşturma, güvenlik/verimlilik hesaplama, olay tetikleme, Save/Load A==B doğrular.
+    /// Normal oyunda ASLA çalışmaz.
+    /// </summary>
+    private void RunTradeRouteTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M61.3: TİCARET KORİDORLARI TESTİ (--trade-route-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Oyuncu ülkesini ayarla
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[TradeRouteTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // Hedef ülke: USA ve JPN paylaştığı deniz bölgesi (north_pacific) ve komşu değil (sadece hava/deniz)
+        // USA ve CAN hem komşu hem paylaşılan deniz bölgesi (north_pacific, north_sea) - tam test için ideal
+        string targetId = "CAN";
+        var targetData = CountryDatabase.Get(targetId);
+        if (targetData == null)
+        {
+            GD.PrintErr($"[TradeRouteTest] {targetId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[TradeRouteTest] Oyuncu: {playerId} ({playerData.Name}), Hedef: {targetId} ({targetData.Name})");
+
+        // İlişkileri ayarla (pozitif - FTA için +30 minimum, ambargo için -50 altı)
+        DiplomacySystem.ModifyRelation(playerId, targetId, 80);
+        DiplomacySystem.ModifyRelation(targetId, playerId, 80);
+
+        // 10 gün ilerlet (koridorların güvenlik hesaplaması için)
+        for (int i = 0; i < 10; i++)
+            DailyTick();
+
+        // ===== 1) Koridor Oluşturma ve Temel Kontroller =====
+        GD.Print("[TradeRouteTest] 1) Koridor oluşturma ve temel kontroller...");
+        var corridors = TradeRouteSystem.GetCorridorsFor(playerId);
+        GD.Print($"[TradeRouteTest] USA için koridor sayısı: {corridors.Count}");
+
+        // USA-CAN koridorlarını bul (komşu + paylaşılan deniz bölgesi = Land + Sea + Air = 3)
+        var usaCanCorridors = corridors.Where(c =>
+            (c.OriginCountryId == "USA" && c.DestinationCountryId == "CAN") ||
+            (c.OriginCountryId == "CAN" && c.DestinationCountryId == "USA")).ToList();
+
+        GD.Print($"[TradeRouteTest] USA-CAN koridorları: {usaCanCorridors.Count} (Land/Sea/Air)");
+        foreach (var c in usaCanCorridors)
+        {
+            GD.Print($"  - {c.Type}: Güvenlik={c.SecurityLevel:F2}, Verimlilik={c.CurrentEfficiency:F2}, Durum={c.Status}, SeaZones={string.Join(",", c.SeaZoneIds)}");
+        }
+
+        // USA-CAN komşu olduğu için Land, paylaştıkları deniz bölgeleri için Sea, her zaman Air = 3
+        if (usaCanCorridors.Count != 3) // Land, Sea, Air
+        {
+            GD.PrintErr($"[TradeRouteTest] HATA: Beklenen 3 koridor (Land+Sea+Air), bulundu {usaCanCorridors.Count}");
+            ok = false;
+        }
+
+        // ===== 2) Deniz Koridor Güvenliği (SeaZone hakimiyeti) =====
+        GD.Print("[TradeRouteTest] 2) Deniz koridor güvenliği (SeaZone hakimiyeti)...");
+        var seaCorridor = usaCanCorridors.FirstOrDefault(c => c.Type == TradeRouteSystem.RouteType.Sea);
+        if (seaCorridor != null)
+        {
+            GD.Print($"[TradeRouteTest] Deniz koridoru: {seaCorridor.Id}");
+            GD.Print($"  Güvenlik: {seaCorridor.SecurityLevel:F2}, Korsanlık Riski: {seaCorridor.PiracyRisk:F2}");
+            GD.Print($"  Geçtiği bölgeler: {string.Join(", ", seaCorridor.SeaZoneIds)}");
+
+            // SeaZone hakimiyetini kontrol et
+            foreach (var zoneId in seaCorridor.SeaZoneIds)
+            {
+                float supUSA = SeaZoneSystem.Supremacy(zoneId, "USA");
+                float supCAN = SeaZoneSystem.Supremacy(zoneId, "CAN");
+                GD.Print($"  Bölge {zoneId}: USA hakimiyet={supUSA:F1}, CAN hakimiyet={supCAN:F1}");
+            }
+
+            if (seaCorridor.SecurityLevel < 0.0 || seaCorridor.SecurityLevel > 1.0)
+            {
+                GD.PrintErr("[TradeRouteTest] HATA: Güvenlik 0-1 aralığında olmalı");
+                ok = false;
+            }
+        }
+        else
+        {
+            GD.PrintErr("[TradeRouteTest] HATA: Deniz koridoru bulunamadı");
+            ok = false;
+        }
+
+        // ===== 3) Kara Koridor Güvenliği (Komşuluk) =====
+        GD.Print("[TradeRouteTest] 3) Kara koridor güvenliği (Komşuluk)...");
+        var landCorridor = usaCanCorridors.FirstOrDefault(c => c.Type == TradeRouteSystem.RouteType.Land);
+        if (landCorridor != null)
+        {
+            GD.Print($"[TradeRouteTest] Kara koridoru: {landCorridor.Id}");
+            GD.Print($"  Güvenlik: {landCorridor.SecurityLevel:F2}, Verimlilik={landCorridor.CurrentEfficiency:F2}");
+            // Komşu olduğu için güvenlik yüksek olmalı
+            if (landCorridor.SecurityLevel < 0.5)
+            {
+                GD.PrintErr("[TradeRouteTest] HATA: Komşu ülke kara koridoru yüksek güvenlikte olmalı");
+                ok = false;
+            }
+        }
+        else
+        {
+            GD.PrintErr("[TradeRouteTest] HATA: Kara koridoru bulunamadı (USA-CAN komşu olmalı)");
+            ok = false;
+        }
+
+        // ===== 4) Olay Tetikleme (Korsanlık) =====
+        GD.Print("[TradeRouteTest] 4) Olay tetikleme (Korsanlık)...");
+        if (seaCorridor != null)
+        {
+            bool incidentTriggered = TradeRouteSystem.TriggerIncident(seaCorridor.Id, "piracy", 0.6, 30, TotalDays);
+            GD.Print($"[TradeRouteTest] Korsanlık olayı tetikleme: {incidentTriggered}");
+
+            // 5 gün ilerlet
+            for (int i = 0; i < 5; i++)
+                DailyTick();
+
+            // Koridor verimliliği düşmeli
+            GD.Print($"[TradeRouteTest] Olay sonrası deniz verimlilik: {seaCorridor.CurrentEfficiency:F2}");
+            GD.Print($"[TradeRouteTest] Olay sonrası deniz durum: {seaCorridor.Status}");
+
+            if (seaCorridor.CurrentEfficiency >= seaCorridor.BaseEfficiency)
+            {
+                GD.PrintErr("[TradeRouteTest] HATA: Olay sonrası verimlilik düşmeli");
+                ok = false;
+            }
+
+            // Aktif olaylar
+            var activeIncidents = TradeRouteSystem.ActiveIncidents;
+            GD.Print($"[TradeRouteTest] Aktif olay sayısı: {activeIncidents.Count}");
+            if (activeIncidents.Count == 0)
+            {
+                GD.PrintErr("[TradeRouteTest] HATA: Aktif olay bekleniyor");
+                ok = false;
+            }
+        }
+
+        // ===== 5) Ambargo Etkisi (BilateralTradeSystem entegrasyonu) =====
+        GD.Print("[TradeRouteTest] 5) Ambargo etkisi (BilateralTradeSystem entegrasyonu)...");
+        // İlişkiyi ambargo için yeterince düşük yap (-50 altına)
+        DiplomacySystem.ModifyRelation(playerId, targetId, -150);
+        DiplomacySystem.ModifyRelation(targetId, playerId, -150);
+        // Güncelle
+        for (int i = 0; i < 2; i++)
+            DailyTick();
+
+        bool embargoSet = BilateralTradeSystem.ImposeEmbargo(playerId, targetId, BilateralTradeSystem.EmbargoType.FullEmbargo, 180, TotalDays);
+        GD.Print($"[TradeRouteTest] Tam ambargo (USA->CAN): {embargoSet}");
+
+        // 2 gün ilerlet
+        for (int i = 0; i < 2; i++)
+            DailyTick();
+
+        // Koridor bloke olmalı
+        if (seaCorridor != null)
+        {
+            GD.Print($"[TradeRouteTest] Ambargo sonrası deniz koridor durumu: {seaCorridor.Status}");
+            GD.Print($"[TradeRouteTest] Ambargo sonrası deniz güvenlik: {seaCorridor.SecurityLevel:F2}");
+
+            if (seaCorridor.Status != TradeRouteSystem.RouteStatus.Blocked)
+            {
+                GD.PrintErr("[TradeRouteTest] HATA: Ambargo varken koridor bloke olmalı");
+                ok = false;
+            }
+        }
+
+        if (landCorridor != null)
+        {
+            GD.Print($"[TradeRouteTest] Ambargo sonrası kara koridor durumu: {landCorridor.Status}");
+            if (landCorridor.Status != TradeRouteSystem.RouteStatus.Blocked)
+            {
+                GD.PrintErr("[TradeRouteTest] HATA: Ambargo varken kara koridor da bloke olmalı");
+                ok = false;
+            }
+        }
+
+        // ===== 6) Ticaret Verimliliği API =====
+        GD.Print("[TradeRouteTest] 6) Ticaret verimliliği API...");
+        double tradeEff = TradeRouteSystem.GetTradeEfficiency(playerId, targetId);
+        GD.Print($"[TradeRouteTest] USA-CAN ticaret verimliliği: {tradeEff:F2}");
+
+        // ===== 7) Save/Load A==B Testi =====
+        GD.Print("[TradeRouteTest] 7) Save/Load A==B testi...");
+        var saveData = TradeRouteSystem.GetSaveData();
+        TradeRouteSystem.LoadSaveData(saveData);
+        var saveData2 = TradeRouteSystem.GetSaveData();
+
+        bool saveLoadOk = saveData.Corridors.Length == saveData2.Corridors.Length
+            && saveData.ActiveIncidents.Length == saveData2.ActiveIncidents.Length;
+
+        GD.Print($"[TradeRouteTest] Save/Load A==B: {saveLoadOk} (koridor: {saveData.Corridors.Length}, olay: {saveData.ActiveIncidents.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // Detaylı karşılaştırma
+        if (saveData.Corridors.Length > 0)
+        {
+            for (int i = 0; i < saveData.Corridors.Length; i++)
+            {
+                var a = saveData.Corridors[i];
+                var b = saveData2.Corridors[i];
+                if (a.Id != b.Id || a.Type != b.Type || a.OriginCountryId != b.OriginCountryId || a.DestinationCountryId != b.DestinationCountryId)
+                {
+                    GD.PrintErr($"[TradeRouteTest] HATA: Koridor veri uyuşmazlığı: {a.Id} vs {b.Id}");
+                    ok = false;
+                }
+            }
+        }
+
+        // ===== 8) ResetForNewGame Temizliği =====
+        GD.Print("[TradeRouteTest] 8) ResetForNewGame temizliği...");
+        TradeRouteSystem.ResetForNewGame();
+        var emptyCorridors = TradeRouteSystem.Corridors;
+        var emptyIncidents = TradeRouteSystem.ActiveIncidents;
+
+        GD.Print($"[TradeRouteTest] Reset sonrası: Koridor={emptyCorridors.Count}, Olay={emptyIncidents.Count}");
+        if (emptyIncidents.Count != 0)
+        {
+            GD.PrintErr("[TradeRouteTest] HATA: Reset sonrası temiz olay verisi bekleniyor");
             ok = false;
         }
 

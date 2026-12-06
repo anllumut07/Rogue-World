@@ -1,0 +1,17 @@
+{
+  "BasePolicyRate": 5.0,
+  "DefaultInflationTarget": 2.0,
+  "MaxPolicyRate": 25.0,
+  "MinPolicyRate": 0.0,
+  "RateChangeStep": 0.25,
+  "RateChangeCooldown": 30,
+  "InflationResponseCoefficient": 0.5,
+  "OutputGapCoefficient": 0.3,
+  "ReserveRequirementRatio": 0.10,
+  "MaxReserveRatio": 0.30,
+  "IMFQuotaMultiplier": 1.0,
+  "IMFInterestRate": 0.02,
+  "IMFStandardDuration": 365,
+  "IMFReviewInterval": 90,
+  "IMFConditionalityStrictness": 0.7
+}

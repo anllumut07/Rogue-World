@@ -65,8 +65,10 @@ public static class CountryAI
     private const int MaxFactoriesPerLine = 15;     // HOI4: kuyruk öğesi başına 15 fabrika
     private const int BuildPointsNeeded = 70 * 5 * 15; // 5250 — 15 fabrikayla 70 gün
 
-    private const int MaxDecisionsPerDay = 10;      // Günde karar verilecek AI ülke sayısı
-    private const int MinDecisionInterval = 5;      // Aynı ülke en erken kaç günde bir karar alır
+    private const int BaseMaxDecisionsPerDay = 10;  // Temel değer (50 AI için)
+    // S6.5.2: AI ülke sayısına göre ölçekle — her ~5 günde bir karar versin
+    private static int MaxDecisionsPerDay => Math.Max(BaseMaxDecisionsPerDay, _aiCountryIds.Count / 5);
+    private const int MinDecisionInterval = 2;      // Aynı ülke en erken kaç günde bir karar alır
 
     // Detaylı "başladı" logları yalnızca bu nüfus üstü ülkelerde (log spam kontrolü)
     private const long MajorPopulationThreshold = 20_000_000;

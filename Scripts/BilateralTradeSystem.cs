@@ -1306,7 +1306,7 @@ public static class BilateralTradeSystem
         const double MaxTradeBlockMultiplier = 10.0;
         const int MinDurationDays = 1;
         const int MaxDurationDays = 3650; // 10 years
-        const int MaxHistoryDays = 3650;
+        // const int MaxHistoryDays = 3650; // reserved for future validation
 
         _agreements.Clear();
         if (save.Agreements != null)

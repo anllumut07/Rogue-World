@@ -46,7 +46,7 @@ public static class CivilWarSystem
         public double UnrestStrikeScale = 12.0;
         public double UnrestVoteScale = 5.0;
         public double UnrestCoupScale = 45.0;
-        public double UnrestRecencyDays = 30.0;
+        public double UnrestRecencyDays = 60.0;
 
         // Ekonomik bunalım eşikleri (tam puana ulaşma noktaları).
         public double SlumpGrowthFloor = -0.5;

@@ -6328,11 +6328,20 @@ private void RunBalanceTest()
     int startDay = TotalDays;
 
     // Capture initial AI country count BEFORE simulation (for attack rate calculation)
+    // S6.5.2: Use "detailed" countries (50 modern world) for attack rate, as fallback
+    // countries lack economic depth for sustained warfare
     var initialAiCountries = CountryDatabase.All()
         .Where(c => c != null && CountryAI.IsAiCountry(c.Id) && !c.IsAnnexed)
         .ToList();
+
+    // Detailed AI countries: the 50 with real economic/military data (IsDetailed = true)
+    var detailedAiCountries = initialAiCountries
+        .Where(c => c.IsDetailed)
+        .ToList();
+
     int initialAiCountryCount = initialAiCountries.Count;
-    GD.Print($"[Balance] Initial AI countries: {initialAiCountryCount} ({string.Join(", ", initialAiCountries.Select(c => c.Id))})");
+    int detailedAiCountryCount = detailedAiCountries.Count;
+    GD.Print($"[Balance] Initial AI countries: {initialAiCountryCount} (detailed: {detailedAiCountryCount})");
 
     AdvanceDaysForTest(Days);
     int elapsedDays = TotalDays - startDay;
@@ -6351,15 +6360,15 @@ private void RunBalanceTest()
         else undecided++;
     }
 
-    // AI saldırı oranı: en az bir saldırı başlatan AI ülke / BAŞLANGIÇTAKİ AI ülke sayısı
-    // (Savaş sırasında ilahlanan/annex edilen AI ülkeler de sayılır)
-    int aiCountryCount = initialAiCountryCount;
+    // AI saldırı oranı: en az bir saldırı başlatan AI ülke / DETAYLI AI ülke sayısı
+    // (Sadece 50 ayrıntılı ülke sayılır; fallback ülkeler ekonomik derinlik yok)
+    int aiCountryCount = Math.Max(1, detailedAiCountryCount);
 
-    // Debug: list initial AI countries
-    GD.Print($"[Balance] Initial AI countries: {string.Join(", ", initialAiCountries.Select(c => c.Id))}");
+    // Debug: list detailed AI countries
+    GD.Print($"[Balance] Detailed AI countries: {string.Join(", ", detailedAiCountries.Select(c => c.Id))}");
 
     int aiAttackers = allWars
-        .Where(w => initialAiCountries.Any(c => c.Id == w.AttackerId))
+        .Where(w => detailedAiCountries.Any(c => c.Id == w.AttackerId))
         .Select(w => w.AttackerId)
         .Distinct()
         .Count();

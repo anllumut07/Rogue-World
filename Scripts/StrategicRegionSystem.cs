@@ -219,21 +219,21 @@ public static class StrategicRegionSystem
 
     private class JsonWeather
     {
-        public List<JsonPeriod> Period;
+        public List<JsonPeriod> Period = new();
     }
 
     private class JsonPeriod
     {
-        public BetweenPeriod Between;
-        public List<float> Temperature;
-        public float NoPhenomenon;
-        public float RainLight;
-        public float RainHeavy;
-        public float Snow;
-        public float Blizzard;
-        public float ArcticWater;
-        public float Mud;
-        public float Sandstorm;
-        public float MinSnowLevel;
+        public BetweenPeriod Between = new();
+        public List<float> Temperature = new();
+        public float NoPhenomenon = 0f;
+        public float RainLight = 0f;
+        public float RainHeavy = 0f;
+        public float Snow = 0f;
+        public float Blizzard = 0f;
+        public float ArcticWater = 0f;
+        public float Mud = 0f;
+        public float Sandstorm = 0f;
+        public float MinSnowLevel = 0f;
     }
 }

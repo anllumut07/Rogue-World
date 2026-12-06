@@ -248,6 +248,6 @@ public static class RailwaySystem
     {
         public int OwnerLevel;
         public int NumSegments;
-        public List<int> Provinces;
+        public List<int> Provinces = new();
     }
 }

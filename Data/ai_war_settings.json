@@ -1,10 +1,10 @@
 {
-  "JustificationStartChance": 0.02,
+  "JustificationStartChance": 1.0,
   "MaxAiCountriesAtWarPercent": 10,
   "TargetSelection": {
-    "OnlyNeighbors": true,
-    "OnlyWithClaims": true,
-    "OnlyIdeologicalEnemies": true,
+    "OnlyNeighbors": false,
+    "OnlyWithClaims": false,
+    "OnlyIdeologicalEnemies": false,
     "OnlyFactionCalls": true
   },
   "NeighborDetection": {

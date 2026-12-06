@@ -341,34 +341,34 @@ public static class StraitCanalSystem
     private class JsonRule
     {
         public string Name;
-        public List<int> RequiredProvinces;
-        public JsonPermissions Contested;
-        public JsonPermissions Enemy;
-        public JsonPermissions Friend;
-        public JsonPermissions Neutral;
-        public JsonDisableConditions IsDisabled;
-        public int Icon;
-        public JsonElement Offset; // Can be array or object
+        public List<int> RequiredProvinces = new();
+        public JsonPermissions Contested = new();
+        public JsonPermissions Enemy = new();
+        public JsonPermissions Friend = new();
+        public JsonPermissions Neutral = new();
+        public JsonDisableConditions IsDisabled = new();
+        public int Icon = 0;
+        public JsonElement Offset = default; // Can be array or object
         public string DisabledTooltip;
     }
 
     private class JsonPermissions
     {
-        public bool Army;
-        public bool Navy;
-        public bool Submarine;
-        public bool Trade;
+        public bool Army = false;
+        public bool Navy = false;
+        public bool Submarine = false;
+        public bool Trade = false;
     }
 
     private class JsonDisableConditions
     {
         public string Tooltip;
-        public JsonElement OR;
-        public JsonElement AND;
-        public JsonElement NOT;
-        public JsonElement HasGlobalFlag;
-        public JsonElement HasCountryFlag;
-        public JsonElement HasDynamicModifier;
+        public JsonElement OR = default;
+        public JsonElement AND = default;
+        public JsonElement NOT = default;
+        public JsonElement HasGlobalFlag = default;
+        public JsonElement HasCountryFlag = default;
+        public JsonElement HasDynamicModifier = default;
     }
 
     private class JsonDynamicModifier

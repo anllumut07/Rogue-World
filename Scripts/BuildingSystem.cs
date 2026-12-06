@@ -471,6 +471,6 @@ public static class BuildingSystem
         public string BuildingType;
         public float X, Y, Z;
         public float Rotation;
-        public int Level;
+        public int Level = 0;
     }
 }

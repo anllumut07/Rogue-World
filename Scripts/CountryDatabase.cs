@@ -141,11 +141,11 @@ public static class CountryDatabase
                 Aluminum = (h >> 7) % 2,
                 Tungsten = (h >> 9) % 2,
                 Chromium = (h >> 11) % 2,
-                PoliticalPower = 30,
+                PoliticalPower = 40,
                 StabilityPercent = 50 + (h >> 13) % 20,
                 WarSupportPercent = 10 + (h >> 15) % 10,
                 ResearchSlots = 2,
-                StartingDivisions = 2 + h % 6
+                StartingDivisions = 8 + h % 8
             };
         }
     }
@@ -261,6 +261,65 @@ public static class CountryDatabase
         {
             GD.PrintErr($"HATA: {CurrentPath} okunamadı: {e.Message}");
         }
+
+        // M48 / S6.5.2: Harita verisindeki tüm ülkeleri yükle (~180 ülke)
+        // Modern senaryo 50 ayrıntılı ülke içerir; kalanları fallback ile doldur
+        LoadMapCountries();
+    }
+
+    // Harita verisinden (Data/map/countries.json) tüm ülke ISO3 kodlarını yükle
+    // ve detaylı verisi olmayanları fallback ile oluştur.
+    private static void LoadMapCountries()
+    {
+        const string mapCountriesPath = "res://Data/map/countries.json";
+        if (!Godot.FileAccess.FileExists(mapCountriesPath))
+        {
+            GD.PrintErr($"UYARI: {mapCountriesPath} bulunamadı, harita ülkeleri yüklenemedi.");
+            return;
+        }
+
+        try
+        {
+            var options = new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true };
+            string json = Godot.FileAccess.GetFileAsString(mapCountriesPath);
+            var mapCountries = JsonSerializer.Deserialize<List<MapCountry>>(json, options);
+
+            if (mapCountries != null)
+            {
+                int added = 0;
+                foreach (var mc in mapCountries)
+                {
+                    if (string.IsNullOrEmpty(mc.Iso3)) continue;
+                    string id = mc.Iso3;
+
+                    // Zaten yüklüyse (modern senaryo 50 ülke) atla
+                    if (_byId.ContainsKey(id)) continue;
+
+                    // Fallback verisi oluştur (GenerateFallback zaten deterministik)
+                    var fallback = GenerateFallback(id, mc.Name);
+                    fallback.IsDetailed = false;
+                    _byId[id] = fallback;
+                    added++;
+                }
+                InvalidateAllCache();
+                GD.Print($"CountryDatabase: Harita verisinden {added} ek ülke yüklendi (toplam {_byId.Count} ülke).");
+            }
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"HATA: Harita ülkeleri yüklenemedi: {e.Message}");
+        }
+    }
+
+    // Data/map/countries.json yapısı
+    private class MapCountry
+    {
+        public string Iso3 { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Sovereign { get; set; } = "";
+        public double AreaKm2 { get; set; }
+        public List<double> Bbox { get; set; } = new();
+        public Dictionary<string, object> Lod { get; set; } = new();
     }
 
     // countries.json ham girdi kaydı

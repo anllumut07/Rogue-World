@@ -42,37 +42,45 @@ public static class AudioSystem
     private static void EnsureBuses()
     {
         // Master bus zaten var (index 0)
-        // Bus sayısını kontrol et, yoksa oluştur
-        int busCount = AudioServer.GetBusCount();
+        // Bus'ları güvenli bir şekilde oluştur/yeniden adlandır
+        try
+        {
+            // Music bus (index 1)
+            if (AudioServer.GetBusCount() <= 1)
+            {
+                AudioServer.AddBus(1);
+            }
+            if (!AudioServer.GetBusName(1).Equals("Music"))
+            {
+                AudioServer.SetBusName(1, "Music");
+            }
 
-        // Music bus (index 1)
-        if (busCount <= 1)
-        {
-            AudioServer.AddBus(1);
-        }
-        if (!AudioServer.GetBusName(1).Equals("Music"))
-        {
-            AudioServer.SetBusName(1, "Music");
-        }
+            // SFX bus (index 2)
+            if (AudioServer.GetBusCount() <= 2)
+            {
+                AudioServer.AddBus(2);
+            }
+            if (!AudioServer.GetBusName(2).Equals("SFX"))
+            {
+                AudioServer.SetBusName(2, "SFX");
+            }
 
-        // SFX bus (index 2)
-        if (busCount <= 2)
-        {
-            AudioServer.AddBus(2);
-        }
-        if (!AudioServer.GetBusName(2).Equals("SFX"))
-        {
-            AudioServer.SetBusName(2, "SFX");
-        }
+            // Ambient bus (index 3)
+            if (AudioServer.GetBusCount() <= 3)
+            {
+                AudioServer.AddBus(3);
+            }
+            if (!AudioServer.GetBusName(3).Equals("Ambient"))
+            {
+                AudioServer.SetBusName(3, "Ambient");
+            }
 
-        // Ambient bus (index 3)
-        if (busCount <= 3)
-        {
-            AudioServer.AddBus(3);
+            // Bus'ları Master'a bağla (send to master)
+            // Not: Godot 4'te bus'lar varsayılan olarak master'a gönderir
         }
-        if (!AudioServer.GetBusName(3).Equals("Ambient"))
+        catch (Exception e)
         {
-            AudioServer.SetBusName(3, "Ambient");
+            GD.PrintErr($"[AudioSystem] Bus kurulum hatası: {e.Message}");
         }
     }
 

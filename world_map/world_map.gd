@@ -459,15 +459,19 @@ func _process(delta: float) -> void:
 		return
 	var mp := get_viewport().get_mouse_position()
 	# Ensure camera transform is current after potential keyboard input
-	_cam._apply()
-	var cam: Camera3D = _cam.camera
+	if _cam:
+		_cam._apply()
+	var cam: Camera3D = _cam.camera if _cam else null
+	if not cam:
+		return
 	var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
 	var pid := 0
 	if not hit.is_empty():
 		pid = province_at_world(hit["pos"])
 	if pid != hovered_id:
 		hovered_id = pid
-		_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+		if _mat:
+			_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
 		province_hovered.emit(pid)
 		if pid > 0:
 			var p: Dictionary = provinces[pid]
@@ -477,9 +481,9 @@ func _process(delta: float) -> void:
 			_hover_label.text = ""
 	_hover_label.position = mp + Vector2(18.0, 22.0)
 
-	var dist: float = _cam.distance
+	var dist: float = _cam.distance if _cam else 0.0
 	var vp_size := get_viewport().get_visible_rect().size
-	var cam_camera: Camera3D = _cam.camera
+	var cam_camera: Camera3D = _cam.camera if _cam else null
 	if not cam_camera:
 		return
 	for entry in _clabels:
@@ -520,15 +524,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		# For trackpad taps, do raycast at current mouse position
 		var mp := get_viewport().get_mouse_position()
 		var cam: Camera3D = _cam.camera
-		var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
-		var pid := 0
-		if not hit.is_empty():
-			pid = province_at_world(hit["pos"])
-		select_province(pid)
-		# Also update hover for immediate feedback
-		hovered_id = pid
-		_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-		province_hovered.emit(pid)
+		if cam:
+			var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
+			var pid := 0
+			if not hit.is_empty():
+				pid = province_at_world(hit["pos"])
+			select_province(pid)
+			# Also update hover for immediate feedback
+			hovered_id = pid
+			if _mat:
+				_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+			province_hovered.emit(pid)
 	# Handle trackpad force click / secondary click (often generates as mouse button 2 or 3 on macOS)
 	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE):
 		# Right click on trackpad (two-finger tap or force click) - select province under cursor
@@ -537,14 +543,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var mp := get_viewport().get_mouse_position()
 		var cam: Camera3D = _cam.camera
-		var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
-		var pid := 0
-		if not hit.is_empty():
-			pid = province_at_world(hit["pos"])
-		if pid != hovered_id:
-			hovered_id = pid
-			_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-			province_hovered.emit(pid)
+		if cam:
+			var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
+			var pid := 0
+			if not hit.is_empty():
+				pid = province_at_world(hit["pos"])
+			if pid != hovered_id:
+				hovered_id = pid
+				if _mat:
+					_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+				province_hovered.emit(pid)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1:

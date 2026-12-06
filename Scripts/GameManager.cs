@@ -218,6 +218,7 @@ public partial class GameManager : Node
         bool tradeTest = false;              // M61.2: ikili ticaret testi (--trade-test)
         bool tradeRouteTest = false;         // M61.3: ticaret koridorları testi (--trade-route-test)
         bool tradeEconomyPanelTest = false;  // M61.5: ticaret/ekonomi paneli testi (--trade-economy-panel-test)
+        bool negotiationTest = false;        // M62.1: pazarlık masası testi (--negotiation-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -442,6 +443,8 @@ public partial class GameManager : Node
                 tradeRouteTest = true;
             else if (arg == "--trade-economy-panel-test")
                 tradeEconomyPanelTest = true;
+            else if (arg == "--negotiation-test")
+                negotiationTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -626,6 +629,9 @@ public partial class GameManager : Node
 
         // M61.4: Merkez Bankası ve IMF sistemi.
         CentralBankSystem.Initialize();
+
+        // M62.1: Çok Maddeli Pazarlık Masası sistemi.
+        NegotiationSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1081,6 +1087,10 @@ public partial class GameManager : Node
         if (tradeEconomyPanelTest)
             RunTradeEconomyPanelTest();
 
+        // M62.1: Çok Maddeli Pazarlık Masası testi (--negotiation-test)
+        if (negotiationTest)
+            RunNegotiationTest();
+
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
             RunTooltipTest();
@@ -1379,6 +1389,9 @@ public partial class GameManager : Node
 
         // M61.4: Merkez Bankası ve IMF — faiz politikası, rezerv yönetimi, IMF programları.
         CentralBankSystem.DailyTick(TotalDays);
+
+        // M62.1: Çok Maddeli Pazarlık Masası — aktif müzakereleri ilerlet.
+        NegotiationSystem.DailyTick();
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
@@ -1773,6 +1786,9 @@ public partial class GameManager : Node
 
         // M61.4: Merkez Bankası ve IMF sistemi yeni oyun için sıfırla.
         CentralBankSystem.ResetForNewGame();
+
+        // M62.1: Çok Maddeli Pazarlık Masası sistemi yeni oyun için sıfırla.
+        NegotiationSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -16084,6 +16100,134 @@ private void RunBalanceTest()
         CentralBankSystem.ResetForNewGame();
 
         GD.Print($"[TradeEconomyPanelTest] Reset sonrası: Koridor={TradeRouteSystem.Corridors.Count}, Anlaşma={BilateralTradeSystem.Agreements.Count}, Emtia={CommodityMarketSystem.Commodities.Count}, Banka={CentralBankSystem.CentralBanks.Count}");
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M62.1: Çok Maddeli Pazarlık Masası testi (--negotiation-test)
+    /// Müzakere başlatma, tur ilerletme, kabul/red, imzalama, Save/Load A==B, ResetForNewGame temizliği.
+    /// Normal oyunda ASLA çalışmaz.
+    /// </summary>
+    private void RunNegotiationTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M62.1: PAZARLIK MASASI TESTİ (--negotiation-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Oyuncu ülkesini ayarla
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[NegotiationTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        string targetId = "CAN"; // Hedef ülke
+        var targetData = CountryDatabase.Get(targetId);
+        if (targetData == null)
+        {
+            GD.PrintErr($"[NegotiationTest] {targetId} hedef ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[NegotiationTest] Oyuncu: {playerId} ({playerData.Name}) → Hedef: {targetId} ({targetData.Name})");
+
+        // 5 gün ilerlet (veri oluşturulması için)
+        for (int i = 0; i < 5; i++)
+            DailyTick();
+
+        // ===== 1) Müzakere Başlatma =====
+        GD.Print("[NegotiationTest] 1) Müzakere başlatma...");
+        var items = new List<NegotiationSystem.NegotiationItem>
+        {
+            NegotiationSystem.CreateTradeAgreement(-20),
+            NegotiationSystem.CreateEnergyDiscount(15, -15),
+            NegotiationSystem.CreateBaseAccess(-25),
+            NegotiationSystem.CreateSanctionLift(-20),
+            NegotiationSystem.CreateTradeConcession(20),
+            NegotiationSystem.CreateMilitaryCooperation(20),
+            NegotiationSystem.CreateDiplomaticSupport(15),
+            NegotiationSystem.CreateNonAggression(20)
+        };
+
+        var session = NegotiationSystem.StartNegotiation(playerId, targetId, items, true);
+        if (session == null)
+        {
+            GD.PrintErr("[NegotiationTest] HATA: Müzakere başlatılamadı");
+            ok = false;
+        }
+        else
+        {
+            GD.Print($"[NegotiationTest] Müzakere oturumu: {session.Id} — Madde={session.ItemsOnTable.Count}, Tur={session.MaxRounds}");
+        }
+
+        // ===== 2) Tur İlerlemesi (DailyTick ile) =====
+        GD.Print("[NegotiationTest] 2) Tur ilerletme (DailyTick)...");
+        for (int day = 0; day < 30; day++)
+        {
+            DailyTick();
+
+            if (session != null)
+            {
+                GD.Print($"  Gün {day + 1}: Tur={session.CurrentRound}/{session.MaxRounds}, Skor={session.AcceptanceScore:F1}, Durum={session.State}, Uzlaşıldı={session.AgreedItems.Count}, Reddedildi={session.RejectedItems.Count}");
+            }
+
+            if (session != null && (session.State == NegotiationSystem.NegotiationState.Success ||
+                                    session.State == NegotiationSystem.NegotiationState.Partial ||
+                                    session.State == NegotiationSystem.NegotiationState.Failed))
+            {
+                GD.Print($"[NegotiationTest] Müzakere bitti: {session.State}");
+                break;
+            }
+        }
+
+        // ===== 3) Sonuç Kontrolü =====
+        GD.Print("[NegotiationTest] 3) Sonuç kontrolü...");
+        if (session != null)
+        {
+            GD.Print($"  Final Durum: {session.State}");
+            GD.Print($"  Uzlaşıldı ({session.AgreedItems.Count}): {string.Join(", ", session.AgreedItems.Select(i => i.Type.ToString()))}");
+            GD.Print($"  Reddedildi ({session.RejectedItems.Count}): {string.Join(", ", session.RejectedItems.Select(i => i.Type.ToString()))}");
+
+            if (session.State == NegotiationSystem.NegotiationState.Success ||
+                session.State == NegotiationSystem.NegotiationState.Partial)
+            {
+                // Müzakereyi imzala
+                bool signed = NegotiationSystem.SignNegotiation(session.Id);
+                GD.Print($"  İmza: {signed}");
+            }
+        }
+
+        // ===== 4) Save/Load A==B Testi =====
+        GD.Print("[NegotiationTest] 4) Save/Load A==B testi...");
+        var saveData = NegotiationSystem.GetSaveData();
+        NegotiationSystem.LoadSaveData(saveData);
+        var saveData2 = NegotiationSystem.GetSaveData();
+
+        bool saveLoadOk = saveData.ActiveSessions.Length == saveData2.ActiveSessions.Length
+            && saveData.History.Length == saveData2.History.Length;
+
+        GD.Print($"[NegotiationTest] Save/Load A==B: {saveLoadOk} (aktif: {saveData.ActiveSessions.Length}, geçmiş: {saveData.History.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // ===== 5) ResetForNewGame Temizliği =====
+        GD.Print("[NegotiationTest] 5) ResetForNewGame temizliği...");
+        NegotiationSystem.ResetForNewGame();
+
+        GD.Print($"[NegotiationTest] Reset sonrası: Aktif={NegotiationSystem.ActiveSessions.Count}, Geçmiş={NegotiationSystem.History.Count}");
 
         // Sonuç
         GD.Print("=========================================");

@@ -1394,6 +1394,16 @@ public static class DiplomacySystem
         return _nonAggressionPacts.Contains(pair);
     }
 
+    /// <summary>
+    /// Dahili kullanım için: saldırmazlık paktı ekler (UI onayı olmadan).
+    /// </summary>
+    internal static void AddNonAggressionPactInternal(string a, string b)
+    {
+        var pair = a.CompareTo(b) < 0 ? $"{a}-{b}" : $"{b}-{a}";
+        if (!_nonAggressionPacts.Contains(pair))
+            _nonAggressionPacts.Add(pair);
+    }
+
     public static Faction GetFactionOf(string countryId)
     {
         return _factions.Values.FirstOrDefault(f => f.IsMember(countryId));

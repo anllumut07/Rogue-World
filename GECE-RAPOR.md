@@ -218,3 +218,56 @@
 
 ---
 
+
+---
+
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M62.1 — Çok Maddeli "Al-Ver" Pazarlık Masası — COMPLETE ✓
+
+### Özellikler
+- **NegotiationSystem.cs** (~1100 satır): Çok maddeli pazarlık masası sistemi
+  - 10 madde türü (Concessions/Demands): TradeAgreement, EnergyDiscount, BaseAccess, RecognitionGrant, SanctionLift, DebtRelief, TechTransfer, InvestmentPromise, TerritoryReturn, PrisonerExchange / TradeConcession, EnergySupply, MilitaryCooperation, DiplomaticSupport, BorderSecurity, IntelligenceSharing, NonAggression, CulturalExchange
+  - Lider kişilik profiline (Diplomacy, Charisma, Administration, Intelligence, Traits) göre kabul skoru hesaplaması
+  - Deterministik RNG ile tur bazlı değerlendirme (maks 5 tur, her tur 7 gün)
+  - Kritik madde çarpanı (tanınma, üs, toprak, yaptırım) — 1.5x ağırlık
+  - AI müzakere değerlendirmesi (ilişki, ideoloji, güç dengesi, world tension, traitler)
+  - Factory metodlar: yaygın madde tipleri için kolay oluşturma (CreateTradeAgreement, CreateEnergyDiscount, CreateBaseAccess, CreateRecognitionGrant, CreateSanctionLift, CreateDebtRelief, CreateTechTransfer, CreateInvestmentPromise, CreateTerritoryReturn, CreatePrisonerExchange, CreateTradeConcession, CreateEnergySupply, CreateMilitaryCooperation, CreateDiplomaticSupport, CreateBorderSecurity, CreateIntelligenceSharing, CreateNonAggression, CreateCulturalExchange)
+  - Etki uygulama: DiplomacySystem (anlaşmalar, ilişki, tension), RecognitionSystem (tanınma), BilateralTradeSystem (tarife), CentralBankSystem (rezerv/para arzı), TechnologySystem (araştırma kredisi), ArmyMoraleSystem (moral faktörü), EspionageSystem (simüle edildi), MigrationSystem (simüle edildi)
+
+- **Data/negotiation.json**: Konfigürasyon dosyası (max tur, eşik, ağırlıklar, kritik madde çarpanı, tur süresi, min uzlaşma maddesi)
+
+- **GameManager entegrasyonu**:
+  - `Initialize()`: NegotiationSystem.Initialize()
+  - `DailyTick()`: NegotiationSystem.DailyTick()
+  - `ResetForNewGame()`: NegotiationSystem.ResetForNewGame()
+  - `--negotiation-test` kancağı eklendi (RunNegotiationTest)
+
+- **SaveSystem entegrasyonu**: `NegotiationSave` DTO, `SaveFile.Negotiation` alanı, `GetSaveData/LoadSaveData`
+
+- **SaveLoadTest entegrasyonu**: `BuildSummaryCore()`'ya pazarlık masası özeti (aktif/geçmiş oturum sayısı + hash)
+
+### Dosyalar
+- `Scripts/NegotiationSystem.cs` (yeni, ~1100 satır)
+- `Data/negotiation.json` (yeni konfigürasyon)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, ResetForNewGame, --negotiation-test)
+- `Scripts/SaveSystem.cs` (güncellendi: Negotiation alanı, save/load entegrasyonu)
+- `Scripts/SaveLoadTest.cs` (güncellendi: pazarlık masası özeti hash'i)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--save-load-test` (A==B, modern_world) | ~25 sn | PASS ✓ |
+| `--negotiation-test` | ~8 sn | PASS ✓ |
+| `--scenario-test` | 1.2 sn | PASS |
+| `--decisions-test` | 3.2 sn | PASS |
+| `--climate-test` | 8.5 sn | PASS |
+| `--migration-test` | 3.1 sn | PASS |
+| `--espionage-mission-test` | 4.2 sn | PASS |
+| `--occupation-test` | 5.2 sn | PASS |
+| `--recognition-test` | 2.1 sn | PASS |
+
+---

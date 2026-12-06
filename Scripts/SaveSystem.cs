@@ -124,6 +124,7 @@ public static class SaveSystem
         public BilateralTradeSystem.BilateralTradeSave BilateralTrade { get; set; } // M61.2: ikili ticaret anlaşmaları, tarifeler, ambargolar
         public TradeRouteSystem.TradeRouteSave TradeRoutes { get; set; } // M61.3: ticaret koridorları ve SeaZone entegrasyonu
         public CentralBankSystem.CentralBankSave CentralBank { get; set; } // M61.4: merkez bankası ve IMF
+        public NegotiationSave Negotiation { get; set; } // M62.1: çok maddeli pazarlık masası
     }
 
     // ===== Economy DTOs =====
@@ -807,6 +808,7 @@ public static class SaveSystem
             BilateralTrade = BilateralTradeSystem.GetSaveData(), // M61.2: ikili ticaret anlaşmaları, tarifeler, ambargolar
             TradeRoutes = TradeRouteSystem.GetSaveData(), // M61.3: ticaret koridorları ve SeaZone entegrasyonu
             CentralBank = CentralBankSystem.GetSaveData(), // M61.4: merkez bankası ve IMF
+            Negotiation = NegotiationSystem.GetSaveData(), // M62.1: çok maddeli pazarlık masası
         };
 
         EnsureSavesDir();
@@ -1080,6 +1082,10 @@ public static class SaveSystem
             // M61.4: merkez bankası ve IMF — kayıtta varsa geri yüklenir
             if (save.CentralBank != null)
                 CentralBankSystem.LoadSaveData(save.CentralBank);
+
+            // M62.1: çok maddeli pazarlık masası — kayıtta varsa geri yüklenir
+            if (save.Negotiation != null)
+                NegotiationSystem.LoadSaveData(save.Negotiation);
 
             // 5) Sinyaller: harita sahipliği, UI, tarih
             var gm = GameManager.Instance;

@@ -1039,6 +1039,42 @@ public static class SaveLoadTest
         int activeIMF = centralBankSave?.IMFPrograms?.Count(p => p.Active) ?? 0;
         sb.AppendLine($"MerkezBankası: banka={bankCount}, ort_faiz={avgPolicyRate:F2}%, toplam_rezerv=${totalReserves:F1}mld, IMF_programı={imfProgramCount}, aktif_IMF={activeIMF}, hash={centralBankHash}");
 
+        // M62.1: Çok Maddeli Pazarlık Masası özeti (save/load A==B karşılaştırmasına girer)
+        var negotiationSave = NegotiationSystem.GetSaveData();
+        int activeSessions = negotiationSave?.ActiveSessions?.Length ?? 0;
+        int negotiationHistoryCount = negotiationSave?.History?.Length ?? 0;
+        int negotiationHash = 0;
+        if (negotiationSave != null)
+        {
+            if (negotiationSave.ActiveSessions != null)
+            {
+                foreach (var s in negotiationSave.ActiveSessions.OrderBy(x => x.Id))
+                {
+                    int itemsHash = 0;
+                    if (s.ItemsOnTable != null)
+                    {
+                        foreach (var i in s.ItemsOnTable.OrderBy(x => x.Type.ToString()))
+                            itemsHash = itemsHash * 31 + (i.Type + "|" + i.BaseValue + "|" + i.TargetCountryId).GetHashCode();
+                    }
+                    negotiationHash = negotiationHash * 31 + (s.Id + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.State + "|" + s.AcceptanceScore.ToString("R") + "|" + itemsHash).GetHashCode();
+                }
+            }
+            if (negotiationSave.History != null)
+            {
+                foreach (var s in negotiationSave.History.OrderBy(x => x.Id))
+                {
+                    int itemsHash = 0;
+                    if (s.ItemsOnTable != null)
+                    {
+                        foreach (var i in s.ItemsOnTable.OrderBy(x => x.Type.ToString()))
+                            itemsHash = itemsHash * 31 + (i.Type + "|" + i.BaseValue + "|" + i.TargetCountryId).GetHashCode();
+                    }
+                    negotiationHash = negotiationHash * 31 + (s.Id + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.State + "|" + s.AcceptanceScore.ToString("R") + "|" + itemsHash).GetHashCode();
+                }
+            }
+        }
+        sb.AppendLine($"PazarlıkMasası: aktif={activeSessions}, geçmiş={negotiationHistoryCount}, hash={negotiationHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

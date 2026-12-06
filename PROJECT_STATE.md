@@ -438,6 +438,7 @@ C:\Proje\Rogue-World\
 6. **M61.3** — Ticaret Koridorları & SeaZone Entegrasyonu — **COMPLETE ✓** (TradeRouteSystem, trade_routes.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --trade-route-test PASS)
 7. **M61.4** — Merkez Bankası ve IMF Sistemi — **COMPLETE ✓** (CentralBankSystem, central_bank.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS)
 8. **M61.5** — Ticaret/Ekonomi UI Paneli — **COMPLETE ✓** (TradeEconomyPanel.cs, 4 sekmeli: Koridorlar/Anlaşmalar/Emtialar/Merkez Bankası, TabBar/SearchBox/Chip/ProgressBar/EmptyState, Save/Load A==B PASS, --trade-economy-panel-test PASS)
+9. **M62.1** — Çok Maddeli "Al-Ver" Pazarlık Masası — **COMPLETE ✓** (NegotiationSystem.cs, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --negotiation-test PASS)
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
 7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk
@@ -447,7 +448,7 @@ C:\Proje\Rogue-World\
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** M61.5 complete (Ticaret/Ekonomi UI Paneli) — M61.3 Ticaret Koridorları & SeaZone Entegrasyonu, M61.4 Merkez Bankası/IMF, M61.5 Ticaret/Ekonomi Paneli tamamlandı, tüm testler PASS  
+**Last Commit:** M62.1 complete (Çok Maddeli "Al-Ver" Pazarlık Masası) — NegotiationSystem, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --negotiation-test PASS  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)

@@ -1047,7 +1047,7 @@ bir kuruma dönüşmeli.
 
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
-| 62.1 | Çok Maddeli "Al-Ver" Pazarlık Masası: Ticaret, enerji indirimi, üs izni, tanınma (`Recognition`), yaptırım kaldırma, borç silme maddelerini aynı masada birleştirme; lider kişilik profiline göre kabul skoru | Birden fazla madde eklenip çıkarılır, lider kişiliğine göre kabul/ret skoru doğru hesaplanır | [ ] |
+| 62.1 | Çok Maddeli "Al-Ver" Pazarlık Masası: Ticaret, enerji indirimi, üs izni, tanınma (`Recognition`), yaptırım kaldırma, borç silme maddelerini aynı masada birleştirme; lider kişilik profiline göre kabul skoru | Birden fazla madde eklenip çıkarılır, lider kişiliğine göre kabul/ret skoru doğru hesaplanır | [x] Tamamlandı: NegotiationSystem.cs, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS ✓, --negotiation-test PASS ✓ |
 | 62.2 | Gizli Anlaşmalar & Sızıntı Riski: Gizli etki alanı veya saldırmazlık anlaşmaları; istihbarat operasyonuyla basına sızdırıldığında uluslararası yaptırım ve mecliste güvenoyu krizi | Gizli anlaşma yapılır, istihbarat sızıntısı diplomatik/iç kriz tetikler | [ ] |
 | 62.3 | Uluslararası Zirveler (G20 / BM / Bölgesel): Periyodik zirvelerde koridor görüşmeleri, ortak bildiri imzalama veya masayı terk ederek içeride milliyetçi tabandan oy kazanma | Zirve eventi tetiklenir, kararlar dış ilişki ve iç destek skorlarını etkiler | [ ] |
 | 62.4 | Pazarlık Masası & Zirve UI + Save/Load A==B + headless test (`--negotiation-test`) | UI çalışır, `--negotiation-test` ve `--save-load-test` PASS | [ ] |

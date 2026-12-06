@@ -1,0 +1,20 @@
+{
+  "MaxRounds": 5,
+  "BaseAcceptanceThreshold": 50,
+  "DiplomacyWeight": 0.35,
+  "CharismaWeight": 0.25,
+  "AdministrationWeight": 0.20,
+  "IntelligenceWeight": 0.10,
+  "TraitWeight": 0.10,
+  "RelationWeight": 0.20,
+  "IdeologyAlignmentWeight": 0.15,
+  "PowerBalanceWeight": 0.10,
+  "WorldTensionPenalty": 0.15,
+  "MaxItemsPerSession": 8,
+  "MinItemsForSuccess": 3,
+  "CriticalItemWeight": 1.5,
+  "RoundTimeLimitDays": 7,
+  "BaseSuccessChance": 0.6,
+  "ConcessionValueMultiplier": 1.0,
+  "DemandValueMultiplier": 1.0
+}

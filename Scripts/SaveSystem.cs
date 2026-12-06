@@ -119,6 +119,7 @@ public static class SaveSystem
         public PromiseSystem.PromiseSave Promise { get; set; } // M60.1: seçim vaatleri ve güvenilirlik
         public DebateSystem.DebateSave Debate { get; set; } // M60.2: münazara geçmişi ve basın baskısı
         public CoalitionSystem.CoalitionSave Coalition { get; set; } // M60.3: koalisyon pazarlıkları
+        public OppositionSystem.OppositionSave Opposition { get; set; } // M60.4: muhalefet modu & geri dönüş
     }
 
     // ===== Economy DTOs =====
@@ -797,6 +798,7 @@ public static class SaveSystem
             Promise = PromiseSystem.GetSaveData(), // M60.1: seçim vaatleri ve güvenilirlik
             Debate = DebateSystem.GetSaveData(), // M60.2: münazara geçmişi ve basın baskısı
             Coalition = CoalitionSystem.GetSaveData(), // M60.3: koalisyon pazarlıkları
+            Opposition = OppositionSystem.GetSaveData(), // M60.4: muhalefet modu & geri dönüş
         };
 
         EnsureSavesDir();
@@ -1050,6 +1052,10 @@ public static class SaveSystem
             // M60.3: koalisyon pazarlıkları — kayıtta varsa geri yüklenir
             if (save.Coalition != null)
                 CoalitionSystem.LoadSaveData(save.Coalition);
+
+            // M60.4: muhalefet modu & geri dönüş — kayıtta varsa geri yüklenir
+            if (save.Opposition != null)
+                OppositionSystem.LoadSaveData(save.Opposition);
 
             // 5) Sinyaller: harita sahipliği, UI, tarih
             var gm = GameManager.Instance;

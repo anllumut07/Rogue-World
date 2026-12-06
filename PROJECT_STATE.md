@@ -432,7 +432,7 @@ C:\Proje\Rogue-World\
 3. **M60.1** — Seçim Vaatleri & Güvenilirlik Skoru — **COMPLETE ✓** (PromiseSystem, ElectionSystem entegrasyonu, ElectionPanel güncellemesi, Save/Load A==B PASS)
 3. **M60.2** — Canlı Münazara & Basın Baskısı — **COMPLETE ✓** (DebateSystem, ElectionSystem entegrasyonu, DebatePanel, TimeTempoSystem agenda action, Save/Load A==B PASS)
 4. **M60.3** — Koalisyon Pazarlıkları — **COMPLETE ✓** (CoalitionSystem, coalitions.json, ElectionSystem/ParliamentSystem entegrasyonu, DailyTick, Save/Load, --politics-depth-test PASS)
-5. **M60.4–M60.5** — Muhalefet Modu & Geri Dönüş — **NEXT**
+5. **M60.4–M60.5** — Muhalefet Modu & Geri Dönüş — **COMPLETE ✓** (OppositionSystem, opposition.json, ElectionSystem entegrasyonu, DailyTick muhalefet aksiyonları/otoriter riskler, Save/Load A==B PASS, --politics-depth-test PASS)
 4. **M61** — Gerçekçi Ticaret, Stratejik Emtia Borsası & Makroekonomi
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
@@ -443,7 +443,7 @@ C:\Proje\Rogue-World\
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** `7fb2686` (M60.2 - Live Debate & Press Pressure System) + M60.3 local changes (Koalisyon Pazarlıkları)  
+**Last Commit:** M60.4 local changes (Muhalefet Modu & Geri Dönüş)  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)

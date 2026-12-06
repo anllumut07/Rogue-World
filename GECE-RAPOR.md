@@ -111,3 +111,59 @@
 
 ---
 
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M60.4 — Muhalefet Modu & Geri Dönüş Sistemi — COMPLETE ✓
+
+### Özellikler
+- **OppositionSystem.cs** (~700 satır): Seçim kaybedince oyuncu muhalefet lideri olur, oyun devam eder
+  - **Muhalefete Geçiş**: `EnterOpposition(countryId, partyId, currentDay)` — seçim kaybedince oyuncu partisi (ilk ruling parti) muhalefete geçer, başlangıç desteği %25
+  - **İktidara Dönüş**: `ReturnToPower(countryId, currentDay)` — seçim kazandığında muhalefet modu sonlanır, desteğe sıfırlanır
+  - **Muhalefet Desteği (OppositionSupport, 0-100)**: Meclis/medya/protesto aksiyonlarıyla artar, aylık %0.5 doğal azalma, skandal açığa çıkarmayla +6
+  - **Muhalefet Aksiyonları** (cooldown'lu, deterministik başarı şansı):
+    - Meclis Sorgulaması (`ParliamentAction`): 7 gün cooldown, %40-70 başarı, +%2 destek
+    - Medya Kampanyası (`MediaCampaign`): 14 gün cooldown, %50-75 başarı, +%1.5 destek
+    - Protesto Organizasyonu (`ProtestAction`): 30 gün cooldown, %35-65 başarı, +%3 destek (başarıyla istikrar zararı + hükümet baskısı)
+    - Güven Oylaması (`VoteOfConfidence`): Meclis sandalye oranına göre %20-90 başarı, başarılıysa erken seçim tetikler
+    - Koalisyon Kurma (`CoalitionBuilding`): Diğer muhalefet partileriyle ittifak, +%4 destek
+    - İhbar/Sızırtma (`Whistleblowing`): Skandal açığa çıkarma, +%6 destek (başarıyla hükümet skandalı + istikrar zararı + uluslararası itibar kaybı)
+  - **Otoriter Rejim Riskleri** (Monarchy/OneParty/Presidential TermLength=0):
+    - Seçim iptali riski: Muhalefette her ay +%0.5, baz %15 → iptal olursa darbe ve iç savaş riski artar
+    - Darbe riski: Baz %10 + ay başına %2 → PoliticalUnrest'e "coup_attempt" tetikler
+    - İç savaş riski: Baz %5 + ay başına %1.5 → CivilWarSystem.Evaluate ile çöküş değerlendirmesi
+  - **İktidara Dönme Şansı**: `GetReturnToPowerChance()` — destek * 0.8 + meclis/medya/protesto bonusları + skandal bonusu - otoriter cezası (max %80)
+  - **ElectionSystem Entegrasyonu**: `ApplyElectionResult` → kaybedince `EnterOpposition`, kazandığında `ReturnToPower` (sadece oyuncu ülkesinde)
+  - **DailyTick**: Aylık destek azalması, otoriter risk kontrolleri
+  - **Save/Load**: Tam deterministik A==B koruması, `OppositionSave` DTO, `SaveLoadTest.BuildSummaryCore` hash'i (ülke sayısı, muhalefette olma sayısı, ortalama destek, hash)
+  - **Config**: `Data/opposition.json` — tüm parametreler ayarlanabilir
+- **--politics-depth-test genişletildi**: Muhalefet modu testleri eklendi (muhalefete geçiş, aksiyonlar, Save/Load A==B, iktidara dönme şansı, ResetForNewGame temizliği)
+
+### Dosyalar
+- `Scripts/OppositionSystem.cs` (yeni, ~700 satır)
+- `Data/opposition.json` (yeni konfigürasyon)
+- `Scripts/ElectionSystem.cs` (güncellendi: OnElectionResult → EnterOpposition/ReturnToPower)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, ResetForNewGame, RunPoliticsDepthTest)
+- `Scripts/SaveSystem.cs` (güncellendi: Opposition alanı, save/load entegrasyonu)
+- `Scripts/SaveLoadTest.cs` (güncellendi: muhalefet özeti hash'i)
+- `TODO.md` (güncellendi: M60.4 tamamlandı)
+- `PROJECT_STATE.md` (güncellendi: M60.4 COMPLETE)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--save-load-test` (A==B, modern_world) | ~25 sn | PASS ✓ |
+| `--save-load-test` (A==B, historical_1936) | ~25 sn | PASS ✓ |
+| `--politics-depth-test` (münazara + koalisyon + muhalefet) | ~20 sn | PASS ✓ |
+| `--scenario-test` | 1.2 sn | PASS |
+| `--decisions-test` | 3.2 sn | PASS |
+| `--climate-test` | 8.5 sn | PASS |
+| `--migration-test` | 3.1 sn | PASS |
+| `--espionage-mission-test` | 4.2 sn | PASS |
+| `--occupation-test` | 5.2 sn | PASS |
+| `--recognition-test` | 2.1 sn | PASS |
+
+---
+

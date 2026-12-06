@@ -603,6 +603,9 @@ public partial class GameManager : Node
         // M60.3: Koalisyon Pazarlıkları sistemi.
         CoalitionSystem.Initialize();
 
+        // M60.4: Muhalefet Modu & Geri Dönüş sistemi.
+        OppositionSystem.Initialize();
+
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
         StrategicRegionSystem.Initialize();
@@ -1329,6 +1332,9 @@ public partial class GameManager : Node
         // M60.3: Koalisyon pazarlıkları — müzakere, vaat takibi, kırmızı çizgi kontrolü.
         CoalitionSystem.DailyTick(this);
 
+        // M60.4: Muhalefet modu — muhalefet aksiyonları, destek, otoriter riskler.
+        OppositionSystem.DailyTick(this);
+
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
         AutonomySystem.DailyTick(TotalDays);
@@ -1707,6 +1713,9 @@ public partial class GameManager : Node
 
         // M60.3: Koalisyon pazarlıkları sistemi yeni oyun için sıfırla.
         CoalitionSystem.ResetForNewGame();
+
+        // M60.4: Muhalefet modu sistemi yeni oyun için sıfırla.
+        OppositionSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -15356,6 +15365,78 @@ private void RunBalanceTest()
         var emptyCoalition = CoalitionSystem.ActiveCoalitions;
         GD.Print($"[PoliticsDepthTest] Reset sonrası aktif koalisyon: {emptyCoalition.Count}");
         if (emptyCoalition.Count != 0) ok = false;
+
+        // 12) Muhalefet modu testi - seçim kaybı simülasyonu
+        GD.Print("[PoliticsDepthTest] 12) Muhalefet modu testi (seçim kaybı simülasyonu)...");
+        // Seçim kaybını zorla (oyuncu DEU)
+        OppositionSystem.EnterOpposition(playerId, "p_social_democrat", TotalDays);
+        var oppData = OppositionSystem.GetOppositionData(playerId);
+        if (oppData == null || !oppData.IsInOpposition)
+        {
+            GD.PrintErr("[PoliticsDepthTest] HATA: Muhalefete geçilemedi");
+            ok = false;
+        }
+        else
+        {
+            GD.Print($"[PoliticsDepthTest] Muhalefete geçirildi: parti={oppData.PartyId}, destek=%{oppData.Support:F1}");
+        }
+
+        // 13) Muhalefet aksiyonları testi
+        GD.Print("[PoliticsDepthTest] 13) Muhalefet aksiyonları testi (Meclis, Medya, Protesto)...");
+        var parlResult = OppositionSystem.ParliamentAction(playerId, TotalDays, "economy");
+        GD.Print($"[PoliticsDepthTest] Meclis aksiyonu: {parlResult.Description} (Başarı: {parlResult.Success}, Destek değişimi: {parlResult.SupportChange:+#.##;-#.##;0})");
+
+        var mediaResult = OppositionSystem.MediaCampaign(playerId, TotalDays, "corruption");
+        GD.Print($"[PoliticsDepthTest] Medya kampanyası: {mediaResult.Description} (Başarı: {mediaResult.Success}, Destek değişimi: {mediaResult.SupportChange:+#.##;-#.##;0})");
+
+        var protestResult = OppositionSystem.ProtestAction(playerId, TotalDays, "election");
+        GD.Print($"[PoliticsDepthTest] Protesto: {protestResult.Description} (Başarı: {protestResult.Success}, Destek değişimi: {protestResult.SupportChange:+#.##;-#.##;0})");
+
+        // 14) Muhalefet Save/Load A==B testi
+        GD.Print("[PoliticsDepthTest] 14) Muhalefet Save/Load A==B testi...");
+        var oppSave = OppositionSystem.GetSaveData();
+        OppositionSystem.LoadSaveData(oppSave);
+        var oppSave2 = OppositionSystem.GetSaveData();
+        bool oppSaveLoadOk = true;
+        if (oppSave.Countries.Length != oppSave2.Countries.Length)
+        {
+            GD.PrintErr($"[PoliticsDepthTest] HATA: Muhalefet ülke sayısı uyuşmuyor: {oppSave.Countries.Length} vs {oppSave2.Countries.Length}");
+            oppSaveLoadOk = false;
+        }
+        else
+        {
+            for (int i = 0; i < oppSave.Countries.Length; i++)
+            {
+                var a = oppSave.Countries[i];
+                var b = oppSave2.Countries[i];
+                if (a.CountryId != b.CountryId || a.IsInOpposition != b.IsInOpposition || Math.Abs(a.Support - b.Support) > 0.001)
+                {
+                    GD.PrintErr($"[PoliticsDepthTest] HATA: Muhalefet veri uyuşmazlığı: {a.CountryId} IsInOpp={a.IsInOpposition} Support={a.Support} vs {b.CountryId} IsInOpp={b.IsInOpposition} Support={b.Support}");
+                    oppSaveLoadOk = false;
+                    break;
+                }
+            }
+        }
+        GD.Print($"[PoliticsDepthTest] Muhalefet Save/Load A==B: {oppSaveLoadOk} (ülke: {oppSave.Countries.Length}, muhalefette: {oppSave.Countries.Count(c => c.IsInOpposition)})");
+        if (!oppSaveLoadOk) ok = false;
+
+        // 15) Ikidara dönme şansı hesaplama testi
+        GD.Print("[PoliticsDepthTest] 15) İktidara dönme şansı hesaplama testi...");
+        double returnChance = OppositionSystem.GetReturnToPowerChance(playerId);
+        GD.Print($"[PoliticsDepthTest] İktidara dönme şansı: %{returnChance:F1}");
+        if (returnChance < 0 || returnChance > 100)
+        {
+            GD.PrintErr("[PoliticsDepthTest] HATA: Geçersiz dönme şansı");
+            ok = false;
+        }
+
+        // 16) Muhalefet ResetForNewGame temizliği
+        GD.Print("[PoliticsDepthTest] 16) ResetForNewGame temizliği (Muhalefet)...");
+        OppositionSystem.ResetForNewGame();
+        var emptyOpp = OppositionSystem.AllOppositionData;
+        int inOppAfterReset = emptyOpp.Values.Count(o => o.IsInOpposition);
+        GD.Print($"[PoliticsDepthTest] Reset sonrası muhalefette olan: {inOppAfterReset}");
+        if (inOppAfterReset != 0) ok = false;
 
         // Sonuç
         GD.Print("=========================================");

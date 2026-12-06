@@ -261,6 +261,19 @@ public static class ElectionSystem
         // M60.1: Seçim sonucu vaat sistemine bildir (kazandıysa vaatler devam, kaybettiyse iptal)
         PromiseSystem.OnElectionResult(countryId, won, currentDay);
 
+        // M60.4: Muhalefet modu — oyuncu ülkesiyse ve kaybettiyse muhalefete geç
+        if (!won && GameManager.IsAvailable && GameManager.Instance.HasPlayer && GameManager.Instance.PlayerCountryId == countryId)
+        {
+            // Oyuncu partisi (iktidar partisi) - ilk ruling parti
+            string rulingPartyId = ParliamentSystem.Parties.FirstOrDefault(p => p.IsRuling)?.Id ?? "";
+            OppositionSystem.EnterOpposition(countryId, rulingPartyId, currentDay);
+        }
+        else if (won && GameManager.IsAvailable && GameManager.Instance.HasPlayer && GameManager.Instance.PlayerCountryId == countryId)
+        {
+            // Kazandıysa iktidara dön
+            OppositionSystem.OnElectionResult(countryId, true, currentDay);
+        }
+
         GD.Print($"[ElectionSystem] {countryId}: seçim {currentDay}. günde {(won ? "KAZANDI — iktidar korundu" : "KAYBEDİLDİ — lider değişti: " + result.NewLeader)}, oy=%{pred.PredictedVote:F1}");
         return result;
     }

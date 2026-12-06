@@ -1,0 +1,19 @@
+{
+  "DefaultOppositionSupport": 25.0,
+  "SupportGainPerParliamentAction": 2.0,
+  "SupportGainPerMediaAction": 1.5,
+  "SupportGainPerProtestAction": 3.0,
+  "SupportLossPerScandal": -5.0,
+  "SupportLossPerMonthInOpposition": -0.5,
+  "MinOppositionSupport": 0.0,
+  "MaxOppositionSupport": 100.0,
+  "ParliamentActionCooldownDays": 7,
+  "MediaActionCooldownDays": 14,
+  "ProtestActionCooldownDays": 30,
+  "ReturnToPowerThreshold": 40.0,
+  "AuthoritarianCoupRiskBase": 10.0,
+  "AuthoritarianCoupRiskPerMonth": 2.0,
+  "AuthoritarianCivilWarRiskBase": 5.0,
+  "AuthoritarianCivilWarRiskPerMonth": 1.5,
+  "AuthoritarianElectionCancellationRisk": 15.0
+}

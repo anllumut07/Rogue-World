@@ -927,6 +927,26 @@ public static class SaveLoadTest
         }
         sb.AppendLine($"Koalisyon: aktif={activeCoalitions}, geçmiş={coalitionHistory}, müzakere={activeNegotiations}, hash={coalitionHash}");
 
+        // M60.4: Muhalefet Modu & Geri Dönüş özeti (save/load A==B karşılaştırmasına girer)
+        var oppositionSave = OppositionSystem.GetSaveData();
+        int oppCountries = oppositionSave?.Countries?.Length ?? 0;
+        int inOppositionCount = oppositionSave?.Countries?.Count(c => c.IsInOpposition) ?? 0;
+        double totalOppSupport = 0;
+        int oppHash = 0;
+        if (oppositionSave?.Countries != null)
+        {
+            foreach (var c in oppositionSave.Countries.OrderBy(x => x.CountryId))
+            {
+                if (c.IsInOpposition)
+                {
+                    totalOppSupport += c.Support;
+                    oppHash = oppHash * 31 + (c.CountryId + "|" + c.PartyId + "|" + c.IsInOpposition + "|" + c.Support + "|" + c.ParliamentActionsCount + "|" + c.MediaActionsCount + "|" + c.ProtestActionsCount + "|" + c.ScandalsExposed + "|" + c.ElectionCancelled + "|" + c.CoupRisk + "|" + c.CivilWarRisk).GetHashCode();
+                }
+            }
+        }
+        double avgOppSupport = inOppositionCount > 0 ? totalOppSupport / inOppositionCount : 0.0;
+        sb.AppendLine($"Muhalefet: ülke={oppCountries}, muhalefette={inOppositionCount}, ort_destek={avgOppSupport:F1}, hash={oppHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

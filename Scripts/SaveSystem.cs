@@ -127,6 +127,8 @@ public static class SaveSystem
         public NegotiationSave Negotiation { get; set; } // M62.1: çok maddeli pazarlık masası
         public SummitSave Summit { get; set; } // M62.3: uluslararası zirveler
         public DonorSave Donor { get; set; } // M63.1: kampanya bağışçıları
+        public AgingSave Aging { get; set; } // M63.2: karakter yaşlanması, sağlık & enerji
+        public SuccessionSave Succession { get; set; } // M63.3: halef yetiştirme
     }
 
     // ===== Economy DTOs =====
@@ -657,6 +659,26 @@ public static class SaveSystem
         public bool HasCriminalRecord { get; set; }
     }
 
+    // ===== M63.2: Character Aging DTOs =====
+    public class AgingSave
+    {
+        public HealthStateEntry[] HealthStates { get; set; }
+    }
+
+    public class HealthStateEntry
+    {
+        public string CountryId { get; set; }
+        public CharacterAgingSystem.HealthState State { get; set; }
+    }
+
+    // ===== M63.3: Succession DTOs =====
+    public class SuccessionSave
+    {
+        public SuccessionSystem.HeirCandidate[] Candidates { get; set; }
+        public SuccessionSystem.SuccessionProcess[] ActiveProcesses { get; set; }
+        public SuccessionSystem.SuccessionProcess[] CompletedProcesses { get; set; }
+    }
+
     // ===== Yardımcı: Dosya yolları =====
     private static string SlotPath(int slot, bool auto = false)
     {
@@ -813,6 +835,8 @@ public static class SaveSystem
             Negotiation = NegotiationSystem.GetSaveData(), // M62.1: çok maddeli pazarlık masası
             Summit = SummitSystem.GetSaveData(), // M62.3: uluslararası zirveler
             Donor = DonorSystem.GetSaveData(), // M63.1: kampanya bağışçıları
+            Aging = CharacterAgingSystem.GetSaveData(), // M63.2: karakter yaşlanması, sağlık & enerji
+            Succession = SuccessionSystem.GetSaveData(), // M63.3: halef yetiştirme
         };
 
         EnsureSavesDir();
@@ -1098,6 +1122,14 @@ public static class SaveSystem
             // M63.1: kampanya bağışçıları — kayıtta varsa geri yüklenir
             if (save.Donor != null)
                 DonorSystem.LoadSaveData(save.Donor);
+
+            // M63.2: karakter yaşlanması, sağlık & enerji — kayıtta varsa geri yüklenir
+            if (save.Aging != null)
+                CharacterAgingSystem.LoadSaveData(save.Aging);
+
+            // M63.3: halef yetiştirme — kayıtta varsa geri yüklenir
+            if (save.Succession != null)
+                SuccessionSystem.LoadSaveData(save.Succession);
 
             // 5) Sinyaller: harita sahipliği, UI, tarih
             var gm = GameManager.Instance;

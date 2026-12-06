@@ -1089,6 +1089,52 @@ public static class SaveLoadTest
         }
         sb.AppendLine($"GizliAnlaşmalar: toplam={secretCount}, sızdırılan={leakedCount}, hash={secretHash}");
 
+        // M63.2: Karakter Yaşlanması, Sağlık & Enerji özeti (save/load A==B karşılaştırmasına girer)
+        var agingSave = CharacterAgingSystem.GetSaveData();
+        int agingCountries = agingSave?.HealthStates?.Length ?? 0;
+        int totalHealthEvents = agingSave?.HealthStates?.Sum(s => s.State?.History?.Count ?? 0) ?? 0;
+        int agingHash = 0;
+        if (agingSave?.HealthStates != null)
+        {
+            foreach (var hs in agingSave.HealthStates.OrderBy(x => x.CountryId))
+            {
+                if (hs?.State != null)
+                {
+                    agingHash = agingHash * 31 + (hs.CountryId + "|" + hs.State.Age + "|" + hs.State.Health + "|" + hs.State.Energy + "|" + hs.State.Stress + "|" + hs.State.YearsInOffice + "|" + hs.State.HasChronicCondition + "|" + hs.State.ChronicConditionId + "|" + hs.State.ChronicConditionSeverity + "|" + hs.State.History.Count).GetHashCode();
+                }
+            }
+        }
+        sb.AppendLine($"Yaşlanma: ülke={agingCountries}, olay={totalHealthEvents}, hash={agingHash}");
+
+        // M63.3: Halef Yetiştirme (Succession) özeti (save/load A==B karşılaştırmasına girer)
+        var successionSave = SuccessionSystem.GetSaveData();
+        int candidateCount = successionSave?.Candidates?.Length ?? 0;
+        int activeProcessCount = successionSave?.ActiveProcesses?.Length ?? 0;
+        int completedProcessCount = successionSave?.CompletedProcesses?.Length ?? 0;
+        int successionHash = 0;
+        if (successionSave?.Candidates != null)
+        {
+            foreach (var c in successionSave.Candidates.OrderBy(x => x.CountryId).ThenBy(x => x.Id))
+            {
+                successionHash = successionHash * 31 + (c.Id + "|" + c.CountryId + "|" + c.Age + "|" + c.Origin + "|" + c.Loyalty + "|" + c.Competence + "|" + c.Popularity + "|" + c.IsDesignated + "|" + c.TrainingLevel).GetHashCode();
+            }
+        }
+        if (successionSave?.ActiveProcesses != null)
+        {
+            foreach (var p in successionSave.ActiveProcesses.OrderBy(x => x.CountryId).ThenBy(x => x.Id))
+            {
+                successionHash = successionHash * 31 + (p.Id + "|" + p.CountryId + "|" + p.LeaderId + "|" + p.HeirId + "|" + p.Status + "|" + p.TrainingProgress + "|" + p.StartDay + "|" + p.IsCompleted).GetHashCode();
+            }
+        }
+        if (successionSave?.CompletedProcesses != null)
+        {
+            foreach (var p in successionSave.CompletedProcesses.OrderBy(x => x.CountryId).ThenBy(x => x.Id))
+            {
+                successionHash = successionHash * 31 + (p.Id + "|" + p.CountryId + "|" + p.LeaderId + "|" + p.HeirId + "|" + p.Status + "|" + p.CompletionReason + "|" + p.CompletedDay).GetHashCode();
+            }
+        }
+        sb.AppendLine($"HalefSistemi: aday={candidateCount}, aktif_süreç={activeProcessCount}, tamamlanan={completedProcessCount}, hash={successionHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

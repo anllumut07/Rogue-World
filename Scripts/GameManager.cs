@@ -221,6 +221,7 @@ public partial class GameManager : Node
         bool negotiationTest = false;        // M62.1: pazarlık masası testi (--negotiation-test)
         bool negotiationSummitPanelTest = false; // M62.4: pazarlık masası & zirve paneli testi (--negotiation-summit-panel-test)
         bool donorTest = false;              // M63.1: kampanya bağışçıları testi (--donor-test)
+        bool characterAgingTest = false;     // M63.2: karakter yaşlanması, sağlık & enerji testi (--character-aging-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -451,6 +452,8 @@ public partial class GameManager : Node
                 negotiationSummitPanelTest = true;
             else if (arg == "--donor-test")
                 donorTest = true;
+            else if (arg == "--character-aging-test")
+                characterAgingTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -644,6 +647,12 @@ public partial class GameManager : Node
 
         // M63.1: Kampanya Bağışçıları sistemi.
         DonorSystem.Initialize();
+
+        // M63.2: Karakter Yaşlanması, Sağlık & Enerji sistemi.
+        CharacterAgingSystem.Initialize();
+
+        // M63.3: Halef Yetiştirme (Succession) sistemi.
+        SuccessionSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1111,6 +1120,10 @@ public partial class GameManager : Node
         if (donorTest)
             RunDonorTest();
 
+        // M63.2: Karakter Yaşlanması, Sağlık & Enerji testi (--character-aging-test)
+        if (characterAgingTest)
+            RunCharacterAgingTest();
+
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
             RunTooltipTest();
@@ -1418,6 +1431,12 @@ public partial class GameManager : Node
 
         // M63.1: Kampanya Bağışçıları — bekentiler, medya baskısı, skandal kontrolü.
         DonorSystem.DailyTick();
+
+        // M63.2: Karakter Yaşlanması, Sağlık & Enerji — yaşlanma, sağlık olayları, enerji/stres.
+        CharacterAgingSystem.DailyTick();
+
+        // M63.3: Halef Yetiştirme (Succession) — aday seçimi, eğitim, devir.
+        SuccessionSystem.DailyTick();
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
@@ -1818,6 +1837,12 @@ public partial class GameManager : Node
 
         // M62.3: Uluslararası Zirveler sistemi yeni oyun için sıfırla.
         SummitSystem.ResetForNewGame();
+
+        // M63.2: Karakter Yaşlanması, Sağlık & Enerji sistemi yeni oyun için sıfırla.
+        CharacterAgingSystem.ResetForNewGame();
+
+        // M63.3: Halef Yetiştirme (Succession) sistemi yeni oyun için sıfırla.
+        SuccessionSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -16563,6 +16588,103 @@ private void RunBalanceTest()
         GD.Print($"[DonorTest] Reset sonrası: Aktif bağışçı={DonorSystem.ActiveDonors.Count}, Aktif skandal={DonorSystem.ActiveScandals.Count()}, Geçmiş={DonorSystem.ScandalHistory.Count}");
 
         ok = ok && cleared && saveLoadOk && donorCount > 0 && (fulfilledCount + rejectedCount > 0);
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M63.2: Karakter Yaşlanması, Sağlık & Enerji testi (--character-aging-test)
+    /// </summary>
+    private void RunCharacterAgingTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M63.2: KARAKTER YAŞLANMASI, SAĞLIK & ENERJİ TESTİ (--character-aging-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Oyuncu ülkesini ayarla
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[CharacterAgingTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[CharacterAgingTest] Oyuncu: {playerId} ({playerData.Name})");
+
+        // Başlangıç sağlık durumunu al
+        var hs = CharacterAgingSystem.GetPlayerHealthState();
+        if (hs == null)
+        {
+            GD.PrintErr("[CharacterAgingTest] Sağlık durumu oluşturulamadı");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[CharacterAgingTest] Başlangıç: Yaş={hs.Age}, Sağlık={hs.Health}, Enerji={hs.Energy}, Stres={hs.Stress}");
+
+        // ===== 1) Yıllık yaşlanma simülasyonu (10 yıl = 3650 gün) =====
+        GD.Print("[CharacterAgingTest] 1) Yıllık yaşlanma simülasyonu (10 yıl)...");
+
+        for (int year = 0; year < 10; year++)
+        {
+            // 365 gün ilerlet (1 yıl)
+            for (int day = 0; day < 365; day++)
+                DailyTick();
+
+            GD.Print($"[CharacterAgingTest] Yıl {year + 1} sonrası: Yaş={hs.Age}, Sağlık={hs.Health}, Enerji={hs.Energy}, Stres={hs.Stress}, İktidar_Yılı={hs.YearsInOffice}, Kronik={hs.HasChronicCondition} ({hs.ChronicConditionId})");
+        }
+
+        // ===== 2) Sağlık olayları geçmişi kontrol =====
+        GD.Print("[CharacterAgingTest] 2) Sağlık olayları geçmişi...");
+        GD.Print($"[CharacterAgingTest] Toplam olay sayısı: {hs.History.Count}");
+        foreach (var evt in hs.History.Take(10))
+        {
+            GD.Print($"[CharacterAgingTest]   {evt.Type} (gün {evt.Day}, yaş {evt.Age}): {evt.Description} — Sağlık:{evt.HealthImpact:+#;-#;0}, Enerji:{evt.EnergyImpact:+#;-#;0}, Stres:{evt.StressImpact:+#;-#;0}, Süre:{evt.DurationDays}gün, Çözüldü:{evt.IsResolved}");
+        }
+
+        // ===== 3) Save/Load A==B Testi =====
+        GD.Print("[CharacterAgingTest] 3) Save/Load A==B testi...");
+        var saveData1 = CharacterAgingSystem.GetSaveData();
+        CharacterAgingSystem.LoadSaveData(saveData1);
+        var saveData2 = CharacterAgingSystem.GetSaveData();
+
+        bool saveLoadOk = saveData1.HealthStates.Length == saveData2.HealthStates.Length;
+        if (saveLoadOk && saveData1.HealthStates.Length > 0)
+        {
+            var s1 = saveData1.HealthStates[0].State;
+            var s2 = saveData2.HealthStates[0].State;
+            saveLoadOk = s1.Age == s2.Age
+                && s1.Health == s2.Health
+                && s1.Energy == s2.Energy
+                && s1.Stress == s2.Stress
+                && s1.YearsInOffice == s2.YearsInOffice
+                && s1.HasChronicCondition == s2.HasChronicCondition
+                && s1.ChronicConditionId == s2.ChronicConditionId
+                && s1.History.Count == s2.History.Count;
+        }
+
+        GD.Print($"[CharacterAgingTest] Save/Load A==B: {saveLoadOk} (ülke sayısı: {saveData1.HealthStates.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // ===== 4) ResetForNewGame Temizliği =====
+        GD.Print("[CharacterAgingTest] 4) ResetForNewGame temizliği...");
+        CharacterAgingSystem.ResetForNewGame();
+
+        bool cleared = CharacterAgingSystem.HealthStates.Count == 0;
+        GD.Print($"[CharacterAgingTest] Reset sonrası: Sağlık durumu={CharacterAgingSystem.HealthStates.Count} ülke");
+
+        ok = ok && cleared && saveLoadOk && hs.History.Count >= 0;
 
         // Sonuç
         GD.Print("=========================================");

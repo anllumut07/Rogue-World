@@ -1,0 +1,17 @@
+{
+  "Config": {
+    "MinHeirAge": 25,
+    "MaxHeirAge": 60,
+    "MinTrainingYears": 2,
+    "MaxTrainingYears": 10,
+    "TrainingProgressPerYear": 15,
+    "MinLoyaltyForDesignation": 60,
+    "MinCompetenceForReady": 70,
+    "MinPopularityForReady": 50,
+    "ScandalChancePerYear": 0.05,
+    "HealthScareChancePerYear": 0.03,
+    "LeaderRetirementAge": 75,
+    "LeaderMandatoryRetirementAge": 80,
+    "MaxActiveCandidates": 5
+  }
+}

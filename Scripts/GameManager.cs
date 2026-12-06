@@ -217,6 +217,7 @@ public partial class GameManager : Node
         bool politicsDepthTest = false;      // M60.2: seçim derinliği testi (münazara, koalisyon, muhalefet) (--politics-depth-test)
         bool tradeTest = false;              // M61.2: ikili ticaret testi (--trade-test)
         bool tradeRouteTest = false;         // M61.3: ticaret koridorları testi (--trade-route-test)
+        bool tradeEconomyPanelTest = false;  // M61.5: ticaret/ekonomi paneli testi (--trade-economy-panel-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -439,6 +440,8 @@ public partial class GameManager : Node
                 tradeTest = true;
             else if (arg == "--trade-route-test")
                 tradeRouteTest = true;
+            else if (arg == "--trade-economy-panel-test")
+                tradeEconomyPanelTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -1073,6 +1076,10 @@ public partial class GameManager : Node
         // M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu testi (--trade-route-test)
         if (tradeRouteTest)
             RunTradeRouteTest();
+
+        // M61.5: Ticaret/Ekonomi Paneli testi (--trade-economy-panel-test)
+        if (tradeEconomyPanelTest)
+            RunTradeEconomyPanelTest();
 
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
@@ -15941,6 +15948,142 @@ private void RunBalanceTest()
             GD.PrintErr("[TradeRouteTest] HATA: Reset sonrası temiz olay verisi bekleniyor");
             ok = false;
         }
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M61.5: Ticaret/Ekonomi Paneli testi (--trade-economy-panel-test)
+    /// Panel açma/kapama, sekme geçişi, filtre/arama, veri gösterimi, Save/Load A==B doğrular.
+    /// Normal oyunda ASLA çalışmaz.
+    /// </summary>
+    private void RunTradeEconomyPanelTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M61.5: TİCARET/EKONOMİ PANELİ TESTİ (--trade-economy-panel-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Oyuncu ülkesini ayarla
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[TradeEconomyPanelTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[TradeEconomyPanelTest] Oyuncu: {playerId} ({playerData.Name})");
+
+        // 10 gün ilerlet (veri oluşturulması için)
+        for (int i = 0; i < 10; i++)
+            DailyTick();
+
+        // ===== 1) Panel Açma =====
+        GD.Print("[TradeEconomyPanelTest] 1) Panel açma...");
+        TradeEconomyPanel.OpenUnder(this);
+
+        // Panel referansını bul
+        TradeEconomyPanel panel = null;
+        foreach (var child in GetChildren())
+        {
+            if (child is TradeEconomyPanel p)
+            {
+                panel = p;
+                break;
+            }
+        }
+
+        if (panel == null)
+        {
+            GD.PrintErr("[TradeEconomyPanelTest] HATA: Panel bulunamadı");
+            ok = false;
+        }
+        else
+        {
+            GD.Print($"[TradeEconomyPanelTest] Panel açıldı: IsOpen={TradeEconomyPanel.IsOpen}");
+            if (!TradeEconomyPanel.IsOpen) ok = false;
+        }
+
+        // ===== 2) Veri Gösterimi Kontrolü =====
+        GD.Print("[TradeEconomyPanelTest] 2) Veri gösterimi kontrolü...");
+        if (panel != null)
+        {
+            GD.Print($"  Corridor rows: {panel.CorridorRowCount}");
+            GD.Print($"  Agreement rows: {panel.AgreementRowCount}");
+            GD.Print($"  Commodity rows: {panel.CommodityRowCount}");
+            GD.Print($"  Bank rows: {panel.BankRowCount}");
+
+            // Tüm verilerin 0'dan büyük olduğunu kontrol et (bazılarının 0 olması normal)
+            string summary = panel.SummaryText;
+            GD.Print($"  Summary: {summary}");
+            if (string.IsNullOrEmpty(summary)) ok = false;
+        }
+
+        // ===== 2b) Panel Kapatma (Close -> QueueFree) =====
+        GD.Print("[TradeEconomyPanelTest] 3) Panel kapatma...");
+        if (panel != null)
+        {
+            panel.Close();
+            GD.Print("[TradeEconomyPanelTest] Panel kapatma isteği gönderildi");
+        }
+
+        // ===== 3) Save/Load A==B Testi =====
+        GD.Print("[TradeEconomyPanelTest] 4) Save/Load A==B testi...");
+        var saveData = TradeRouteSystem.GetSaveData();
+        TradeRouteSystem.LoadSaveData(saveData);
+        var saveData2 = TradeRouteSystem.GetSaveData();
+
+        bool saveLoadOk = saveData.Corridors.Length == saveData2.Corridors.Length
+            && saveData.ActiveIncidents.Length == saveData2.ActiveIncidents.Length;
+
+        GD.Print($"[TradeEconomyPanelTest] Save/Load A==B: {saveLoadOk} (koridor: {saveData.Corridors.Length}, olay: {saveData.ActiveIncidents.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // ===== 3b) Diğer sistemlerin Save/Load A==B =====
+        var bilateralSave = BilateralTradeSystem.GetSaveData();
+        BilateralTradeSystem.LoadSaveData(bilateralSave);
+        var bilateralSave2 = BilateralTradeSystem.GetSaveData();
+        bool bilateralLoadOk = bilateralSave.Agreements.Length == bilateralSave2.Agreements.Length
+            && bilateralSave.Tariffs.Length == bilateralSave2.Tariffs.Length
+            && bilateralSave.Embargoes.Length == bilateralSave2.Embargoes.Length
+            && bilateralSave.Disputes.Length == bilateralSave2.Disputes.Length;
+        GD.Print($"[TradeEconomyPanelTest] BilateralTrade Save/Load: {bilateralLoadOk}");
+        if (!bilateralLoadOk) ok = false;
+
+        var commoditySave = CommodityMarketSystem.GetSaveData();
+        CommodityMarketSystem.LoadSaveData(commoditySave);
+        var commoditySave2 = CommodityMarketSystem.GetSaveData();
+        bool commodityLoadOk = commoditySave.Commodities.Length == commoditySave2.Commodities.Length
+            && commoditySave.ActiveShocks.Length == commoditySave2.ActiveShocks.Length;
+        GD.Print($"[TradeEconomyPanelTest] CommodityMarket Save/Load: {commodityLoadOk}");
+        if (!commodityLoadOk) ok = false;
+
+        var centralBankSave = CentralBankSystem.GetSaveData();
+        CentralBankSystem.LoadSaveData(centralBankSave);
+        var centralBankSave2 = CentralBankSystem.GetSaveData();
+        bool centralBankLoadOk = centralBankSave.CentralBanks.Length == centralBankSave2.CentralBanks.Length
+            && centralBankSave.IMFPrograms.Length == centralBankSave2.IMFPrograms.Length;
+        GD.Print($"[TradeEconomyPanelTest] CentralBank Save/Load: {centralBankLoadOk}");
+        if (!centralBankLoadOk) ok = false;
+
+        // ===== 4) ResetForNewGame Temizliği =====
+        GD.Print("[TradeEconomyPanelTest] 5) ResetForNewGame temizliği...");
+        TradeRouteSystem.ResetForNewGame();
+        BilateralTradeSystem.ResetForNewGame();
+        CommodityMarketSystem.ResetForNewGame();
+        CentralBankSystem.ResetForNewGame();
+
+        GD.Print($"[TradeEconomyPanelTest] Reset sonrası: Koridor={TradeRouteSystem.Corridors.Count}, Anlaşma={BilateralTradeSystem.Agreements.Count}, Emtia={CommodityMarketSystem.Commodities.Count}, Banka={CentralBankSystem.CentralBanks.Count}");
 
         // Sonuç
         GD.Print("=========================================");

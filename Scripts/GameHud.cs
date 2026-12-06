@@ -311,6 +311,7 @@ public partial class GameHud : CanvasLayer
 			("Advisors", "Advisors & advice history (M53)", () => AdvisorPanel.OpenUnder(this), ""),
 			("Climate", "Climate, emissions & policies (M55)", () => ClimatePanel.OpenUnder(this), ""),
 			("Migration", "Migration & refugee crises (M56)", () => MigrationPanel.OpenUnder(this), ""),
+			("Trade & Economy", "Trade routes, commodities, central bank & IMF (M61)", () => TradeEconomyPanel.OpenUnder(this), "T"),
 		};
 
 		_menuButton = new MenuButton

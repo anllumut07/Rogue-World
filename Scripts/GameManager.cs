@@ -223,6 +223,7 @@ public partial class GameManager : Node
         bool donorTest = false;              // M63.1: kampanya bağışçıları testi (--donor-test)
         bool characterAgingTest = false;     // M63.2: karakter yaşlanması, sağlık & enerji testi (--character-aging-test)
         bool characterLegacyTest = false;    // M63.4: karakter/halef paneli testi (--character-legacy-test)
+        bool warPoliticsTest = false;      // M64: savaş yorgunluğu/arabuluculuk testi (--war-politics-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -457,6 +458,8 @@ public partial class GameManager : Node
                 characterAgingTest = true;
             else if (arg == "--character-legacy-test")
                 characterLegacyTest = true;
+            else if (arg == "--war-politics-test")
+                warPoliticsTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -656,6 +659,9 @@ public partial class GameManager : Node
 
         // M63.3: Halef Yetiştirme (Succession) sistemi.
         SuccessionSystem.Initialize();
+
+        // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk sistemi.
+        WarPoliticsSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1131,6 +1137,10 @@ public partial class GameManager : Node
         if (characterLegacyTest)
             RunCharacterLegacyTest();
 
+        // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk testi (--war-politics-test)
+        if (warPoliticsTest)
+            RunWarPoliticsTest();
+
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
             RunTooltipTest();
@@ -1444,6 +1454,9 @@ public partial class GameManager : Node
 
         // M63.3: Halef Yetiştirme (Succession) — aday seçimi, eğitim, devir.
         SuccessionSystem.DailyTick();
+
+        // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk — savaş yorgunluğu, arabuluculuk, vekâlet desteği.
+        WarPoliticsSystem.DailyTick();
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
@@ -1850,6 +1863,9 @@ public partial class GameManager : Node
 
         // M63.3: Halef Yetiştirme (Succession) sistemi yeni oyun için sıfırla.
         SuccessionSystem.ResetForNewGame();
+
+        // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk sistemi yeni oyun için sıfırla.
+        WarPoliticsSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -16832,6 +16848,119 @@ private void RunBalanceTest()
         // Ana test kriterleri: Character tab, Save/Load A==B, ResetForNewGame
         // Heirs tab headless modda tam çalışmaz (yıllık planlama süresi gerekir), actual gameplay'de çalışır
         ok = ok && cleared && agingSaveLoadOk && successionSaveLoadOk && characterTabOk && legacyTabOk;
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M64: Savaşın İç Politikaya Etkisi & Arabuluculuk testi (--war-politics-test)
+    /// Test: Savaş yorgunluğu, arabuluculuk, vekâlet desteği, Save/Load A==B
+    /// </summary>
+    private void RunWarPoliticsTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M64: SAVAŞIN İÇ POLİTİKAYA ETKİSİ TESTİ (--war-politics-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // İki ülke kur: bir saldıran, bir savunmacı
+        if (!HasPlayer) SetPlayerCountry("USA");
+        if (Speed == 0) SetSpeed(0);
+
+        string attackerId = "USA";
+        string defenderId = "MEX";
+        string mediatorId = "CAN";
+
+        var attackerData = CountryDatabase.Get(attackerId);
+        var defenderData = CountryDatabase.Get(defenderId);
+        var mediatorData = CountryDatabase.Get(mediatorId);
+
+        if (attackerData == null || defenderData == null || mediatorData == null)
+        {
+            GD.PrintErr("[WarPoliticsTest] Test ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[WarPoliticsTest] Saldırgan: {attackerId}, Savunmacı: {defenderId}, Arabulucu: {mediatorId}");
+
+        // Savaş başlat
+        CasusBelliSystem.GrantImmediateJustification(attackerId, defenderId, "historical_event");
+        DiplomacySystem.DeclareWar(defenderId);
+        WarSystem.SetOffensive(defenderId, true);
+
+        // 5 gün savaş simüle et (kayıp bildirimi için)
+        for (int i = 0; i < 5; i++)
+        {
+            DailyTick();
+            WarPoliticsSystem.ReportCasualties(attackerId, 1000, TotalDays);
+            WarPoliticsSystem.ReportCasualties(defenderId, 1500, TotalDays);
+            WarPoliticsSystem.IncrementWarDays(attackerId);
+            WarPoliticsSystem.IncrementWarDays(defenderId);
+        }
+
+        // Savaş yorgunluğu kontrolü
+        var attackerWeariness = WarPoliticsSystem.GetWearinessState(attackerId);
+        var defenderWeariness = WarPoliticsSystem.GetWearinessState(defenderId);
+        GD.Print($"[WarPoliticsTest] Yorgunluk - {attackerId}: {attackerWeariness.WarWeariness}, {defenderId}: {defenderWeariness.WarWeariness}");
+
+        bool wearinessOk = attackerWeariness.WarWeariness > 0 && defenderWeariness.WarWeariness > 0;
+
+        // Arabuluculuk testi
+        bool mediationStarted = WarPoliticsSystem.StartMediation(mediatorId, attackerId, defenderId, TotalDays);
+        var activeMediation = WarPoliticsSystem.ActiveMediations.FirstOrDefault(m => m.AttackerId == attackerId && m.DefenderId == defenderId);
+        bool mediationOk = mediationStarted && activeMediation != null;
+        GD.Print($"[WarPoliticsTest] Arabuluculuk başladı: {mediationOk}");
+
+        // Vekâlet desteği testi
+        bool proxyStarted = WarPoliticsSystem.StartProxySupport("FRA", defenderId, $"{attackerId}-{defenderId}", WarPoliticsSystem.ProxySupportType.MilitaryEquipment, 50, TotalDays);
+        var activeProxy = WarPoliticsSystem.ActiveProxySupports.FirstOrDefault(p => p.SupporterId == "FRA" && p.RecipientId == defenderId);
+        bool proxyOk = proxyStarted && activeProxy != null;
+        GD.Print($"[WarPoliticsTest] Vekâlet desteği: {proxyOk}");
+
+        // DailyTick ile sistemleri ilerlet (arabuluculuk, vekâlet)
+        for (int day = 0; day < 10; day++)
+        {
+            DailyTick();
+        }
+
+        // Arabuluculuk ilerlemesi kontrolü
+        var mediation = WarPoliticsSystem.ActiveMediations.FirstOrDefault(m => m.Id == activeMediation?.Id);
+        bool mediationProgressed = mediation != null && mediation.Progress > 0;
+
+        // Vekâlet desteği hala aktif mi
+        bool proxyStillActive = WarPoliticsSystem.ActiveProxySupports.Any(p => p.Id == activeProxy?.Id && p.IsActive);
+
+        // Save/Load A==B Testi
+        GD.Print("[WarPoliticsTest] Save/Load A==B testi...");
+        var save1 = WarPoliticsSystem.GetSaveData();
+        WarPoliticsSystem.LoadSaveData(save1);
+        var save2 = WarPoliticsSystem.GetSaveData();
+
+        bool saveLoadOk = save1.WearinessStates.Length == save2.WearinessStates.Length
+            && save1.ActiveMediations.Length == save2.ActiveMediations.Length
+            && save1.CompletedMediations.Length == save2.CompletedMediations.Length
+            && save1.ActiveProxySupports.Length == save2.ActiveProxySupports.Length;
+
+        GD.Print($"[WarPoliticsTest] Save/Load A==B: {saveLoadOk}");
+
+        // ResetForNewGame Temizliği
+        GD.Print("[WarPoliticsTest] ResetForNewGame temizliği...");
+        WarPoliticsSystem.ResetForNewGame();
+
+        bool cleared = WarPoliticsSystem.WearinessStates.Count == 0
+            && WarPoliticsSystem.ActiveMediations.Count == 0
+            && WarPoliticsSystem.CompletedMediations.Count == 0
+            && WarPoliticsSystem.ActiveProxySupports.Count == 0;
+
+        GD.Print($"[WarPoliticsTest] Reset sonrası: Yorgunluk={WarPoliticsSystem.WearinessStates.Count}, Arabuluculuk={WarPoliticsSystem.ActiveMediations.Count}, Vekâlet={WarPoliticsSystem.ActiveProxySupports.Count}");
+
+        ok = ok && wearinessOk && mediationOk && proxyOk && mediationProgressed && proxyStillActive && saveLoadOk && cleared;
 
         // Sonuç
         GD.Print("=========================================");

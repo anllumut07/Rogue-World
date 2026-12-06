@@ -1,0 +1,16 @@
+{
+  "Config": {
+    "WearinessPerCasualty": 1,
+    "WearinessPerDayAtWar": 1,
+    "WearinessDecayPerDayAtPeace": 2,
+    "HighWearinessThreshold": 50,
+    "CriticalWearinessThreshold": 80,
+    "StabilityPenaltyPer10Weariness": 2,
+    "WarSupportPenaltyPer10Weariness": 3,
+    "ElectionPenaltyPer10Weariness": 5,
+    "MediationBaseSuccessChance": 30,
+    "MediationProgressPerMeeting": 10,
+    "ProxySupportExposureRisk": 5,
+    "ProxySupportExposureTensionIncrease": 10
+  }
+}

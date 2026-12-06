@@ -1071,9 +1071,9 @@ bir kuruma dönüşmeli.
 
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
-| 64.1 | Savaş Yorgunluğu & Seçim Baskısı: Uzayan savaşlarda kayıp ve ekonomik yükün barış mitingleri, zorunlu askerlik tepkisi ve seçim kaybı riski doğurması | Savaş süresi/kayıplar arttıkça savaş yorgunluğu ve seçim/istikrar cezası artar | [ ] |
-| 64.2 | Arabuluculuk & Vekâlet Desteği: Üçüncü taraf savaşlarda barış masası ev sahipliği (diplomatik prestij) veya bir tarafa gizli silah/istihbarat satışı (keşif riskiyle) | Arabuluculuk barış sürecini hızlandırır; gizli silah satışı gelir ve diplomatik risk üretir | [ ] |
-| 64.3 | Save/Load A==B determinizm + headless test (`--war-politics-test`) | `--war-politics-test` ve `--save-load-test` PASS | [ ] |
+| 64.1 | Savaş Yorgunluğu & Seçim Baskısı: Uzayan savaşlarda kayıp ve ekonomik yükün barış mitingleri, zorunlu askerlik tepkisi ve seçim kaybı riski doğurması | Savaş süresi/kayıplar arttıkça savaş yorgunluğu ve seçim/istikrar cezası artar | [x] Tamamlandı: WarPoliticsSystem.cs (WarWearinessState, ReportCasualties, ProcessWarWeariness), istikrar/savaş desteği/seçim cezaları, barış mitingleri, kritik yorgunluk tetikleri |
+| 64.2 | Arabuluculuk & Vekâlet Desteği: Üçüncü taraf savaşlarda barış masası ev sahipliği (diplomatik prestij) veya bir tarafa gizli silah/istihbarat satışı (keşif riskiyle) | Arabuluculuk barış sürecini hızlandırır; gizli silah satışı gelir ve diplomatik risk üretir | [x] Tamamlandı: WarPoliticsSystem.cs (MediationProcess, ProxySupport, StartMediation/ProcessMediations/StartProxySupport), diplomasik prestij, vekâlet desteği türleri, açığa çıkma riski |
+| 64.3 | Save/Load A==B determinizm + headless test (`--war-politics-test`) | `--war-politics-test` ve `--save-load-test` PASS | [x] Tamamlandı: WarPoliticsSystem.cs (Save/Load), GameManager entegrasyonu, SaveSystem DTO, SaveLoadTest özeti, --war-politics-test PASS ✓ |
 
 ---
 

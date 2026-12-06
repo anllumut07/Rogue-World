@@ -947,6 +947,32 @@ public static class SaveLoadTest
         double avgOppSupport = inOppositionCount > 0 ? totalOppSupport / inOppositionCount : 0.0;
         sb.AppendLine($"Muhalefet: ülke={oppCountries}, muhalefette={inOppositionCount}, ort_destek={avgOppSupport:F1}, hash={oppHash}");
 
+        // M61.1: Stratejik Emtia Piyasası özeti (save/load A==B karşılaştırmasına girer)
+        var commoditySave = CommodityMarketSystem.GetSaveData();
+        int commodityCount = commoditySave?.Commodities?.Length ?? 0;
+        int activeShockCount = commoditySave?.ActiveShocks?.Length ?? 0;
+        int commodityHash = 0;
+        if (commoditySave?.Commodities != null)
+        {
+            foreach (var c in commoditySave.Commodities.OrderBy(x => x.Id))
+            {
+                commodityHash = commodityHash * 31 + (c.Id + "|" + c.CurrentPrice.ToString("R") + "|" + c.CurrentSupply.ToString("R") + "|" + c.CurrentDemand.ToString("R")).GetHashCode();
+            }
+        }
+        if (commoditySave?.ActiveShocks != null)
+        {
+            foreach (var s in commoditySave.ActiveShocks.OrderBy(x => x.Id))
+            {
+                commodityHash = commodityHash * 31 + (s.Id + "|" + s.Multiplier.ToString("R") + "|" + s.RemainingDays).GetHashCode();
+            }
+        }
+        double oilPrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "oil")?.CurrentPrice ?? 0.0;
+        double gasPrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "natural_gas")?.CurrentPrice ?? 0.0;
+        double wheatPrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "wheat")?.CurrentPrice ?? 0.0;
+        double chipPrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "semiconductor")?.CurrentPrice ?? 0.0;
+        double rarePrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "rare_earth")?.CurrentPrice ?? 0.0;
+        sb.AppendLine($"Emtia: emtia={commodityCount}, şok={activeShockCount}, petrol=${oilPrice:F2}, gaz=${gasPrice:F2}, buğday=${wheatPrice:F2}, çip=${chipPrice:F2}, nadir=${rarePrice:F0}, hash={commodityHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

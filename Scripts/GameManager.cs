@@ -606,6 +606,9 @@ public partial class GameManager : Node
         // M60.4: Muhalefet Modu & Geri Dönüş sistemi.
         OppositionSystem.Initialize();
 
+        // M61.1: Stratejik Emtia Piyasası sistemi.
+        CommodityMarketSystem.Initialize();
+
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
         StrategicRegionSystem.Initialize();
@@ -1335,6 +1338,9 @@ public partial class GameManager : Node
         // M60.4: Muhalefet modu — muhalefet aksiyonları, destek, otoriter riskler.
         OppositionSystem.DailyTick(this);
 
+        // M61.1: Stratejik Emtia Piyasası — arz/talep fiyat güncellemesi, şok çürümesi.
+        CommodityMarketSystem.DailyTick(this);
+
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
         AutonomySystem.DailyTick(TotalDays);
@@ -1716,6 +1722,9 @@ public partial class GameManager : Node
 
         // M60.4: Muhalefet modu sistemi yeni oyun için sıfırla.
         OppositionSystem.ResetForNewGame();
+
+        // M61.1: Stratejik Emtia Piyasası sistemi yeni oyun için sıfırla.
+        CommodityMarketSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();

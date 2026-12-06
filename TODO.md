@@ -1032,7 +1032,7 @@ bir kuruma dönüşmeli.
 
 | Alt Görev | Açıklama | Test Kriteri | Durum |
 |-----------|----------|--------------|-------|
-| 61.1 | Stratejik Emtia Piyasası: Petrol, doğalgaz, buğday, yarı iletken (çip) ve nadir elementler için küresel arz-talep fiyat simülasyonu; savaş/kriz anında fiyat şokları | Fiyatlar arz-talep ve savaş durumuna göre deterministik güncellenir | [ ] |
+| 61.1 | Stratejik Emtia Piyasası: Petrol, doğalgaz, buğday, yarı iletken (çip) ve nadir elementler için küresel arz-talep fiyat simülasyonu; savaş/kriz anında fiyat şokları | Fiyatlar arz-talep ve savaş durumuna göre deterministik güncellenir | [x] Tamamlandı: CommodityMarketSystem.cs, commodities.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS ✓, DailyTick fiyat/şok güncellemesi, WarSystem/CivilWarSystem entegrasyonu (TriggerWarShock/TriggerCrisisShock) |
 | 61.2 | İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar: Serbest ticaret, kota, misilleme tarifesi ve kritik ürün ambargoları (çip/enerji kısıtlamasının üretim/teknoloji etkisi) | Anlaşma/tarife/ambargo ülke ekonomisi ve üretim hızını ölçülebilir etkiler | [ ] |
 | 61.3 | Ticaret Koridorları Entegrasyonu: Deniz/kara rotalarının `SeaZone` hâkimiyeti ve savaş durumuna göre kesintiye uğraması, enflasyon ve halk memnuniyetsizliği yaratması | Abluka/savaş durumunda ticaret hacmi düşer, fiyat/istikrar etkilenir | [ ] |
 | 61.4 | Merkez Bankası, Enflasyon & IMF İkilemi: Faiz/para basma kararlarının kısa vadeli oy vs. kur/enflasyon krizi dengesi; IMF/büyük güç kredilerinin kemer sıkma şartı | Para politikası ve kredi kararları enflasyon/GDP/oy oranlarını etkiler | [ ] |

@@ -167,3 +167,54 @@
 
 ---
 
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M61.1 — Stratejik Emtia Piyasası (Commodity Market System) — COMPLETE ✓
+
+### Özellikler
+- **CommodityMarketSystem.cs** (~500 satır): 5 stratejik emtia için küresel arz-talep fiyat simülasyonu
+  - **Emtialar**: Petrol (oil), Doğalgaz (natural_gas), Buğday (wheat), Yarı iletken/Çip (semiconductor), Nadir elementler (rare_earth)
+  - **Fiyat Hesaplaması**: Temel fiyat × (talep/arz)^elastisite × şok çarpanı × deterministik volatilite
+  - **Deterministik Volatilite**: `DeterministicRNG.HashString` ile gün+emtia bazlı rastgele faktör
+  - **Fiyat Sınırları**: Temel fiyatın %35–400 arası (config'den)
+  - **Fiyat Geçmişi**: Son 365 gün (config'den), otomatik FIFO temizleme
+  - **Piyasa Şokları**:
+    - Savaş şoku: `TriggerWarShock(attacker, defender)` → 2.2x çarpan, 180 gün, petrol/gaz/nadir/çip/buğday
+    - Kriz şoku: `TriggerCrisisShock(reason, commodities[], days)` → 1.6x çarpan, ayarlanabilir süre/emtialar
+    - Şok çürümesi: Günlük `%{1-ShockDecayPerDay}` azalma (varsayılan %2/gün)
+  - **Arz/Talep Güncellemesi**: Ülke üretimi (ProvinceEconomySystem), tüketim (nüfus/endüstri/askeri), savaş etkisi (%5 üretim kaybı + askeri talep artışı), yaptırımlar (%15 arz kısıtlaması)
+  - **WarSystem Entegrasyonu**: Savaş başladığında `TriggerWarShock` çağrılır
+  - **CivilWarSystem Entegrasyonu**: İç savaşlar için kriz şoku tetiklenebilir
+- **Data/commodities.json**: Tüm parametreler (temel fiyat/arz/talep, volatilite, şok çarpanları, elastisite, sınırlar, geçmiş süresi, çürüme hızı)
+- **GameManager Entegrasyonu**: `Initialize()`, `DailyTick()`, `ResetForNewGame()`
+- **SaveSystem Entegrasyonu**: `CommodityMarketSave` DTO (emtia fiyat/arz/talep/geçmiş, aktif şoklar), `SaveFile.CommodityMarket` alanı
+- **SaveLoadTest Entegrasyonu**: `BuildSummaryCore()` hash'ine emtia fiyatları ve şoklar dahil (petrol, gaz, buğday, çip, nadir fiyatları + hash)
+
+### Dosyalar
+- `Scripts/CommodityMarketSystem.cs` (yeni, ~500 satır)
+- `Data/commodities.json` (yeni konfigürasyon)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, ResetForNewGame)
+- `Scripts/SaveSystem.cs` (güncellendi: CommodityMarket alanı, save/load entegrasyonu)
+- `Scripts/SaveLoadTest.cs` (güncellendi: emtia pazarı özeti hash'i)
+- `TODO.md` (güncellendi: M61.1 tamamlandı)
+- `PROJECT_STATE.md` (güncellendi: M61.1 COMPLETE)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--save-load-test` (A==B, modern_world) | ~25 sn | PASS ✓ |
+| `--save-load-test` (A==B, historical_1936) | ~25 sn | PASS ✓ |
+| `--politics-depth-test` (münazara + koalisyon + muhalefet) | ~20 sn | PASS ✓ |
+| `--scenario-test` | 1.2 sn | PASS |
+| `--decisions-test` | 3.2 sn | PASS |
+| `--climate-test` | 8.5 sn | PASS |
+| `--migration-test` | 3.1 sn | PASS |
+| `--espionage-mission-test` | 4.2 sn | PASS |
+| `--occupation-test` | 5.2 sn | PASS |
+| `--recognition-test` | 2.1 sn | PASS |
+
+---
+

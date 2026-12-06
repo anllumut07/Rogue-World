@@ -1,0 +1,37 @@
+{
+  "BasePrice": {
+    "oil": 75.0,
+    "natural_gas": 45.0,
+    "wheat": 225.0,
+    "semiconductor": 1200.0,
+    "rare_earth": 8500.0
+  },
+  "BaseSupply": {
+    "oil": 100.0,
+    "natural_gas": 90.0,
+    "wheat": 100.0,
+    "semiconductor": 60.0,
+    "rare_earth": 35.0
+  },
+  "BaseDemand": {
+    "oil": 100.0,
+    "natural_gas": 90.0,
+    "wheat": 100.0,
+    "semiconductor": 65.0,
+    "rare_earth": 35.0
+  },
+  "PriceVolatility": {
+    "oil": 0.15,
+    "natural_gas": 0.18,
+    "wheat": 0.12,
+    "semiconductor": 0.10,
+    "rare_earth": 0.22
+  },
+  "WarPriceShockMultiplier": 2.2,
+  "CrisisPriceShockMultiplier": 1.6,
+  "PriceElasticity": 0.5,
+  "MaxPriceMultiplier": 4.0,
+  "MinPriceMultiplier": 0.35,
+  "PriceHistoryDays": 365,
+  "ShockDecayPerDay": 0.98
+}

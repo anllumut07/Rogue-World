@@ -54,3 +54,60 @@
 # GECE-RAPOR — 2026-12-05 (gece-calisma dalı)
 
 ## Map Visual Fixes — UV Clamping/Wrapping for Pole Artifacts and Seam Discontinuities
+---
+
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M60.3 — Koalisyon Pazarlıkları Sistemi — COMPLETE ✓
+
+### Özellikler
+- **CoalitionSystem.cs** (~1100 satır): Koalisyon müzakeresi ve yönetim sistemi
+  - Koalisyon gerekli mi kontrolü: Meclis çoğunluğu sağlanmazsa true döner (monarşi/tek parti hariç)
+  - Müzakere başlatma: `StartNegotiation(countryId, leadingPartyId, currentDay)` — potansiyel ortakları ideoloji yakınlığı ve sandalye sayısına göre deterministik olarak davet eder
+  - Teklif oluşturma: Her parti için bakanlık talepleri, politika vaatleri, kırmızı çizgiler ve memnuniyet puanı (0-100) üretir
+  - Parti yanıtı: Memnuniyet >= 40 kabul, altındaysa red (deterministik)
+  - Koalisyon kurma: Kabul edilen partilerle bakanlık paylaşımı, politika vaatları birleşimi, kırmızı çizgiler birleşimi
+  - Günlük tick: Kırmızı çizgi ihlali kontrolü (%10 şans, deterministik), politika vaatleri ilerlemesi, periyodik gözden geçirme (30 gün), istikrar azalması (ortağı arttıkça artar)
+  - Koalisyon çöküşü: Kırmızı çizgi ihlali veya kırılan kırmızı çizgi vaati → anında çöküş, erken seçim veya yeni müzakere (deterministik %50-%50)
+  - Azınlık hükümeti: Koalisyon kurulamazsa ve zaten hükümet partisi varsa azınlık hükümeti (istikrar -10), yoksa erken seçim
+- **Data/coalitions.json**: Konfigürasyon dosyası (müzakere süresi 14 gün, min memnuniyet 40, istikrar azalması/günü 0.1, vaat yerine getirilince +5, kırılınca -15, gözden geçirme aralığı 30 gün)
+- **ElectionSystem/ParliamentSystem entegrasyonu**:
+  - `CoalitionSystem.IsCoalitionNeeded()`: Meclis çoğunluğu kontrolü
+  - `CoalitionSystem.StartNegotiation()`: Seçim sonrası veya hükümet düşüşünde çağrılır
+  - `CoalitionSystem.DailyTick()`: GameManager.DailyTick'te çağrılır
+  - `CoalitionSystem.GetSaveData()` / `LoadSaveData()`: Tam save/load desteği
+- **GameManager entegrasyonu**:
+  - `_Ready()`: `CoalitionSystem.Initialize()`
+  - `DailyTick()`: `CoalitionSystem.DailyTick(this)`
+  - `ResetForNewGame()`: `CoalitionSystem.ResetForNewGame()`
+- **SaveSystem entegrasyonu**: `SaveFile.Coalition` alanı, `CoalitionSystem.GetSaveData()`/`LoadSaveData()`
+- **SaveLoadTest entegrasyonu**: `BuildSummaryCore()`'ya koalisyon özeti (aktif/geçmiş/müzakere sayısı + hash)
+- **--politics-depth-test genişletildi**: Münazara testlerinin yanı sıra koalisyon testleri eklendi (gerekli mi kontrolü, müzakere başlatma, parti yanıtları, koalisyon kurma, Save/Load A==B, ResetForNewGame temizliği)
+
+### Dosyalar
+- `Scripts/CoalitionSystem.cs` (yeni, ~1100 satır)
+- `Data/coalitions.json` (yeni konfigürasyon)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, ResetForNewGame, RunPoliticsDepthTest)
+- `Scripts/SaveSystem.cs` (güncellendi: Coalition alanı, save/load entegrasyonu)
+- `Scripts/SaveLoadTest.cs` (güncellendi: koalisyon özeti hash'i)
+- `TODO.md` (güncellendi: M60.3 ve M60.5 tamamlandı)
+- `PROJECT_STATE.md` (güncellendi: M60.3 COMPLETE)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--save-load-test` (A==B, modern_world) | ~25 sn | PASS ✓ |
+| `--save-load-test` (A==B, historical_1936) | ~25 sn | PASS ✓ |
+| `--politics-depth-test` (münazara + koalisyon) | ~15 sn | PASS ✓ |
+| `--scenario-test` | 1.2 sn | PASS |
+| `--decisions-test` | 3.2 sn | PASS |
+| `--climate-test` | 8.5 sn | PASS |
+| `--migration-test` | 3.1 sn | PASS |
+| `--espionage-mission-test` | 4.2 sn | PASS |
+| `--election-test` | Pre-existing FAIL | KNOWN ISSUE |
+
+---
+

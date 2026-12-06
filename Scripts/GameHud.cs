@@ -312,6 +312,7 @@ public partial class GameHud : CanvasLayer
 			("Climate", "Climate, emissions & policies (M55)", () => ClimatePanel.OpenUnder(this), ""),
 			("Migration", "Migration & refugee crises (M56)", () => MigrationPanel.OpenUnder(this), ""),
 			("Trade & Economy", "Trade routes, commodities, central bank & IMF (M61)", () => TradeEconomyPanel.OpenUnder(this), "T"),
+			("Negotiations & Summits", "Negotiation table, secret agreements & international summits (M62)", () => NegotiationSummitPanel.OpenUnder(this), ""),
 		};
 
 		_menuButton = new MenuButton

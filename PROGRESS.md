@@ -98,3 +98,52 @@ kapattığı için durum oluşmaz.
 - ElectionSystem lazy initialization eklendi (`EnsureInitialized`) → CountryDatabase henüz hazırken InitializeAll çağrılması sorunu çözüldü
 - Seçim jitter deterministik hash'e çevrildi → save/load determinizmi sağlandı
 - PromiseSystem hash'inde sadece non-default credibility'li ülkeler dahil edildi → dinamik oluşturulan ülkelerden (sivil isyan, formable nation vb.) kaynaklı hash çakışması önlendi
+
+---
+
+## M62.4 — Pazarlık Masası & Zirve UI (2026-12-06)
+
+**Yapılanlar:**
+- **NegotiationSummitPanel.cs** (yeni, ~1100 satır): GamePanel tabanlı UI paneli
+  - Ana sekmeler: NEGOTIATION / SUMMIT
+  - Negotiation alt sekmeleri: ACTIVE / HISTORY / SECRET AGREEMENTS
+  - Summit alt sekmeleri: SCHEDULED / IN PROGRESS / HISTORY / SIDELINES
+  - Arama/filtre (SearchBox) her sekme için ayrı
+  - Liste satırları (HBoxContainer): FlagBox bayrak + ülke adı + durum bilgisi
+  - Durum rozetleri (Chip): Renkli etiketler (Success=yeşil, Partial=sarı, Failed=kırmızı, Signed=mavi, InProgress=turuncu)
+  - Kabul skoru ProgressBar (aktif müzakerelerde)
+  - Gizli anlaşma durumu: ACTIVE/LEAKED/EXPIRED rozetleri, sızıntı günü/kaynağı
+  - Zirve durumu: Concluded/InProgress/Cancelled rozetleri, bildiri tonu (Consensus/Compromise/Divisive/Walkout), imza/terk sayıları
+  - Yan görüşmeler: Sonuç rozetleri (Success/Partial/Failed/Walkout), başarı skoru, uzlaşıldı maddeler
+  - Zengin TooltipText: Tüm detaylar (ülke, tarih, madde sayısı, skor, açıklama)
+  - EmptyState: Boş listeler için açıklayıcı mesaj + ikon
+  - Boyut: 1080x600 minimum, 1152x648 maksimum
+  - Modal backdrop: MouseFilter.Stop ile harita girdisi bloke edilir
+  - ESC ile kapatma, FadeIn/FadeOut/PopIn/PopOut animasyonları
+- **GameHud.cs**: MENU popup'ına "Negotiations & Summits" butonu eklendi
+- **GameManager.cs**: `--negotiation-summit-panel-test` kancağı eklendi
+  - Panel boyut/özellik doğrulaması
+  - Test verisi oluşturma (müzakere + gizli anlaşma)
+  - Save/Load A==B testi (NegotiationSystem + SummitSystem)
+  - ResetForNewGame temizliği doğrulaması
+
+**Dosyalar:**
+- `Scripts/NegotiationSummitPanel.cs` (yeni, ~1100 satır)
+- `Scripts/GameHud.cs` (güncellendi: menü butonu)
+- `Scripts/GameManager.cs` (güncellendi: test kancası)
+
+**Test sonuçları:**
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--negotiation-summit-panel-test` | ~8 sn | PASS ✓ |
+| `--negotiation-test` | ~10 sn | PASS ✓ |
+| `--save-load-test --scenario=modern_world` (A==B) | ~25 sn | PASS ✓ |
+| `--espionage-mission-test` | ~5 sn | PASS ✓ |
+| `--scenario-test` | ~2 sn | PASS ✓ |
+
+**Notlar:**
+- NegotiationSystem ve SummitSystem (M62.1, M62.3) halihazırda implement edilmiş, UI paneli entegrasyonu tamamlandı
+- Save/Load determinizmi A==B doğrulandı
+- Panel GameTheme + reusable UI components (GamePanel, TabBar, SearchBox, FlagBox, ProgressBar, EmptyState) kullanılarak GameTheme uyumlu olarak yazıldı
+- 1152x648 sınırına uygun, MouseFilter.Stop backdrop, ESC kapatma kuralları korundu

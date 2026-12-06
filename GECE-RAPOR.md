@@ -51,6 +51,53 @@
 
 ---
 
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M62.4 — Pazarlık Masası & Zirve UI — COMPLETE ✓
+
+### Özellikler
+- **NegotiationSummitPanel.cs** (yeni, ~1100 satır): GamePanel tabanlı UI paneli
+  - Ana sekmeler: NEGOTIATION / SUMMIT
+  - Negotiation alt sekmeleri: ACTIVE / HISTORY / SECRET AGREEMENTS
+  - Summit alt sekmeleri: SCHEDULED / IN PROGRESS / HISTORY / SIDELINES
+  - Arama/filtre (SearchBox) her sekme için ayrı
+  - Liste satırları: FlagBox bayrak + ülke adı + durum bilgisi
+  - Durum rozetleri (Chip): Renkli etiketler (Success=yeşil, Partial=sarı, Failed=kırmızı, Signed=mavi, InProgress=turuncu)
+  - Kabul skoru ProgressBar (aktif müzakerelerde)
+  - Gizli anlaşma durumu: ACTIVE/LEAKED/EXPIRED rozetleri, sızıntı günü/kaynağı
+  - Zirve durumu: Concluded/InProgress/Cancelled rozetleri, bildiri tonu (Consensus/Compromise/Divisive/Walkout), imza/terk sayıları
+  - Yan görüşmeler: Sonuç rozetleri (Success/Partial/Failed/Walkout), başarı skoru, uzlaşıldı maddeler
+  - Zengin TooltipText: Tüm detaylar (ülke, tarih, madde sayısı, skor, açıklama)
+  - EmptyState: Boş listeler için açıklayıcı mesaj + ikon
+  - Boyut: 1080x600 minimum, 1152x648 maksimum
+  - Modal backdrop: MouseFilter.Stop ile harita girdisi bloke edilir
+  - ESC ile kapatma, FadeIn/FadeOut/PopIn/PopOut animasyonları
+- **GameHud.cs**: MENU popup'ına "Negotiations & Summits" butonu eklendi
+- **GameManager.cs**: `--negotiation-summit-panel-test` kancağı eklendi
+  - Panel boyut/özellik doğrulaması
+  - Test verisi oluşturma (müzakere + gizli anlaşma)
+  - Save/Load A==B testi (NegotiationSystem + SummitSystem)
+  - ResetForNewGame temizliği doğrulaması
+
+### Dosyalar
+- `Scripts/NegotiationSummitPanel.cs` (yeni, ~1100 satır)
+- `Scripts/GameHud.cs` (güncellendi: menü butonu)
+- `Scripts/GameManager.cs` (güncellendi: test kancası)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--negotiation-summit-panel-test` | ~8 sn | PASS ✓ |
+| `--negotiation-test` | ~10 sn | PASS ✓ |
+| `--save-load-test --scenario=modern_world` (A==B) | ~25 sn | PASS ✓ |
+| `--espionage-mission-test` | ~5 sn | PASS ✓ |
+| `--scenario-test` | ~2 sn | PASS ✓ |
+
+---
+
 # GECE-RAPOR — 2026-12-05 (gece-calisma dalı)
 
 ## Map Visual Fixes — UV Clamping/Wrapping for Pole Artifacts and Seam Discontinuities

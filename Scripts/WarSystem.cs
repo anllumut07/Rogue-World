@@ -345,6 +345,9 @@ public static class WarSystem
         // M44.4: ilhak kaydı (fabrika payı burada %50 devredilir)
         ReleasableSystem.RecordSubject(loserId, winnerId, false, civGain, milGain, dockGain);
 
+        // M62.2: Kapitüle eden ülkenin gizli anlaşmalarını iptal et
+        NegotiationSystem.CancelAgreementsForCountry(loserId);
+
         war.IsEnded = true;
         war.WarProgress = winnerId == war.AttackerId ? 100 : 0;
 
@@ -575,6 +578,9 @@ public static class WarSystem
             // M44.4: ilhak kaydı — iller devredilmeden önce fabrika sayılarıyla
             ReleasableSystem.RecordSubject(loser.Id, winner.Id, false,
                 loser.CivFactories, loser.MilFactories, loser.Dockyards);
+
+            // M62.2: Kapitüle eden ülkenin gizli anlaşmalarını iptal et
+            NegotiationSystem.CancelAgreementsForCountry(loser.Id);
 
             // M41.2: major güç eşiği için fabrika sayısı sıfırlanmadan ÖNCE alınır
             int loserTotalFactories = loser.TotalFactories;

@@ -1,0 +1,21 @@
+{
+  "G20FrequencyDays": 365,
+  "UNFrequencyDays": 365,
+  "NATOFrequencyDays": 365,
+  "EUFrequencyDays": 180,
+  "BRICSFrequencyDays": 365,
+  "SCOFrequencyDays": 365,
+  "AUFrequencyDays": 365,
+  "ASEAANFrequencyDays": 365,
+  "ArabLeagueFrequencyDays": 365,
+  "OPECFrequencyDays": 90,
+  "BaseAttendanceThreshold": 0.6,
+  "HostBonus": 0.15,
+  "IdeologyAlignmentBonus": 0.10,
+  "RelationBonus": 0.15,
+  "CharismaWeight": 0.30,
+  "DiplomacyWeight": 0.35,
+  "WalkoutThreshold": 0.3,
+  "MaxBilateralPerLeader": 3,
+  "SidelinesSuccessBase": 50
+}

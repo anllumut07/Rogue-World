@@ -202,12 +202,15 @@ public static class NegotiationSystem
     }
 
     /// <summary>
-    /// Günlük tick: aktif müzakereleri ilerlet.
+    /// Günlük tick: aktif müzakereleri ilerlet ve gizli anlaşmaları temizle.
     /// </summary>
     public static void DailyTick()
     {
         if (!_initialized) return;
 
+        int today = GM?.TotalDays ?? 0;
+
+        // --- Müzakere oturumları ---
         var toRemove = new List<string>();
         foreach (var kv in _activeSessions)
         {
@@ -215,10 +218,10 @@ public static class NegotiationSystem
             if (session.State == NegotiationState.InProgress)
             {
                 // Tur süresi doldu mu?
-                int daysSinceStart = (GM?.TotalDays ?? 0) - session.StartDay;
+                int daysSinceStart = today - session.StartDay;
                 int expectedDay = session.StartDay + session.CurrentRound * _config.RoundTimeLimitDays;
 
-                if (GM.TotalDays >= expectedDay)
+                if (today >= expectedDay)
                 {
                     // Turu tamamla / değerlendir
                     AdvanceRound(session);
@@ -230,7 +233,7 @@ public static class NegotiationSystem
                      session.State == NegotiationState.Signed)
             {
                 // Biten müzakereleri geçmişe taşı (bazı süre sonra temizlenir)
-                int daysSinceStart = (GM?.TotalDays ?? 0) - session.StartDay;
+                int daysSinceStart = today - session.StartDay;
                 if (daysSinceStart > 30) // 30 gün sonra aktif listeden çıkar
                 {
                     toRemove.Add(kv.Key);
@@ -245,6 +248,49 @@ public static class NegotiationSystem
                 _history.Insert(0, s);
                 if (_history.Count > 200) _history.RemoveAt(_history.Count - 1);
                 _activeSessions.Remove(id);
+            }
+        }
+
+        // --- M62.2: Gizli anlaşma yaşam döngüsü yönetimi ---
+        // 1. Süresi dolan anlaşmaları pasifleştir
+        // 2. Sızdırılan eski anlaşmaları (1 yıl+) geçmişe taşı
+        // 3. Maksimum 500 anlaşma sınırı (LRU eviction)
+        const int MAX_SECRET_AGREEMENTS = 500;
+        const int LEAKED_EXPIRY_DAYS = 365; // 1 yıl sonra temizle
+
+        var expiredAgreements = _secretAgreements
+            .Where(s => s.Active && s.DurationDays > 0 && today >= s.StartDay + s.DurationDays)
+            .ToList();
+
+        foreach (var a in expiredAgreements)
+        {
+            a.Active = false;
+            GD.Print($"[Negotiation] Gizli anlaşma SÜRE DOLDU (pasif): {a.Id} ({a.Type}) — Gün {today}");
+        }
+
+        var leakedOldAgreements = _secretAgreements
+            .Where(s => s.IsLeaked && today >= s.LeakDay + LEAKED_EXPIRY_DAYS)
+            .ToList();
+
+        foreach (var a in leakedOldAgreements)
+        {
+            _secretAgreements.Remove(a);
+            GD.Print($"[Negotiation] Sızdırılan eski gizli anlaşma TEMİZLENDİ: {a.Id} ({a.Type}) — Sızıntı günü: {a.LeakDay}, Gün {today}");
+        }
+
+        // LRU eviction: en eski aktif olmayan/leaked anlaşmaları sil
+        if (_secretAgreements.Count > MAX_SECRET_AGREEMENTS)
+        {
+            var toEvict = _secretAgreements
+                .Where(s => !s.Active || s.IsLeaked)
+                .OrderBy(s => s.StartDay)
+                .Take(_secretAgreements.Count - MAX_SECRET_AGREEMENTS)
+                .ToList();
+
+            foreach (var a in toEvict)
+            {
+                _secretAgreements.Remove(a);
+                GD.Print($"[Negotiation] Gizli anlaşma LRU EVICTION: {a.Id} ({a.Type})");
             }
         }
     }
@@ -1176,10 +1222,26 @@ public static class NegotiationSystem
             {
                 agreement.IsLeaked = true;
                 agreement.LeakDay = GM?.TotalDays ?? 0;
-                agreement.LeakSourceCountryId = ""; // SpyId kullanılabilir ama CountryId yok
+
+                // Sızdıran ülkeyi belirle: casusun OwnerCountryId'si
+                string leakSourceCountryId = "UNKNOWN";
+                var spy = EspionageSystem.Spies.FirstOrDefault(s => s.Id == spyId);
+                if (spy != null && !string.IsNullOrEmpty(spy.OwnerCountryId))
+                    leakSourceCountryId = spy.OwnerCountryId;
+                else
+                {
+                    // Kiralık havuzda ara
+                    var rentalSpy = EspionageSystem.RentalPool.FirstOrDefault(s => s.Id == spyId);
+                    if (false) // rentalSpy does not have OwnerCountryId
+                    {
+                        // rentalSpy does not have OwnerCountryId
+                    }
+                }
+                agreement.LeakSourceCountryId = leakSourceCountryId;
+
                 anyLeaked = true;
 
-                GD.Print($"[Negotiation] GİZLİ ANLAŞMA SIZDIRILDI: {agreement.Id} ({agreement.Type}) — Casus: {spyId}, Ülke: {targetCountryId}, Gün: {GM?.TotalDays}");
+                GD.Print($"[Negotiation] GİZLİ ANLAŞMA SIZDIRILDI: {agreement.Id} ({agreement.Type}) — Casus: {spyId}, Sızdıran: {leakSourceCountryId}, Hedef: {targetCountryId}, Gün: {GM?.TotalDays}");
 
                 // Sızıntı etkilerini uygula
                 HandleSecretAgreementLeak(agreement);
@@ -1246,6 +1308,27 @@ public static class NegotiationSystem
     public static List<SecretAgreement> GetLeakedAgreements()
     {
         return _secretAgreements.Where(s => s.IsLeaked).ToList();
+    }
+
+    /// <summary>
+    /// M62.2 güvenlik: Bir ülke ilhak edildiğinde (annexed) o ülkeye ait
+    /// tüm aktif gizli anlaşmaları iptal eder. OccupationSystem/ReleasableSystem
+    /// ilhak/aneksiyon işleminden SONRA bunu çağırmalıdır.
+    /// </summary>
+    public static void CancelAgreementsForCountry(string countryId)
+    {
+        var agreements = _secretAgreements
+            .Where(s => s.Active && (s.InitiatorId == countryId || s.TargetId == countryId))
+            .ToList();
+
+        foreach (var a in agreements)
+        {
+            a.Active = false;
+            GD.Print($"[Negotiation] Gizli anlaşma İPTAL (ülke ilhak): {a.Id} ({a.Type}) — Ülke: {countryId}");
+        }
+
+        if (agreements.Count > 0)
+            GD.Print($"[Negotiation] {countryId} için {agreements.Count} gizli anlaşma iptal edildi (ilhak/ilhak sonrası).");
     }
 
     /// <summary>

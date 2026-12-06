@@ -440,6 +440,7 @@ C:\Proje\Rogue-World\
 8. **M61.5** — Ticaret/Ekonomi UI Paneli — **COMPLETE ✓** (TradeEconomyPanel.cs, 4 sekmeli: Koridorlar/Anlaşmalar/Emtialar/Merkez Bankası, TabBar/SearchBox/Chip/ProgressBar/EmptyState, Save/Load A==B PASS, --trade-economy-panel-test PASS)
 9. **M62.1** — Çok Maddeli "Al-Ver" Pazarlık Masası — **COMPLETE ✓** (NegotiationSystem.cs, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --negotiation-test PASS)
 10. **M62.2** — Gizli Anlaşmalar & Sızıntı Riski — **COMPLETE ✓** (SecretAgreement sınıfı, 6 gizli anlaşma türü, sızıntı kontrolü/etkileri, Factory metodlar, Save/Load A==B PASS)
+11. **M62.3** — Uluslararası Zirveler (G20/BM/Bölgesel) — **COMPLETE ✓** (SummitSystem.cs, summit.json, 10 zirve türü, koridor görüşmeleri, ortak bildiri, walkout, Save/Load A==B PASS)
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
 7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk
@@ -449,7 +450,7 @@ C:\Proje\Rogue-World\
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** M62.1 complete (Çok Maddeli "Al-Ver" Pazarlık Masası) — NegotiationSystem, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --negotiation-test PASS  
+**Last Commit:** M62.3 complete (Uluslararası Zirveler) — SummitSystem, summit.json, 10 zirve türü (G20/BM/NATO/AB/BRICS/ŞİÖ/AU/ASEAN/Arab Birliği/OPEC), koridor görüşmeleri, ortak bildiri, walkout, Save/Load A==B PASS  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)

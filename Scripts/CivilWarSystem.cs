@@ -1027,6 +1027,9 @@ public static class CivilWarSystem
                     rebel.OwnerId = countryId;
                     rebel.StabilityPercent = Math.Clamp(rebel.StabilityPercent - 10.0, 0, 100);
                     rebel.WarSupportPercent = 0;
+
+                    // M62.2: Yenilen isyancı devletin gizli anlaşmalarını iptal et
+                    NegotiationSystem.CancelAgreementsForCountry(rebel.Id);
                 }
 
                 // 3) Merkez hükümet toparlanır.
@@ -1048,6 +1051,9 @@ public static class CivilWarSystem
                 ReleasableSystem.RecordSubject(res.RebelCountryId, countryId, false, 0, 0, 0);
                 rebel.IsAnnexed = true;
                 rebel.OwnerId = countryId;
+
+                // M62.2: Yenilen isyancı devletin gizli anlaşmalarını iptal et
+                NegotiationSystem.CancelAgreementsForCountry(rebel.Id);
 
                 // 2) Özerklik ver (M45) — gerekçe boşsa sebebi yansın.
                 string autonomyReason;

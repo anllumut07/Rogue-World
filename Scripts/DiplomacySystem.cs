@@ -846,6 +846,9 @@ public static class DiplomacySystem
                     loser.CivFactories = loser.MilFactories = loser.Dockyards = 0;
                     IncreaseTension(-20);
                     GD.Print($"[Diplomacy] Barış: {deal.LoserId} ilhak edildi → {deal.WinnerId}");
+
+                    // M62.2: İlhak edilen ülkenin gizli anlaşmalarını iptal et
+                    NegotiationSystem.CancelAgreementsForCountry(loser.Id);
                     break;
                 case PeaceDeal.Term.Puppet:
                     ReleasableSystem.RecordSubject(loser.Id, deal.WinnerId, true, 0, 0, 0);
@@ -854,6 +857,9 @@ public static class DiplomacySystem
                     // Puppet: fabrikalar kalır ama kontrol sahibinde
                     IncreaseTension(-10);
                     GD.Print($"[Diplomacy] Barış: {deal.LoserId} puppet yapıldı → {deal.WinnerId}");
+
+                    // M62.2: Kukla yapılan ülkenin gizli anlaşmalarını iptal et (devlet varlığı korunduğu için sadece pasifleştir)
+                    NegotiationSystem.CancelAgreementsForCountry(loser.Id);
                     break;
             }
         }

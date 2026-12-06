@@ -125,6 +125,7 @@ public static class SaveSystem
         public TradeRouteSystem.TradeRouteSave TradeRoutes { get; set; } // M61.3: ticaret koridorları ve SeaZone entegrasyonu
         public CentralBankSystem.CentralBankSave CentralBank { get; set; } // M61.4: merkez bankası ve IMF
         public NegotiationSave Negotiation { get; set; } // M62.1: çok maddeli pazarlık masası
+        public SummitSave Summit { get; set; } // M62.3: uluslararası zirveler
     }
 
     // ===== Economy DTOs =====

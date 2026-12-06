@@ -633,6 +633,9 @@ public partial class GameManager : Node
         // M62.1: Çok Maddeli Pazarlık Masası sistemi.
         NegotiationSystem.Initialize();
 
+        // M62.3: Uluslararası Zirveler sistemi.
+        SummitSystem.Initialize();
+
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
         StrategicRegionSystem.Initialize();
@@ -1393,6 +1396,9 @@ public partial class GameManager : Node
         // M62.1: Çok Maddeli Pazarlık Masası — aktif müzakereleri ilerlet.
         NegotiationSystem.DailyTick();
 
+        // M62.3: Uluslararası Zirveler — planlı zirveleri başlat/bitir, yan görüşmeler.
+        SummitSystem.DailyTick();
+
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
         AutonomySystem.DailyTick(TotalDays);
@@ -1789,6 +1795,9 @@ public partial class GameManager : Node
 
         // M62.1: Çok Maddeli Pazarlık Masası sistemi yeni oyun için sıfırla.
         NegotiationSystem.ResetForNewGame();
+
+        // M62.3: Uluslararası Zirveler sistemi yeni oyun için sıfırla.
+        SummitSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();

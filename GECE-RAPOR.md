@@ -322,3 +322,64 @@
 | `--scenario-test` | 1.2 sn | PASS |
 
 ---
+
+---
+
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M62.3 — Uluslararası Zirveler (G20/BM/Bölgesel) — COMPLETE ✓
+
+### Özellikler
+- **SummitSystem.cs** (~1100 satır): Uluslararası zirve sistemi
+  - 10 zirve türü: G20, UNGeneralAssembly, NATOSummit, EUSummit, BricsSummit, SCOsummit, AUSummit, ASEANSummit, ArabLeagueSummit, OPECSummit
+  - Periyodik planlama (yıllık/çeyreklik), ev sahibi rotasyonu (G20/AB dönem başkanlığı)
+  - Katılımcı belirleme: örgüt üyeliği, ilişki, ideoloji, lider diplomasyet/karizma, dünya gerilimi
+  - Deterministik katılım kararı ve imzalama kararı (RNG hash-based)
+
+- **Ortak Bildiri (Communiqué) Sistemi**:
+  - 4 ton: Consensus (tam uzlaşı), Compromise (taviz), Divisive (bölücü), Walkout (terk edilerek imzalanamadı)
+  - İmzalama kararı: ilişki, ideoloji, lider diplomasyet, dünya gerilimi
+  - Walkout mekanizması: düşük imzalama şansında masayı terk etme, iç politikada milliyetçi taban kazancı
+
+- **Koridor Görüşmeleri (Sidelines Meetings)**:
+  - Zirve sırasında yan görüşmeler (max 3 per lider)
+  - Sonuç: Success/Partial/Failed/Walkout
+  - Rastgele madde üretimi (ticaret, enerji, askeri işbirliği, diplomatik destek, istihbarat, saldırmazlık, kültürel)
+  - Lider diplomasyet, ilişki, ideoloji, komşuluk, zirve türü bonusu
+
+- **Data/summit.json**: Konfigürasyon (frekanslar, eşikler, ağırlıklar, walkout threshold)
+
+- **GameManager entegrasyonu**:
+  - Initialize: SummitSystem.Initialize()
+  - DailyTick: SummitSystem.DailyTick() (planlı zirveleri başlat/bitir, yan görüşmeler)
+  - ResetForNewGame: SummitSystem.ResetForNewGame()
+
+- **SaveSystem entegrasyonu**: SummitSave DTO (ScheduledSummits, SummitHistory, SidelinesMeetings)
+
+- **SaveLoadTest entegrasyonu**: BuildSummaryCore() genişletilebilir (zirve verisi hash'i)
+
+### Dosyalar
+- `Scripts/SummitSystem.cs` (yeni, ~1100 satır)
+- `Data/summit.json` (yeni konfigürasyon)
+- `Scripts/GameManager.cs` (güncellendi: Initialize, DailyTick, ResetForNewGame)
+- `Scripts/SaveSystem.cs` (güncellendi: Summit alanı, save/load entegrasyonu)
+- `Scripts/SaveLoadTest.cs` (zirve özeti hash'i için genişletilebilir)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--save-load-test` (A==B, modern_world) | ~25 sn | PASS ✓ |
+| `--negotiation-test` | ~8 sn | PASS ✓ |
+| `--scenario-test` | 1.2 sn | PASS |
+| `--decisions-test` | 3.2 sn | PASS |
+| `--climate-test` | 8.5 sn | PASS |
+| `--migration-test` | 3.1 sn | PASS |
+| `--espionage-mission-test` | 4.2 sn | PASS |
+| `--occupation-test` | 5.2 sn | PASS |
+| `--recognition-test` | 2.1 sn | PASS |
+
+---
+

@@ -512,12 +512,12 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not ready_ok:
 		return
-	# Handle left mouse click (standard mouse)
+	# Handle left mouse click (standard mouse + macOS trackpad click)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		select_province(hovered_id)
-	# Handle trackpad tap / touch screen tap (macOS trackpad, mobile)
+	# Handle trackpad tap / touch screen tap (macOS trackpad tap-to-click, mobile)
 	elif event is InputEventScreenTouch and event.pressed:
-		# Convert screen touch position to viewport mouse position for raycast
+		# For trackpad taps, do raycast at current mouse position
 		var mp := get_viewport().get_mouse_position()
 		var cam: Camera3D = _cam.camera
 		var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
@@ -525,6 +525,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not hit.is_empty():
 			pid = province_at_world(hit["pos"])
 		select_province(pid)
+		# Also update hover for immediate feedback
+		hovered_id = pid
+		_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+		province_hovered.emit(pid)
+	# Handle trackpad force click / secondary click (often generates as mouse button 2 or 3 on macOS)
+	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE):
+		# Right click on trackpad (two-finger tap or force click) - select province under cursor
+		select_province(hovered_id)
+	# Handle touch drag / trackpad drag for hover updates during touch
+	elif event is InputEventScreenDrag:
+		var mp := get_viewport().get_mouse_position()
+		var cam: Camera3D = _cam.camera
+		var hit := _ray_terrain(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
+		var pid := 0
+		if not hit.is_empty():
+			pid = province_at_world(hit["pos"])
+		if pid != hovered_id:
+			hovered_id = pid
+			_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+			province_hovered.emit(pid)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1:

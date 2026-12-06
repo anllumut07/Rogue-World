@@ -415,38 +415,87 @@ public static class CommodityMarketSystem
     {
         if (save == null) return;
 
-        // Emtiaları yükle
+        // Validation constants
+        const double MinPrice = 0.001;
+        const double MaxPriceMultiplier = 10.0; // Absolute hard cap for safety
+        const int MaxHistoryDays = 3650; // 10 years absolute max
+        const int MaxShockDays = 3650;
+        const double MinMultiplier = 0.01;
+        const double MaxMultiplier = 100.0;
+
+        // Emtiaları yükle (with validation)
         if (save.Commodities != null)
         {
             foreach (var cs in save.Commodities)
             {
                 if (_commodities.TryGetValue(cs.Id, out var c))
                 {
-                    c.CurrentPrice = cs.CurrentPrice;
-                    c.CurrentSupply = cs.CurrentSupply;
-                    c.CurrentDemand = cs.CurrentDemand;
-                    c.PriceHistory = cs.PriceHistory?.ToList() ?? new List<double>();
+                    double basePrice = c.BasePrice;
+                    double maxPrice = basePrice * MaxPriceMultiplier;
+
+                    // Validate and clamp CurrentPrice
+                    double price = cs.CurrentPrice;
+                    if (double.IsNaN(price) || double.IsInfinity(price) || price < MinPrice) price = basePrice;
+                    c.CurrentPrice = Math.Clamp(price, MinPrice, maxPrice);
+
+                    // Validate and clamp CurrentSupply
+                    double supply = cs.CurrentSupply;
+                    if (double.IsNaN(supply) || double.IsInfinity(supply) || supply < 0) supply = c.BaseSupply;
+                    c.CurrentSupply = Math.Max(0.01, supply);
+
+                    // Validate and clamp CurrentDemand
+                    double demand = cs.CurrentDemand;
+                    if (double.IsNaN(demand) || double.IsInfinity(demand) || demand < 0) demand = c.BaseDemand;
+                    c.CurrentDemand = Math.Max(0.01, demand);
+
+                    // Validate and limit PriceHistory length (prevent unbounded allocation)
+                    var history = cs.PriceHistory?.ToList() ?? new List<double>();
+                    // Sanitize history values
+                    for (int i = 0; i < history.Count; i++)
+                    {
+                        double h = history[i];
+                        if (double.IsNaN(h) || double.IsInfinity(h) || h < MinPrice) history[i] = basePrice;
+                        else history[i] = Math.Clamp(h, MinPrice, maxPrice);
+                    }
+                    // Limit history length to config + safety margin
+                    int maxHistoryLen = Math.Min(_config.PriceHistoryDays + 30, MaxHistoryDays);
+                    if (history.Count > maxHistoryLen)
+                        history = history.Skip(history.Count - maxHistoryLen).ToList();
+                    c.PriceHistory = history;
                 }
             }
         }
 
-        // Şokları yükle
+        // Şokları yükle (with validation)
         _activeShocks.Clear();
         if (save.ActiveShocks != null)
         {
             foreach (var ss in save.ActiveShocks)
             {
+                // Validate shock fields
+                double mult = ss.Multiplier;
+                if (double.IsNaN(mult) || double.IsInfinity(mult) || mult < MinMultiplier) mult = 1.0;
+                mult = Math.Clamp(mult, MinMultiplier, MaxMultiplier);
+
+                int days = ss.RemainingDays;
+                if (days < 0) days = 0;
+                if (days > MaxShockDays) days = MaxShockDays;
+
+                var affected = ss.AffectedCommodities ?? Array.Empty<string>();
+                // Filter to known commodities only
+                var validAffected = affected.Where(id => _commodities.ContainsKey(id)).ToArray();
+
                 _activeShocks.Add(new MarketShock
                 {
-                    Id = ss.Id,
-                    Reason = ss.Reason,
-                    Multiplier = ss.Multiplier,
-                    RemainingDays = ss.RemainingDays,
-                    AffectedCommodities = ss.AffectedCommodities
+                    Id = string.IsNullOrEmpty(ss.Id) ? Guid.NewGuid().ToString("N") : ss.Id,
+                    Reason = string.IsNullOrEmpty(ss.Reason) ? "unknown" : ss.Reason,
+                    Multiplier = mult,
+                    RemainingDays = days,
+                    AffectedCommodities = validAffected
                 });
             }
         }
 
-        GD.Print($"[CommodityMarketSystem] {_commodities.Count} emtia ve {_activeShocks.Count} aktif şok yüklendi.");
+        GD.Print($"[CommodityMarketSystem] {_commodities.Count} emtia ve {_activeShocks.Count} aktif şok yüklendi (validated).");
     }
 }

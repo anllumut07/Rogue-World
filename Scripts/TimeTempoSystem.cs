@@ -418,6 +418,11 @@ public static class TimeTempoSystem
                     break;
                 case "HasAllies":
                     break;
+                case "ElectionDueSoon":
+                    // Seçim yaklaşıyor mu? (gün cinsinden)
+                    int daysUntil = ElectionSystem.GetDaysUntilElection(data.Id, GameManager.Instance.TotalDays);
+                    if (daysUntil < 0 || daysUntil > numVal) return false;
+                    break;
             }
         }
         return true;
@@ -496,6 +501,14 @@ public static class TimeTempoSystem
                     break;
                 default:
                     GD.Print($"[Agenda] Etki (sistem entegrasyonu yok): {eff.Key} = {val}");
+                    break;
+                case "TriggerDebate":
+                    // M60.2: TV Münazarası tetikle
+                    if (val > 0 && GameManager.IsAvailable && GameManager.Instance.PlayerCountryData != null)
+                    {
+                        DebateSystem.StartDebate(GameManager.Instance.PlayerCountryId, GameManager.Instance.TotalDays);
+                        GD.Print($"[Agenda] TV Münazarası tetiklendi: {GameManager.Instance.PlayerCountryId}");
+                    }
                     break;
             }
         }

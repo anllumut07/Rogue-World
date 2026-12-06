@@ -117,6 +117,7 @@ public static class SaveSystem
         public ArmyMoraleSystem.ArmyMoraleSystemSave ArmyMorale { get; set; } // M58.1: ordu morali, ikmal hatları, özel kuvvetler, psikolojik savaş
         public LocalizationSystem.LocalizationSave Localization { get; set; } // M59.1: yerelleştirme — dil tercihi
         public PromiseSystem.PromiseSave Promise { get; set; } // M60.1: seçim vaatleri ve güvenilirlik
+        public DebateSystem.DebateSave Debate { get; set; } // M60.2: münazara geçmişi ve basın baskısı
     }
 
     // ===== Economy DTOs =====
@@ -793,6 +794,7 @@ public static class SaveSystem
             Judiciary = JudiciarySystem.GetSaveData(), // M57.1: yargı sistemi — dava, hakim, presedens
             ArmyMorale = ArmyMoraleSystem.GetSaveData(), // M58.1: ordu morali, ikmal hatları, özel kuvvetler, psikolojik savaş
             Promise = PromiseSystem.GetSaveData(), // M60.1: seçim vaatleri ve güvenilirlik
+            Debate = DebateSystem.GetSaveData(), // M60.2: münazara geçmişi ve basın baskısı
         };
 
         EnsureSavesDir();
@@ -1038,6 +1040,10 @@ public static class SaveSystem
             // M60.1: seçim vaatleri ve güvenilirlik — kayıtta varsa geri yüklenir
             if (save.Promise != null)
                 PromiseSystem.LoadSaveData(save.Promise);
+
+            // M60.2: münazara geçmişi ve basın baskısı — kayıtta varsa geri yüklenir
+            if (save.Debate != null)
+                DebateSystem.LoadSaveData(save.Debate);
 
             // 5) Sinyaller: harita sahipliği, UI, tarih
             var gm = GameManager.Instance;

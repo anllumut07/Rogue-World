@@ -156,6 +156,25 @@
       },
       "Requirements": {},
       "Icon": "🎓"
+    },
+    {
+      "Id": "debate",
+      "Name": "TV Münazarası",
+      "Description": "Rakip parti lideriyle canlı TV münazarası. Karakter statlarına (Charisma/Diplomacy/Intelligence) göre 3-4 tur argümanlaşma. Kararsız seçmenleri etkiler, basın baskısı yaratır.",
+      "DurationDays": 2,
+      "CostPP": 30,
+      "Effects": {
+        "Stability": 1,
+        "WarSupport": 0,
+        "PoliticalPower": -30,
+        "CampaignActionId": "debate",
+        "CampaignActionName": "TV Münazarası",
+        "CampaignVoteBonus": 0.0,
+        "CampaignDurationDays": 14,
+        "TriggerDebate": true
+      },
+      "Requirements": { "MinWarSupport": 25, "ElectionDueSoon": 60 },
+      "Icon": "🎭"
     }
   ]
 }

@@ -243,13 +243,18 @@ public partial class ElectionPanel : GamePanel
         _factorsLabel.Text =
             $"Factors: GDP growth %{gdpGrowth:F1} | Budget deficit %{deficit:F1} | State debt %{debt:F0} | Inflation %{inflation:F1} | Unemployment %{unemployment:F1} | Active scandals: {scandalCount}";
 
-        // Campaign bonus + Credibility (M60.1)
+        // Campaign bonus + Credibility (M60.1) + Debate Swing (M60.2)
         double credibility = PromiseSystem.GetCredibility(p.CountryId);
         Color credColor = credibility >= 70 ? GameTheme.GreenBright
                            : credibility >= 40 ? GameTheme.YellowBright
                            : GameTheme.RedBright;
+        double debateSwing = p.DebateSwing;
+        Color swingColor = debateSwing > 2 ? GameTheme.GreenBright
+                              : debateSwing < -2 ? GameTheme.RedBright
+                              : GameTheme.YellowBright;
         _campaignBonusLabel.AddThemeColorOverride("font_color", credColor);
-        _campaignBonusLabel.Text = $"Active campaign bonus: +{p.CampaignBonus:F1} votes | Credibility: {credibility:F1}/100";
+        _campaignBonusLabel.Text = $"Active campaign bonus: +{p.CampaignBonus:F1} votes | Credibility: {credibility:F1}/100 | Debate swing: {debateSwing:+#.##;-#.##;0}%";
+        _campaignBonusLabel.AddThemeColorOverride("font_color", swingColor);
 
         // Active promises (from PromiseSystem - detailed) (M60.1)
         var promises = PromiseSystem.GetActivePromises(p.CountryId);

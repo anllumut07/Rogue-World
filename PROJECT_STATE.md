@@ -430,7 +430,8 @@ C:\Proje\Rogue-World\
 1. **M52–M56** — Recognition, Advisor System, Decisions Panel Redesign, Climate System, Migration & Refugee Crises — **ALL DONE ✓**
 2. **M57–M59 + Stage E** — Map pipelines & visual fixes (`world_map/`, shaders, UV clamping/wrapping) — **COMPLETE & PROTECTED ✓** (DO NOT modify map files)
 3. **M60.1** — Seçim Vaatleri & Güvenilirlik Skoru — **COMPLETE ✓** (PromiseSystem, ElectionSystem entegrasyonu, ElectionPanel güncellemesi, Save/Load A==B PASS)
-3. **M60.2–M60.5** — Münazara, Koalisyon, Muhalefet Modu — **NEXT**
+3. **M60.2** — Canlı Münazara & Basın Baskısı — **COMPLETE ✓** (DebateSystem, ElectionSystem entegrasyonu, DebatePanel, TimeTempoSystem agenda action, Save/Load A==B PASS)
+4. **M60.3–M60.5** — Koalisyon, Muhalefet Modu — **NEXT**
 4. **M61** — Gerçekçi Ticaret, Stratejik Emtia Borsası & Makroekonomi
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi

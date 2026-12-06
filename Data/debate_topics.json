@@ -1,0 +1,74 @@
+{
+  "Topics": [
+    {
+      "Id": "economy_growth",
+      "Name": "Ekonomik Büyüme ve İstihdam",
+      "Description": "GSYİH büyümesi, işsizlik oranı ve gelir eşitsizliği üzerine tartışma",
+      "Category": "Economy",
+      "ArgumentIds": ["econ_growth_investment", "econ_job_creation", "econ_tax_cuts", "econ_social_spending", "econ_deregulation"]
+    },
+    {
+      "Id": "economy_inflation",
+      "Name": "Enflasyon ve Yaşam Maliyeti",
+      "Description": "Artan fiyatlar, maaş-enflasyon spiralı ve para politikası",
+      "Category": "Economy",
+      "ArgumentIds": ["inflation_rate_hikes", "inflation_price_controls", "inflation_subsidies", "inflation_wage_indexation", "inflation_independent_central_bank"]
+    },
+    {
+      "Id": "foreign_alliances",
+      "Name": "Uluslararası İttifaklar ve Güvenlik",
+      "Description": "NATO/AB/BRICS üyeliği, askeri işbirliği ve bölgesel güvenlik",
+      "Category": "ForeignPolicy",
+      "ArgumentIds": ["foreign_alliance_strengthen", "foreign_alliance_review", "foreign_neutrality", "foreign_regional_coop", "foreign_strategic_autonomy"]
+    },
+    {
+      "Id": "foreign_trade",
+      "Name": "Dış Ticaret ve Tarifeler",
+      "Description": "Serbest ticaret anlaşmaları, gümrük duvarları ve stratejik sektör koruması",
+      "Category": "ForeignPolicy",
+      "ArgumentIds": ["trade_free_trade", "trade_protectionism", "trade_strategic_sectors", "trade_diversification", "trade_fair_standards"]
+    },
+    {
+      "Id": "defense_spending",
+      "Name": "Savunma Harcamaları ve Askeri Modernizasyon",
+      "Description": "NATO %2 hedefi, yerli silah sanayii ve siber savunma",
+      "Category": "Defense",
+      "ArgumentIds": ["defense_nato_target", "defense_domestic_industry", "defense_cyber_focus", "defense_diplomacy_first", "defense_modernization"]
+    },
+    {
+      "Id": "defense_conscription",
+      "Name": "Bedelli Askerlik ve Kitle Silahlandırması",
+      "Description": "Profesyonel ordu vs millet ordusu, kadın askerlik ve rezervist eğitimi",
+      "Category": "Defense",
+      "ArgumentIds": ["conscription_professional", "conscription_universal", "conscription_selective", "conscription_reserve_focus", "conscription_volunteer"]
+    },
+    {
+      "Id": "social_healthcare",
+      "Name": "Sağlık Sistemi ve Eşitsizlik",
+      "Description": "Genel sağlık sigortası, özel sağlık rolü ve ilaç fiyatları",
+      "Category": "Social",
+      "ArgumentIds": ["health_universal", "health_mixed_system", "health_preventive", "health_digital", "health_pharma_regulation"]
+    },
+    {
+      "Id": "social_education",
+      "Name": "Eğitim Reformu ve Gençlik İstihdamı",
+      "Description": "Ücretsiz yüksek öğretim, mesleki eğitim ve beyin göçü önleme",
+      "Category": "Social",
+      "ArgumentIds": ["education_free_university", "education_vocational", "education_stem_focus", "education_brain_drain", "education_lifelong_learning"]
+    },
+    {
+      "Id": "environment_climate",
+      "Name": "İklim Değişikliği ve Enerji Geçişi",
+      "Description": "Karbon sıfırlama hedefleri, yenilenebilir enerji ve fosil yakıt çıkışı",
+      "Category": "Environment",
+      "ArgumentIds": ["climate_net_zero", "climate_renewables_push", "climate_nuclear_option", "climate_carbon_tax", "climate_just_transition"]
+    },
+    {
+      "Id": "environment_energy_security",
+      "Name": "Enerji Güvenliği ve Fiyatlar",
+      "Description": "Doğalgaz bağımlılığı, elektrik fiyatları ve enerji yoksulluğu",
+      "Category": "Environment",
+      "ArgumentIds": ["energy_diversification", "energy_domestic_production", "energy_efficiency", "energy_price_caps", "energy_cooperatives"]
+    }
+  ]
+}

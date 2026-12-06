@@ -214,6 +214,7 @@ public partial class GameManager : Node
         bool migrationTest = false;          // M56: göç ve mülteci krizleri testi (--migration-test)
         bool weatherTest = false;            // WeatherSystem testi (--weather-test)
         bool uiTest = false;              // M-UI: UI sistemi testi (--ui-test)
+        bool politicsDepthTest = false;      // M60.2: seçim derinliği testi (münazara, koalisyon, muhalefet) (--politics-depth-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
@@ -430,6 +431,8 @@ public partial class GameManager : Node
                 settingsTest = true;
             else if (arg == "--ui-test")
                 uiTest = true;
+            else if (arg == "--politics-depth-test")
+                politicsDepthTest = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -471,6 +474,10 @@ public partial class GameManager : Node
         // M56: --migration-test verilmişse göç test modunu etkinleştirir.
         if (migrationTest)
             MigrationSystem.EnableTestMode();
+
+        // M60.2: --politics-depth-test verilmişse münazara test modunu etkinleştirir.
+        if (politicsDepthTest)
+            DebateSystem.EnableTestMode();
 
         // WeatherSystem test modu
         if (weatherTest)
@@ -589,6 +596,9 @@ public partial class GameManager : Node
 
         // M60.1: Seçim vaatleri ve güvenilirlik sistemi.
         PromiseSystem.Initialize();
+
+        // M60.2: Canlı Münazara & Basın Baskısı sistemi.
+        DebateSystem.Initialize();
 
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
@@ -1027,6 +1037,10 @@ public partial class GameManager : Node
         // tick'ten ilerleme + oyuncu hariç + determinizm.
         if (aiFormableTest)
             RunAiFormableTest();
+
+        // M60.2: Seçim derinliği testi — münazara, koalisyon, muhalefet (--politics-depth-test)
+        if (politicsDepthTest)
+            RunPoliticsDepthTest();
 
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
@@ -15100,6 +15114,144 @@ private void RunBalanceTest()
         }
         index = -1;
         return false;
+    }
+
+    /// <summary>
+    /// M60.2: Seçim derinliği testi — münazara, koalisyon, muhalefet (--politics-depth-test)
+    /// Münazara sistemi, ElectionSystem entegrasyonu, Save/Load A==B doğrular.
+    /// Normal oyunda ASLA çalışmaz.
+    /// </summary>
+    private void RunPoliticsDepthTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M60.2: SEÇİM DERİNLİĞİ TESTİ (--politics-depth-test)");
+        GD.Print("=========================================");
+
+        bool ok = true;
+
+        // Test modunu etkinleştir
+        DebateSystem.EnableTestMode();
+
+        // Oyuncu ülkesini ayarla (seçim sistemi olan bir ülke)
+        if (!HasPlayer) SetPlayerCountry("DEU");
+        if (Speed == 0) SetSpeed(0);
+
+        string playerId = PlayerCountryId;
+        var playerData = CountryDatabase.Get(playerId);
+        if (playerData == null)
+        {
+            GD.PrintErr($"[PoliticsDepthTest] {playerId} ülke verisi yok");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // Seçimin yakında olması için tarih ayarla (önümüzde 30 gün)
+        ElectionSystem.MarkElectionHeld(playerId, TotalDays - 365 * 4 + 335); // 30 gün önce seçim yapılmış olsun
+
+        GD.Print($"[PoliticsDepthTest] Oyuncu: {playerId} ({playerData.Name}), Seçime: {ElectionSystem.GetDaysUntilElection(playerId, TotalDays)} gün");
+
+        // 1) Münazara başlat
+        GD.Print("[PoliticsDepthTest] 1) Münazara başlatılıyor...");
+        var debate = DebateSystem.StartDebate(playerId, TotalDays);
+        if (debate == null)
+        {
+            GD.PrintErr("[PoliticsDepthTest] HATA: Münazara başlatılamadı");
+            ok = false;
+        }
+        else
+        {
+            GD.Print($"[PoliticsDepthTest] Münazara tamam: {debate.Rounds.Count} tur, Swing: {debate.TotalSwing:F1}%, Sonuç: {debate.Outcome}");
+            GD.Print($"[PoliticsDepthTest] Rakip: {debate.OpponentCountryId} ({CountryDatabase.Get(debate.OpponentCountryId)?.Name ?? "?"})");
+
+            // Tur detayları
+            foreach (var round in debate.Rounds)
+            {
+                var topic = DebateSystem.Topics.GetValueOrDefault(round.TopicId);
+                var pArg = DebateSystem.Arguments.GetValueOrDefault(round.PlayerArgumentId);
+                var oArg = DebateSystem.Arguments.GetValueOrDefault(round.OpponentArgumentId);
+                GD.Print($"  Tur {round.RoundNumber}: {topic?.Name ?? round.TopicId} — Siz: {pArg?.Name ?? "?"} ({round.PlayerScore:F1}) vs Rakip: {oArg?.Name ?? "?"} ({round.OpponentScore:F1}) → Swing: {round.SwingEffect:+#.##;-#.##;0}%");
+            }
+        }
+
+        // 2) Oy tahminine münazara etkisinin yansıması
+        GD.Print("[PoliticsDepthTest] 2) Oy tahmini münazara etkisi kontrolü...");
+        var pred = ElectionSystem.GetVotePrediction(playerId, TotalDays);
+        GD.Print($"[PoliticsDepthTest] Oy tahmini: %{pred.PredictedVote:F1} (DebateSwing: {pred.DebateSwing:+#.##;-#.##;0})");
+        if (Math.Abs(pred.DebateSwing - debate?.TotalSwing ?? 0) > 0.01)
+        {
+            GD.PrintErr($"[PoliticsDepthTest] HATA: DebateSwing uyuşmuyor: prediction={pred.DebateSwing}, debate={debate?.TotalSwing}");
+            ok = false;
+        }
+        else
+        {
+            GD.Print("[PoliticsDepthTest] DebateSwing oy tahminine doğru yansıtıldı.");
+        }
+
+        // 3) Basın baskısı bildirimi kontrolü
+        GD.Print("[PoliticsDepthTest] 3) Basın baskısı bildirimi kontrolü...");
+        bool hasPressPressure = DebateSystem.LastDebateGeneratedPressPressure(playerId);
+        bool hasNotification = TimeTempoSystem.NotificationQueueContains("debate_press");
+        GD.Print($"[PoliticsDepthTest] Basın baskısı oluştu: {hasPressPressure}, Bildirim kuyruğunda: {hasNotification}");
+        if (hasPressPressure != hasNotification)
+        {
+            GD.PrintErr("[PoliticsDepthTest] HATA: Basın baskısı ve bildirim durumu uyuşmuyor");
+            ok = false;
+        }
+
+        // 4) ElectionPanel'de DebateSwing gösterimi (manuel kontrol için log)
+        GD.Print("[PoliticsDepthTest] 4) ElectionPanel DebateSwing gösterimi (log): DEBATE_SWING_DISPLAY_CHECK");
+
+        // 5) Save/Load A==B testi
+        GD.Print("[PoliticsDepthTest] 5) Save/Load A==B testi...");
+        var debateSave = DebateSystem.GetSaveData();
+        DebateSystem.LoadSaveData(debateSave);
+        var debateSave2 = DebateSystem.GetSaveData();
+
+        bool saveLoadOk = debateSave.Events.Length == debateSave2.Events.Length;
+        if (saveLoadOk && debateSave.Events.Length > 0)
+        {
+            var e1 = debateSave.Events[0];
+            var e2 = debateSave2.Events[0];
+            saveLoadOk = e1.Id == e2.Id
+                && e1.CountryId == e2.CountryId
+                && e1.OpponentCountryId == e2.OpponentCountryId
+                && e1.Day == e2.Day
+                && e1.TotalSwing == e2.TotalSwing
+                && e1.Outcome == e2.Outcome
+                && e1.Rounds.Length == e2.Rounds.Length;
+        }
+        GD.Print($"[PoliticsDepthTest] Save/Load A==B: {saveLoadOk} (events: {debateSave.Events.Length})");
+        if (!saveLoadOk) ok = false;
+
+        // 6) Agenda action "debate" entegrasyonu kontrolü
+        GD.Print("[PoliticsDepthTest] 6) Agenda action 'debate' entegrasyonu...");
+        var actionDefs = TimeTempoSystem.ActionDefs;
+        var debateAction = actionDefs.FirstOrDefault(a => a.Id == "debate");
+        if (debateAction == null)
+        {
+            GD.PrintErr("[PoliticsDepthTest] HATA: agenda_actions.json'da 'debate' aksiyonu yok");
+            ok = false;
+        }
+        else
+        {
+            GD.Print($"[PoliticsDepthTest] Debate aksiyonu bulundu: {debateAction.Name}, CostPP: {debateAction.CostPP}, DurationDays: {debateAction.DurationDays}");
+            bool hasTriggerDebate = debateAction.Effects.ContainsKey("TriggerDebate");
+            GD.Print($"[PoliticsDepthTest] TriggerDebate effect: {hasTriggerDebate}");
+            if (!hasTriggerDebate) ok = false;
+        }
+
+        // 7) ResetForNewGame temizliği
+        GD.Print("[PoliticsDepthTest] 7) ResetForNewGame temizliği...");
+        DebateSystem.ResetForNewGame();
+        var emptyHistory = DebateSystem.GetHistory(playerId);
+        GD.Print($"[PoliticsDepthTest] Reset sonrası geçmiş: {emptyHistory.Count} münazara");
+        if (emptyHistory.Count != 0) ok = false;
+
+        // Sonuç
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
     }
 }
 

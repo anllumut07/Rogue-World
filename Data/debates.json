@@ -1,0 +1,12 @@
+{
+  "MaxRounds": 4,
+  "MinRounds": 3,
+  "BaseSwingPerRound": 5.0,
+  "MaxSwingPerRound": 15.0,
+  "CharismaWeight": 0.4,
+  "DiplomacyWeight": 0.3,
+  "IntelligenceWeight": 0.3,
+  "CountryPowerFactor": 0.1,
+  "UndecidedVoterBase": 15.0,
+  "PressPressureThreshold": 10.0
+}

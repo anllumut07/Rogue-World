@@ -47,6 +47,8 @@ public static class ElectionSystem
         public bool ElectionDue { get; set; }        // seçim günü geldi / geçti
         public string GovernmentType { get; set; }
         public int TermLengthYears { get; set; }
+        // M60.2: Münazara etkisi
+        public double DebateSwing { get; set; }      // münazara kararsız seçmen etkisi
     }
 
     // M23.3: Seçim sonucu kaydı — kim kazandı, lider değişti mi, yeni lider kim.
@@ -339,6 +341,11 @@ public static class ElectionSystem
         // M60.1: Güvenilirlik (Credibility) etkisi — vaat tutma/krama geçmişi
         double credibilityEffect = PromiseSystem.GetCredibilityVoteEffect(countryId);
         vote += credibilityEffect;
+
+        // M60.2: Münazara etkisi — son münazara sonucunun kararsız seçmen kaydırma etkisi
+        double debateSwing = DebateSystem.GetLastDebateSwing(countryId);
+        vote += debateSwing;
+        pred.DebateSwing = debateSwing; // VotePrediction'a eklemek için property gerekli
 
         // Deterministik jitter (±JitterRange) — RNG yerine countryId+currentDay hash'i kullan
         // Böylece save/load sonrası aynı gün aynı ülke için aynı jitter üretilir.

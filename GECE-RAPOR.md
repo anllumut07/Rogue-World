@@ -271,3 +271,54 @@
 | `--recognition-test` | 2.1 sn | PASS |
 
 ---
+
+---
+
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+
+## M62.2 — Gizli Anlaşmalar & Sızıntı Riski — COMPLETE ✓
+
+### Özellikler
+- **SecretAgreement sınıfı** (M62.2): Gizli anlaşma veri modeli
+  - 6 gizli anlaşma türü: SphereOfInfluence (etki alanı), NonAggression (saldırmazlık), MilitaryAccess (askeri erişim/üs), EconomicBackroom (ekonomi), BorderAdjustment (sınır), ArmsDeal (silah)
+  - Aktif/süresiz/iptal durumu, sızıntı takibi (IsLeaked, LeakDay, LeakSourceCountryId)
+
+- **CheckSecretAgreementLeak**: İstihbarat operasyonu sonucunda gizli anlaşma sızıntısı kontrolü
+  - Casusun yatkınlığı (affinity), hedef ülkenin counter-intelligence seviyesi, deterministik RNG
+  - Baz %5 + yatkınlık/ci etkisiyle ayarlanır
+
+- **HandleSecretAgreementLeak**: Sızıntı etkilerinin uygulanması
+  - İlişki çöküşü: her iki taraf -30
+  - Dünya gerilimi: +5%
+  - Yaptırım: karşılıklı ticaret yaptırımı (365 gün)
+  - İç kriz: PoliticalUnrestSystem.AddLeakPressure (her taraf 30 şiddet)
+
+- **Factory Metodlar**: Yaygın gizli anlaşma tipleri için kolay oluşturma
+  - CreateSecretSphereOfInfluence (bölge paylaşımı)
+  - CreateSecretNonAggression (gizli saldırmazlık)
+  - CreateSecretMilitaryAccess (gizli üs erişimi)
+  - CreateSecretEconomicBackroom (gizli kaynak ticareti)
+  - CreateSecretBorderAdjustment (gizli sınır düzeltmesi)
+  - CreateSecretArmsDeal (gizli silah anlaşması)
+
+- **Get/Query Metodları**: GetSecretAgreementsBetween, GetSecretAgreementsFor, GetLeakedAgreements, CancelSecretAgreement
+
+- **SaveSystem entegrasyonu**: NegotiationSave.SecretAgreements alanı, GetSaveData/LoadSaveData
+
+- **SaveLoadTest entegrasyonu**: BuildSummaryCore()'ya gizli anlaşma özeti (toplam/sızdırılan/hash)
+
+### Dosyalar
+- `Scripts/NegotiationSystem.cs` (güncellendi: +SecretAgreement, sızıntı kontrolü, factory metodlar, save/load)
+- `Scripts/SaveLoadTest.cs` (güncellendi: gizli anlaşma özeti hash'i)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Süre | Sonuç |
+|---|---|---|
+| `--save-load-test` (A==B, modern_world) | ~25 sn | PASS ✓ |
+| `--negotiation-test` | ~8 sn | PASS ✓ |
+| `--scenario-test` | 1.2 sn | PASS |
+
+---

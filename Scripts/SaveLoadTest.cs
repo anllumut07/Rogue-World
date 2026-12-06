@@ -1075,6 +1075,20 @@ public static class SaveLoadTest
         }
         sb.AppendLine($"PazarlıkMasası: aktif={activeSessions}, geçmiş={negotiationHistoryCount}, hash={negotiationHash}");
 
+        // M62.2: Gizli Anlaşmalar özeti
+        var negotiationSave2 = NegotiationSystem.GetSaveData();
+        int secretCount = negotiationSave2?.SecretAgreements?.Length ?? 0;
+        int leakedCount = negotiationSave2?.SecretAgreements?.Count(s => s.IsLeaked) ?? 0;
+        int secretHash = 0;
+        if (negotiationSave2?.SecretAgreements != null)
+        {
+            foreach (var s in negotiationSave2.SecretAgreements.OrderBy(x => x.Id))
+            {
+                secretHash = secretHash * 31 + (s.Id + "|" + s.Type + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.Active + "|" + s.IsLeaked + "|" + s.StartDay).GetHashCode();
+            }
+        }
+        sb.AppendLine($"GizliAnlaşmalar: toplam={secretCount}, sızdırılan={leakedCount}, hash={secretHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

@@ -6,10 +6,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 /// <summary>
-/// Çok Maddeli "Al-Ver" Pazarlık Masası (M62.1)
+/// Çok Maddeli "Al-Ver" Pazarlık Masası & Gizli Anlaşmalar (M62.1 + M62.2)
 /// - Tek bir diplomasik masada birden fazla madde (ticaret, enerji, üs izni, tanınma, yaptırım kaldırma, borç silme) birleştirilir
 /// - Lider kişilik profiline (Diplomacy, Charisma, Traits) göre kabul skoru hesaplanır
 /// - Deterministik RNG ile sonuç üretilir, A==B save/load korunur
+/// - Gizli anlaşmalar: istihbarat sızıntısı ile diplomatik kriz tetikler (M62.2)
 /// </summary>
 public static class NegotiationSystem
 {
@@ -87,6 +88,37 @@ public static class NegotiationSystem
     }
 
     /// <summary>
+    /// M62.2: Gizli Anlaşma — iki ülke arasında yapılan, kamuoyuna açıklanmayan anlaşma.
+    /// İstihbarat operasyonuyla basına sızabilir; sızıntı olursa diplomatik/iç kriz tetiklenir.
+    /// </summary>
+    public class SecretAgreement
+    {
+        public enum SecretType
+        {
+            SphereOfInfluence,   // Gizli etki alanı bölünmesi
+            NonAggression,       // Gizli saldırmazlık paktı
+            MilitaryAccess,      // Gizli askeri erişim / üs kullanımı
+            EconomicBackroom,    // Gizli ekonomi anlaşması (kaynak/petrol)
+            BorderAdjustment,    // Gizli sınır düzeltmesi
+            ArmsDeal              // Gizli silah anlaşması
+        }
+
+        public string Id { get; set; }                    // "SECRET-INITIATOR-TARGET-Day"
+        public string InitiatorId { get; set; }
+        public string TargetId { get; set; }
+        public SecretType Type { get; set; }
+        public int StartDay { get; set; }                 // İmza günü
+        public int DurationDays { get; set; }             // 0 = süresiz
+        public bool Active { get; set; } = true;
+        public bool IsLeaked { get; set; } = false;       // Sızıntı oldu mu?
+        public int LeakDay { get; set; }                  // Sızıntı günü
+        public string LeakSourceCountryId { get; set; }   // Sızdıran ülke (istihbarat operasyonu yapan)
+        public string EffectDescription { get; set; }    // Açıklama
+
+        public string Key => $"SECRET-{InitiatorId}-{TargetId}-{StartDay}";
+    }
+
+    /// <summary>
     /// Lider kişilik profiline göre pazarlık performansını etkileyen çarpanlar.
     /// </summary>
     public class LeaderNegotiationProfile
@@ -127,6 +159,7 @@ public static class NegotiationSystem
     private static NegotiationConfig _config;
     private static readonly Dictionary<string, NegotiationSession> _activeSessions = new();
     private static readonly List<NegotiationSession> _history = new(); // Geçmiş müzakereler (son 200)
+    private static readonly List<SecretAgreement> _secretAgreements = new(); // M62.2: gizli anlaşmalar
     private static bool _initialized;
     private static bool _configLoaded;
     private static GameManager GM => GameManager.Instance;
@@ -138,6 +171,9 @@ public static class NegotiationSystem
 
     /// <summary>Müzakere geçmişi (son 200).</summary>
     public static IReadOnlyList<NegotiationSession> History => _history;
+
+    /// <summary>M62.2: Gizli anlaşmalar listesi.</summary>
+    public static IReadOnlyList<SecretAgreement> SecretAgreements => _secretAgreements;
 
     /// <summary>Sistem hazır mı?</summary>
     public static bool IsInitialized => _initialized;
@@ -983,6 +1019,31 @@ public static class NegotiationSystem
         BaseValue = value
     };
 
+    // M62.2: Gizli Anlaşma Factory Metodları
+    public static SecretAgreement CreateSecretSphereOfInfluence(string initiatorId, string targetId, string region, int durationDays = 0) =>
+        CreateSecretAgreement(initiatorId, targetId, SecretAgreement.SecretType.SphereOfInfluence, durationDays,
+            $"Gizli etki alanı: {region} bölgesi {initiatorId}–{targetId} arasında paylaşıldı");
+
+    public static SecretAgreement CreateSecretNonAggression(string initiatorId, string targetId, int durationDays = 3650) =>
+        CreateSecretAgreement(initiatorId, targetId, SecretAgreement.SecretType.NonAggression, durationDays,
+            "Gizli saldırmazlık paktı — resmî kanallar yerine gizli kanaldan");
+
+    public static SecretAgreement CreateSecretMilitaryAccess(string initiatorId, string targetId, string baseLocation, int durationDays = 1825) =>
+        CreateSecretAgreement(initiatorId, targetId, SecretAgreement.SecretType.MilitaryAccess, durationDays,
+            $"Gizli askeri erişim: {baseLocation} üsü {targetId} tarafından {initiatorId}'ye açıldı");
+
+    public static SecretAgreement CreateSecretEconomicBackroom(string initiatorId, string targetId, string resource, int durationDays = 1825) =>
+        CreateSecretAgreement(initiatorId, targetId, SecretAgreement.SecretType.EconomicBackroom, durationDays,
+            $"Gizli ekonomi anlaşması: {resource} ticareti {initiatorId}–{targetId} arası");
+
+    public static SecretAgreement CreateSecretBorderAdjustment(string initiatorId, string targetId, string provinceIds, int durationDays = 0) =>
+        CreateSecretAgreement(initiatorId, targetId, SecretAgreement.SecretType.BorderAdjustment, durationDays,
+            $"Gizli sınır düzeltmesi: {provinceIds} illeri el değiştirdi");
+
+    public static SecretAgreement CreateSecretArmsDeal(string initiatorId, string targetId, string equipmentType, int durationDays = 1825) =>
+        CreateSecretAgreement(initiatorId, targetId, SecretAgreement.SecretType.ArmsDeal, durationDays,
+            $"Gizli silah anlaşması: {equipmentType} {initiatorId} tarafından {targetId}'ye tedarik ediliyor");
+
     // ===== Save/Load =====
 
     public static NegotiationSave GetSaveData()
@@ -990,7 +1051,8 @@ public static class NegotiationSystem
         return new NegotiationSave
         {
             ActiveSessions = _activeSessions.Values.ToArray(),
-            History = _history.ToArray()
+            History = _history.ToArray(),
+            SecretAgreements = _secretAgreements.ToArray()
         };
     }
 
@@ -998,6 +1060,7 @@ public static class NegotiationSystem
     {
         _activeSessions.Clear();
         _history.Clear();
+        _secretAgreements.Clear();
 
         if (data?.ActiveSessions != null)
         {
@@ -1015,8 +1078,187 @@ public static class NegotiationSystem
                 _history.RemoveRange(0, _history.Count - 200);
         }
 
+        if (data?.SecretAgreements != null)
+        {
+            _secretAgreements.AddRange(data.SecretAgreements);
+        }
+
         _initialized = true;
-        GD.Print($"NegotiationSystem: state yüklendi — Aktif={_activeSessions.Count}, Geçmiş={_history.Count}");
+        GD.Print($"NegotiationSystem: state yüklendi — Aktif={_activeSessions.Count}, Geçmiş={_history.Count}, GizliAnlaşma={_secretAgreements.Count}");
+    }
+
+    // ===== M62.2: Gizli Anlaşma Yönetimi =====
+
+    /// <summary>
+    /// İki ülke arasında gizli bir anlaşma oluşturur.
+    /// </summary>
+    public static SecretAgreement CreateSecretAgreement(string initiatorId, string targetId, SecretAgreement.SecretType type, int durationDays, string description)
+    {
+        if (!_initialized) Initialize();
+
+        var initiator = CountryDatabase.Get(initiatorId);
+        var target = CountryDatabase.Get(targetId);
+        if (initiator == null || target == null || initiator.IsAnnexed || target.IsAnnexed || initiatorId == targetId)
+        {
+            GD.PrintErr($"[Negotiation] Gizli anlaşma için geçersiz ülke çifti: {initiatorId} ↔ {targetId}");
+            return null;
+        }
+
+        string id = $"SECRET-{initiatorId}-{targetId}-{GM?.TotalDays ?? 0}";
+        if (_secretAgreements.Any(s => s.Id == id))
+        {
+            GD.Print($"[Negotiation] Zaten benzer gizli anlaşma var: {id}");
+            return _secretAgreements.First(s => s.Id == id);
+        }
+
+        var agreement = new SecretAgreement
+        {
+            Id = id,
+            InitiatorId = initiatorId,
+            TargetId = targetId,
+            Type = type,
+            StartDay = GM?.TotalDays ?? 0,
+            DurationDays = durationDays,
+            Active = true,
+            EffectDescription = description
+        };
+
+        _secretAgreements.Add(agreement);
+        GD.Print($"[Negotiation] Gizli anlaşma: {initiatorId} ↔ {targetId} ({type}, gün {GM?.TotalDays}, süre {(durationDays == 0 ? "süresiz" : durationDays + " gün")}) — {description}");
+        return agreement;
+    }
+
+    /// <summary>
+    /// M62.2: Gizli anlaşma sızıntısı kontrolü — istihbarat operasyonu sonucunda çağrılır.
+    /// Casusun yatkınlığı, hedef ülkenin counter-intelligence seviyesi ve rastgelelikle belirlenir.
+    /// </summary>
+    public static bool CheckSecretAgreementLeak(string spyId, string targetCountryId)
+    {
+        if (!_initialized) return false;
+
+        // Bu ülke ile ilgili aktif gizli anlaşmalar
+        var relevantAgreements = _secretAgreements
+            .Where(s => s.Active && !s.IsLeaked &&
+                       (s.InitiatorId == targetCountryId || s.TargetId == targetCountryId))
+            .ToList();
+
+        if (relevantAgreements.Count == 0) return false;
+
+        // Casus bilgilerini al (varlığı kontrol et)
+        if (!EspionageSystem.IsSpyOnMission(spyId) && EspionageSystem.RentalPool.All(s => s.Id != spyId))
+        {
+            // Casus kiralık havuzunda da olabilir
+            bool found = false;
+            foreach (var s in EspionageSystem.RentalPool)
+            {
+                if (s.Id == spyId) { found = true; break; }
+            }
+            if (!found) return false;
+        }
+
+        int affinity = EspionageSystem.GetAffinityForSpy(spyId, targetCountryId);
+        double counterIntel = EspionageSystem.GetCounterIntelLevel(targetCountryId);
+
+        // Baz sızıntı şansı: düşük yatkınlıkta ve yüksek counter-intel'de artar
+        double baseLeakChance = 0.05; // %5 baz
+        baseLeakChance += (100 - affinity) / 100.0 * 0.20; // Yatkınlık etkisi
+        baseLeakChance += counterIntel / 100.0 * 0.15;      // Counter-intel etkisi
+
+        // Her gizli anlaşma için ayrı kontrol
+        bool anyLeaked = false;
+        foreach (var agreement in relevantAgreements)
+        {
+            // Deterministik RNG
+            ulong seed = DeterministicRNG.HashString($"secret_leak:{agreement.Id}:{spyId}:{GM?.TotalDays ?? 0}");
+            double rng = (seed % 10000) / 10000.0;
+
+            if (rng < baseLeakChance)
+            {
+                agreement.IsLeaked = true;
+                agreement.LeakDay = GM?.TotalDays ?? 0;
+                agreement.LeakSourceCountryId = ""; // SpyId kullanılabilir ama CountryId yok
+                anyLeaked = true;
+
+                GD.Print($"[Negotiation] GİZLİ ANLAŞMA SIZDIRILDI: {agreement.Id} ({agreement.Type}) — Casus: {spyId}, Ülke: {targetCountryId}, Gün: {GM?.TotalDays}");
+
+                // Sızıntı etkilerini uygula
+                HandleSecretAgreementLeak(agreement);
+            }
+        }
+
+        return anyLeaked;
+    }
+
+    /// <summary>
+    /// Gizli anlaşma sızıntısının etkilerini uygular.
+    /// - İki taraflı ilişki çöküşü
+    /// - Dünya gerilimi artışı
+    /// - Yolsuzluk baskısı (PoliticalUnrestSystem.AddLeakPressure)
+    /// - Uluslararası yaptırım (DiplomacySystem)
+    /// </summary>
+    private static void HandleSecretAgreementLeak(SecretAgreement agreement)
+    {
+        string a = agreement.InitiatorId;
+        string b = agreement.TargetId;
+
+        // 1. İlişki çöküşü (her iki taraf da birbirini suçlar)
+        DiplomacySystem.ModifyRelation(a, b, -30);
+        DiplomacySystem.ModifyRelation(b, a, -30);
+
+        // 2. Dünya gerilimi artışı
+        DiplomacySystem.IncreaseTension(5f);
+
+        // 3. Yaptırım: her iki taraf diğerine yaptırım uygular (ticaret)
+        DiplomacySystem.ImposeSanction(a, b, DiplomacySystem.Sanction.Type.Trade, 365);
+        DiplomacySystem.ImposeSanction(b, a, DiplomacySystem.Sanction.Type.Trade, 365);
+
+        // 4. İç kriz: yolsuzluk baskısı (PoliticalUnrestSystem)
+        PoliticalUnrestSystem.AddLeakPressure(a, 30);
+        PoliticalUnrestSystem.AddLeakPressure(b, 30);
+
+        GD.Print($"[Negotiation] Sızıntı etkileri uygulandı: {a} ↔ {b} — İlişki -30, Tension +5, Yaptırım, İçKriz");
+    }
+
+    /// <summary>
+    /// Belirli bir ülke çifti arasındaki gizli anlaşmaları getirir.
+    /// </summary>
+    public static List<SecretAgreement> GetSecretAgreementsBetween(string a, string b)
+    {
+        return _secretAgreements
+            .Where(s => s.Active &&
+                       ((s.InitiatorId == a && s.TargetId == b) || (s.InitiatorId == b && s.TargetId == a)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Bir ülkenin tüm aktif gizli anlaşmalarını getirir.
+    /// </summary>
+    public static List<SecretAgreement> GetSecretAgreementsFor(string countryId)
+    {
+        return _secretAgreements
+            .Where(s => s.Active && (s.InitiatorId == countryId || s.TargetId == countryId))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Sızdırılan gizli anlaşmaları getirir.
+    /// </summary>
+    public static List<SecretAgreement> GetLeakedAgreements()
+    {
+        return _secretAgreements.Where(s => s.IsLeaked).ToList();
+    }
+
+    /// <summary>
+    /// Gizli anlaşmayı iptal eder (resmi iptal, sızıntı değil).
+    /// </summary>
+    public static bool CancelSecretAgreement(string agreementId)
+    {
+        var agreement = _secretAgreements.FirstOrDefault(s => s.Id == agreementId);
+        if (agreement == null || !agreement.Active) return false;
+
+        agreement.Active = false;
+        GD.Print($"[Negotiation] Gizli anlaşma iptal edildi: {agreementId}");
+        return true;
     }
 }
 
@@ -1025,4 +1267,5 @@ public class NegotiationSave
 {
     public NegotiationSystem.NegotiationSession[] ActiveSessions { get; set; }
     public NegotiationSystem.NegotiationSession[] History { get; set; }
+    public NegotiationSystem.SecretAgreement[] SecretAgreements { get; set; } // M62.2
 }

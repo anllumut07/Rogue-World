@@ -439,6 +439,7 @@ C:\Proje\Rogue-World\
 7. **M61.4** — Merkez Bankası ve IMF Sistemi — **COMPLETE ✓** (CentralBankSystem, central_bank.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS)
 8. **M61.5** — Ticaret/Ekonomi UI Paneli — **COMPLETE ✓** (TradeEconomyPanel.cs, 4 sekmeli: Koridorlar/Anlaşmalar/Emtialar/Merkez Bankası, TabBar/SearchBox/Chip/ProgressBar/EmptyState, Save/Load A==B PASS, --trade-economy-panel-test PASS)
 9. **M62.1** — Çok Maddeli "Al-Ver" Pazarlık Masası — **COMPLETE ✓** (NegotiationSystem.cs, negotiation.json, GameManager/SaveSystem/SaveLoadTest entegrasyonu, Save/Load A==B PASS, --negotiation-test PASS)
+10. **M62.2** — Gizli Anlaşmalar & Sızıntı Riski — **COMPLETE ✓** (SecretAgreement sınıfı, 6 gizli anlaşma türü, sızıntı kontrolü/etkileri, Factory metodlar, Save/Load A==B PASS)
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
 7. **M64** — Savaşın İç Politikaya Etkisi & Arabuluculuk

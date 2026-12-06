@@ -431,7 +431,8 @@ C:\Proje\Rogue-World\
 2. **M57–M59 + Stage E** — Map pipelines & visual fixes (`world_map/`, shaders, UV clamping/wrapping) — **COMPLETE & PROTECTED ✓** (DO NOT modify map files)
 3. **M60.1** — Seçim Vaatleri & Güvenilirlik Skoru — **COMPLETE ✓** (PromiseSystem, ElectionSystem entegrasyonu, ElectionPanel güncellemesi, Save/Load A==B PASS)
 3. **M60.2** — Canlı Münazara & Basın Baskısı — **COMPLETE ✓** (DebateSystem, ElectionSystem entegrasyonu, DebatePanel, TimeTempoSystem agenda action, Save/Load A==B PASS)
-4. **M60.3–M60.5** — Koalisyon, Muhalefet Modu — **NEXT**
+4. **M60.3** — Koalisyon Pazarlıkları — **COMPLETE ✓** (CoalitionSystem, coalitions.json, ElectionSystem/ParliamentSystem entegrasyonu, DailyTick, Save/Load, --politics-depth-test PASS)
+5. **M60.4–M60.5** — Muhalefet Modu & Geri Dönüş — **NEXT**
 4. **M61** — Gerçekçi Ticaret, Stratejik Emtia Borsası & Makroekonomi
 5. **M62** — Çok Maddeli Lider Pazarlık Masası & Uluslararası Zirveler
 6. **M63** — Karakter Yaşamı, Bağışçılar & Halef Sistemi
@@ -442,7 +443,7 @@ C:\Proje\Rogue-World\
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** `730fda2` (synced with `origin/gece-calisma`, `Godot_mono.app` added to `.gitignore`)  
+**Last Commit:** `7fb2686` (M60.2 - Live Debate & Press Pressure System) + M60.3 local changes (Koalisyon Pazarlıkları)  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)

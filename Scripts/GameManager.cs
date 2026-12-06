@@ -600,6 +600,9 @@ public partial class GameManager : Node
         // M60.2: Canlı Münazara & Basın Baskısı sistemi.
         DebateSystem.Initialize();
 
+        // M60.3: Koalisyon Pazarlıkları sistemi.
+        CoalitionSystem.Initialize();
+
         // HoI4 Map Mechanics Systems
         TerrainSystem.Initialize();
         StrategicRegionSystem.Initialize();
@@ -1323,6 +1326,9 @@ public partial class GameManager : Node
         // M23.4: Halk refahı — protesto, grev, güven oylaması, erken seçim, darbe girişimi (oyuncu ülkesinde).
         if (HasPlayer) PoliticalUnrestSystem.DailyTick(PlayerCountryId, TotalDays);
 
+        // M60.3: Koalisyon pazarlıkları — müzakere, vaat takibi, kırmızı çizgi kontrolü.
+        CoalitionSystem.DailyTick(this);
+
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
         AutonomySystem.DailyTick(TotalDays);
@@ -1695,6 +1701,12 @@ public partial class GameManager : Node
 
         // M60.1: Seçim vaatleri ve güvenilirlik sistemi yeni oyun için sıfırla.
         PromiseSystem.ResetForNewGame();
+
+        // M60.2: Münazara sistemi yeni oyun için sıfırla.
+        DebateSystem.ResetForNewGame();
+
+        // M60.3: Koalisyon pazarlıkları sistemi yeni oyun için sıfırla.
+        CoalitionSystem.ResetForNewGame();
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
         ArmyMoraleSystem.ResetForNewGame();
@@ -15117,14 +15129,14 @@ private void RunBalanceTest()
     }
 
     /// <summary>
-    /// M60.2: Seçim derinliği testi — münazara, koalisyon, muhalefet (--politics-depth-test)
-    /// Münazara sistemi, ElectionSystem entegrasyonu, Save/Load A==B doğrular.
+    /// M60.2-60.3: Seçim derinliği testi — münazara, koalisyon, muhalefet (--politics-depth-test)
+    /// Münazara sistemi, Koalisyon sistemi, ElectionSystem entegrasyonu, Save/Load A==B doğrular.
     /// Normal oyunda ASLA çalışmaz.
     /// </summary>
     private void RunPoliticsDepthTest()
     {
         GD.Print("=========================================");
-        GD.Print("  M60.2: SEÇİM DERİNLİĞİ TESTİ (--politics-depth-test)");
+        GD.Print("  M60.2-60.3: SEÇİM DERİNLİĞİ TESTİ (--politics-depth-test)");
         GD.Print("=========================================");
 
         bool ok = true;
@@ -15150,6 +15162,7 @@ private void RunBalanceTest()
 
         GD.Print($"[PoliticsDepthTest] Oyuncu: {playerId} ({playerData.Name}), Seçime: {ElectionSystem.GetDaysUntilElection(playerId, TotalDays)} gün");
 
+        // ===== M60.2: MÜNAZARA TESTLERİ =====
         // 1) Münazara başlat
         GD.Print("[PoliticsDepthTest] 1) Münazara başlatılıyor...");
         var debate = DebateSystem.StartDebate(playerId, TotalDays);
@@ -15201,8 +15214,8 @@ private void RunBalanceTest()
         // 4) ElectionPanel'de DebateSwing gösterimi (manuel kontrol için log)
         GD.Print("[PoliticsDepthTest] 4) ElectionPanel DebateSwing gösterimi (log): DEBATE_SWING_DISPLAY_CHECK");
 
-        // 5) Save/Load A==B testi
-        GD.Print("[PoliticsDepthTest] 5) Save/Load A==B testi...");
+        // 5) Save/Load A==B testi (Münazara)
+        GD.Print("[PoliticsDepthTest] 5) Münazara Save/Load A==B testi...");
         var debateSave = DebateSystem.GetSaveData();
         DebateSystem.LoadSaveData(debateSave);
         var debateSave2 = DebateSystem.GetSaveData();
@@ -15220,7 +15233,7 @@ private void RunBalanceTest()
                 && e1.Outcome == e2.Outcome
                 && e1.Rounds.Length == e2.Rounds.Length;
         }
-        GD.Print($"[PoliticsDepthTest] Save/Load A==B: {saveLoadOk} (events: {debateSave.Events.Length})");
+        GD.Print($"[PoliticsDepthTest] Münazara Save/Load A==B: {saveLoadOk} (events: {debateSave.Events.Length})");
         if (!saveLoadOk) ok = false;
 
         // 6) Agenda action "debate" entegrasyonu kontrolü
@@ -15240,12 +15253,109 @@ private void RunBalanceTest()
             if (!hasTriggerDebate) ok = false;
         }
 
-        // 7) ResetForNewGame temizliği
-        GD.Print("[PoliticsDepthTest] 7) ResetForNewGame temizliği...");
+        // 7) ResetForNewGame temizliği (Münazara)
+        GD.Print("[PoliticsDepthTest] 7) ResetForNewGame temizliği (Münazara)...");
         DebateSystem.ResetForNewGame();
         var emptyHistory = DebateSystem.GetHistory(playerId);
         GD.Print($"[PoliticsDepthTest] Reset sonrası geçmiş: {emptyHistory.Count} münazara");
         if (emptyHistory.Count != 0) ok = false;
+
+        // ===== M60.3: KOALİSYON TESTLERİ =====
+        // Meclis çoğunluğunun olmadığı bir senaryo simüle et
+        GD.Print("[PoliticsDepthTest] 8) Koalisyon gerekli mi kontrolü...");
+        // ParliamentSystem'te ruling partiyi tek başına çoğunluğa yetmeyecek şekilde ayarla
+        var rulingParties = ParliamentSystem.Parties.Where(p => p.IsRuling).ToList();
+        int rulingSeats = rulingParties.Sum(p => p.Seats);
+        GD.Print($"[PoliticsDepthTest] Mevcut hükümet sandalyeleri: {rulingSeats}, Çoğunluk eşiği: {ParliamentSystem.MajorityThreshold}");
+
+        bool coalitionNeeded = CoalitionSystem.IsCoalitionNeeded(playerId);
+        GD.Print($"[PoliticsDepthTest] Koalisyon gerekli: {coalitionNeeded}");
+
+        // Eğer zaten çoğunluk varsa, ruling parti sandalyelerini düşür
+        if (!coalitionNeeded)
+        {
+            var leadingRuling = rulingParties.OrderByDescending(p => p.Seats).FirstOrDefault();
+            if (leadingRuling != null)
+            {
+                leadingRuling.Seats = ParliamentSystem.MajorityThreshold - 1;
+                GD.Print($"[PoliticsDepthTest] Hükümet partisi sandalyeleri azaltıldı: {leadingRuling.Seats}");
+            }
+            coalitionNeeded = CoalitionSystem.IsCoalitionNeeded(playerId);
+            GD.Print($"[PoliticsDepthTest] Koalisyon gerekli (ayarlama sonrası): {coalitionNeeded}");
+        }
+
+        // 9) Koalisyon müzakeresi başlat
+        if (coalitionNeeded)
+        {
+            GD.Print("[PoliticsDepthTest] 9) Koalisyon müzakeresi başlatılıyor...");
+            var leadingPartyId = ParliamentSystem.Parties.OrderByDescending(p => p.Seats).FirstOrDefault()?.Id ?? "";
+            if (!string.IsNullOrEmpty(leadingPartyId))
+            {
+                var session = CoalitionSystem.StartNegotiation(playerId, leadingPartyId, TotalDays);
+                if (session == null)
+                {
+                    GD.PrintErr("[PoliticsDepthTest] HATA: Koalisyon müzakeresi başlatılamadı");
+                    ok = false;
+                }
+                else
+                {
+                    GD.Print($"[PoliticsDepthTest] Müzakere başlatıldı: {session.Id}, Davetli partiler: {string.Join(", ", session.InvitedPartyIds)}");
+
+                    // Her parti için teklifi incele
+                    foreach (var offerKv in session.Offers)
+                    {
+                        var offer = offerKv.Value;
+                        GD.Print($"  Parti {offer.PartyId}: Talep edilen bakanlıklar: {string.Join(", ", offer.RequestedMinistries)}, Memnuniyet: {offer.Satisfaction:F1}");
+                        GD.Print($"    Politika vaatleri: {offer.DemandedPolicies.Count}, Kırmızı çizgiler: {offer.RedLines.Count}");
+                    }
+
+                    // Partilerin cevap simülasyonu (deterministik: memnuniyet >= 40 kabul)
+                    foreach (var offerKv in session.Offers)
+                    {
+                        var offer = offerKv.Value;
+                        bool accept = offer.Satisfaction >= 40.0;
+                        CoalitionSystem.PartyRespondsToOffer(playerId, offer.PartyId, accept, TotalDays);
+                    }
+
+                    // Müzakere sonucunu kontrol et (CheckNegotiationResult çağrılmış olmalı)
+                    // Biraz gün ilerlet ki müzakere biter
+                    for (int d = 0; d < 20; d++)
+                        DailyTick();
+
+                    // Koalisyon kontrolü
+                    if (CoalitionSystem.HasActiveCoalition(playerId))
+                    {
+                        var agreement = CoalitionSystem.GetActiveCoalitionAgreement(playerId);
+                        GD.Print($"[PoliticsDepthTest] KOALİSYON KURULDU: {agreement.Id}");
+                        GD.Print($"  Başkan: {agreement.LeadingPartyId}, Ortaklar: {string.Join(", ", agreement.PartnerPartyIds)}");
+                        GD.Print($"  Bakanlıklar: {agreement.MinistryAllocations.Count}, Vaatler: {agreement.PolicyPromises.Count}, Kırmızı çizgiler: {agreement.RedLines.Count}");
+                    }
+                    else
+                    {
+                        GD.Print("[PoliticsDepthTest] Koalisyon kurulamadı — azınlık hükümeti veya erken seçim tetiklendi");
+                    }
+                }
+            }
+        }
+
+        // 10) Koalisyon Save/Load A==B testi
+        GD.Print("[PoliticsDepthTest] 10) Koalisyon Save/Load A==B testi...");
+        var coalitionSave = CoalitionSystem.GetSaveData();
+        CoalitionSystem.LoadSaveData(coalitionSave);
+        var coalitionSave2 = CoalitionSystem.GetSaveData();
+
+        bool coalitionSaveLoadOk = coalitionSave.ActiveCoalitions.Length == coalitionSave2.ActiveCoalitions.Length
+            && coalitionSave.History.Length == coalitionSave2.History.Length
+            && coalitionSave.Negotiations.Length == coalitionSave2.Negotiations.Length;
+        GD.Print($"[PoliticsDepthTest] Koalisyon Save/Load A==B: {coalitionSaveLoadOk} (active: {coalitionSave.ActiveCoalitions.Length}, history: {coalitionSave.History.Length}, neg: {coalitionSave.Negotiations.Length})");
+        if (!coalitionSaveLoadOk) ok = false;
+
+        // 11) ResetForNewGame temizliği (Koalisyon)
+        GD.Print("[PoliticsDepthTest] 11) ResetForNewGame temizliği (Koalisyon)...");
+        CoalitionSystem.ResetForNewGame();
+        var emptyCoalition = CoalitionSystem.ActiveCoalitions;
+        GD.Print($"[PoliticsDepthTest] Reset sonrası aktif koalisyon: {emptyCoalition.Count}");
+        if (emptyCoalition.Count != 0) ok = false;
 
         // Sonuç
         GD.Print("=========================================");

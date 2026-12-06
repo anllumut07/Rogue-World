@@ -1,0 +1,9 @@
+{
+  "NegotiationDays": 14,
+  "MinPartnerSatisfaction": 40.0,
+  "StabilityDecayPerDay": 0.1,
+  "StabilityGainPerFulfilled": 5.0,
+  "StabilityLossPerBroken": -15.0,
+  "RedLineCollapseChance": 1.0,
+  "ReviewIntervalDays": 30
+}

@@ -871,6 +871,62 @@ public static class SaveLoadTest
         double avgCredibility = credCount > 0 ? totalCredibility / credCount : 50.0;
         sb.AppendLine($"Vaatler: ülke={promiseCountries}, toplam={totalPromises}, tutulan={keptPromises}, kırılan={brokenPromises}, aktif={activePromiseCount}, ort_credibility={avgCredibility:F1}, hash={promiseHash}");
 
+        // M60.2: Münazara ve Basın Baskısı özeti (save/load A==B karşılaştırmasına girer)
+        var debateSave = DebateSystem.GetSaveData();
+        int debateEvents = debateSave?.Events?.Length ?? 0;
+        int debateCountries = 0;
+        double totalSwing = 0;
+        int pressPressureCount = 0;
+        int debateHash = 0;
+        if (debateSave?.Events != null)
+        {
+            var countrySet = new HashSet<string>();
+            foreach (var e in debateSave.Events)
+            {
+                countrySet.Add(e.CountryId);
+                totalSwing += e.TotalSwing;
+                if (Math.Abs(e.TotalSwing) >= DebateSystem.PressPressureThreshold)
+                    pressPressureCount++;
+                debateHash = debateHash * 31 + (e.Id + "|" + e.CountryId + "|" + e.OpponentCountryId + "|" + e.Day + "|" + e.TotalSwing.ToString("R") + "|" + e.Outcome + "|" + e.IsCompleted).GetHashCode();
+                if (e.Rounds != null)
+                {
+                    foreach (var r in e.Rounds)
+                        debateHash = debateHash * 31 + (r.TopicId + "|" + r.PlayerArgumentId + "|" + r.OpponentArgumentId + "|" + r.SwingEffect.ToString("R")).GetHashCode();
+                }
+            }
+            debateCountries = countrySet.Count;
+        }
+        sb.AppendLine($"Münazara: ülke={debateCountries}, event={debateEvents}, toplam_swing={totalSwing:F1}, basın_baskısı={pressPressureCount}, hash={debateHash}");
+
+        // M60.3: Koalisyon Pazarlıkları özeti (save/load A==B karşılaştırmasına girer)
+        var coalitionSave = CoalitionSystem.GetSaveData();
+        int activeCoalitions = coalitionSave?.ActiveCoalitions?.Length ?? 0;
+        int coalitionHistory = coalitionSave?.History?.Length ?? 0;
+        int activeNegotiations = coalitionSave?.Negotiations?.Length ?? 0;
+        int coalitionHash = 0;
+        if (coalitionSave?.ActiveCoalitions != null)
+        {
+            foreach (var a in coalitionSave.ActiveCoalitions)
+            {
+                coalitionHash = coalitionHash * 31 + (a.Id + "|" + a.CountryId + "|" + a.LeadingPartyId + "|" + string.Join(",", a.PartnerPartyIds) + "|" + a.Status + "|" + a.FormedDay + "|" + a.PolicyPromises.Length + "|" + a.RedLines.Length).GetHashCode();
+            }
+        }
+        if (coalitionSave?.History != null)
+        {
+            foreach (var a in coalitionSave.History)
+            {
+                coalitionHash = coalitionHash * 31 + (a.Id + "|" + a.CountryId + "|" + a.LeadingPartyId + "|" + string.Join(",", a.PartnerPartyIds) + "|" + a.Status + "|" + a.FormedDay + "|" + a.PolicyPromises.Length + "|" + a.RedLines.Length).GetHashCode();
+            }
+        }
+        if (coalitionSave?.Negotiations != null)
+        {
+            foreach (var n in coalitionSave.Negotiations)
+            {
+                coalitionHash = coalitionHash * 31 + (n.Id + "|" + n.CountryId + "|" + n.LeadingPartyId + "|" + string.Join(",", n.InvitedPartyIds) + "|" + n.Status + "|" + n.StartedDay + "|" + n.Offers.Length).GetHashCode();
+            }
+        }
+        sb.AppendLine($"Koalisyon: aktif={activeCoalitions}, geçmiş={coalitionHistory}, müzakere={activeNegotiations}, hash={coalitionHash}");
+
         if (leaderCount > 0)
         {
             foreach (var kv in LeaderSystem.All.OrderBy(k => k.Key))

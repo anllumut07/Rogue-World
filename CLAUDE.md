@@ -5,8 +5,8 @@
 | Task | Command |
 |------|---------|
 | **Build** | `dotnet build` (must be 0 errors / 0 warnings) |
-| **Headless Import** | `./Godot_mono.app/Contents/MacOS/Godot --headless --import` (macOS proje kökü) |
-| **Run Test** | `./Godot_mono.app/Contents/MacOS/Godot --headless --<test-name>` (macOS) veya Windows'ta `powershell -File tools\run-test.ps1 --<test-name>` |
+| **Headless Import** | `./Godot_mono.app/Contents/MacOS/Godot --headless --path . --import` (macOS proje kökü) |
+| **Run Test** | `./Godot_mono.app/Contents/MacOS/Godot --headless --path . -- --<test-name>` (macOS — `--path . --` ZORUNLU!) veya Windows'ta `powershell -File tools\run-test.ps1 --<test-name>` |
 | **Key Tests** | `--save-load-test --scenario=modern_world` (A==B determinism; `historical_1936` kaldırıldı), `--espionage-mission-test`, `--scenario-test`, `--soak-test`, `--balance-test`, `--occupation-test`, `--civil-war-test`, `--recognition-test` |
 | **Run All Tests** | Run each `--...-test` flag sequentially; all must exit code 0 |
 | **Editor Play** | Open Godot editor → F5 (manual visual/interaction test) |

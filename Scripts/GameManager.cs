@@ -2190,10 +2190,11 @@ public partial class GameManager : Node
             if (s.Id == "modern_world")
             {
                 // Modern dünya: GENERIC odak ağacı (1 ağaç / 10 fokus), modern teknik taban (54 tech),
-                // 50 ülke + 50 kütüphane girişi, olay/karar/gerekçe/lider yüklemesi talebe göre (lazy) olur.
-                ok = c == 50 && fTrees >= 1 && fFocuses >= 10 && e == 0 && d == 0
+                // 50 ayrıntılı ülke + 153 harita ülkesi (toplam 203) + 50 kütüphane girişi,
+                // olay/karar/gerekçe/lider yüklemesi talebe göre (lazy) olur.
+                ok = c >= 50 && fTrees >= 1 && fFocuses >= 10 && e == 0 && d == 0
                      && t > 0 && lib == 50 && cbTypes == 0 && cbClaims == 0;
-                GD.Print($"     modern_world assert: {ok} (50 ülke / >=1 odak agaci / >=10 fokus / 0 olay / 0 karar / >0 tech / 50 kutuphane / 0 CB / 0 iddiâ)");
+                GD.Print($"     modern_world assert: {ok} (>=50 ülke / >=1 odak agaci / >=10 fokus / 0 olay / 0 karar / >0 tech / 50 kutuphane / 0 CB / 0 iddiâ) — ülke={c}");
             }
             else
             {

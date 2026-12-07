@@ -281,13 +281,11 @@ public partial class CharacterCreationPanel : Control
         for (int i = 0; i < _countries.Count; i++)
             _countryInput.AddItem(_countries[i].Name, i);
 
-        // İlk ülkeyi seç veya fallback
-        CountryData firstCountry = null;
+        // İlk ülkeyi belirle (fallback dahil)
+        CountryData firstCountry;
         if (_countries.Count > 0)
         {
-            _countryInput.Selected = 0;
             firstCountry = _countries[0];
-            OnCountrySelected(0);
         }
         else
         {
@@ -295,15 +293,26 @@ public partial class CharacterCreationPanel : Control
             GD.PrintErr("[CharacterCreationPanel] CountryDatabase boş — fallback karakter oluşturuluyor");
             firstCountry = new CountryData { Id = "GEN", Name = "Generic" };
             _countryInput.AddItem("Generic", 0);
-            _countryInput.Selected = 0;
         }
 
-        // Rastgele başlangıç karakteri (deterministik — oyuncu ülkesinden türetilen tohum)
+        // ÖNCE karakteri oluştur (event tetiklenmeden önce _character dolu olsun)
         ulong seed = HashSeed($"{ScenarioSystem.ActiveId}:{firstCountry.Id}:chargen");
         _character = Character.GenerateRandom(firstCountry.Id, firstCountry.Id switch
         {
             _ => LeaderSystemCultureKey(firstCountry.Id)
         }, seed);
+
+        // SONRA ülke seçimini yap (event tetikleyecek ama _character artık hazır)
+        if (_countries.Count > 0)
+        {
+            _countryInput.Selected = 0; // Bu OnCountrySelected(0)'ı tetikler
+        }
+        else
+        {
+            _countryInput.Selected = 0; // Fallback için de seç
+            // Fallback için OnCountrySelected manuel çağrılmalı (event _countries boş olduğu için erken döner)
+            OnCountrySelected(0);
+        }
 
         ApplyCharacterToUi();
     }

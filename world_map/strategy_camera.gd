@@ -16,7 +16,6 @@ var camera: Camera3D
 var distance: float = 100.0
 var target_distance: float = 100.0
 var target_pos: Vector3 = Vector3.ZERO
-var _pinch_start_distance: float = 0.0
 var _last_valid_target_pos: Vector3 = Vector3.ZERO
 
 

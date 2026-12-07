@@ -493,17 +493,17 @@ func _process(delta: float) -> void:
 		var a := 1.0 - smoothstep(vis_max * 0.8, vis_max, dist)
 		a *= smoothstep(low * 0.8, low * 1.25, dist)
 		# Ekran sınırı kontrolü — sağ/sol kenarda taşan ülke etiketlerini gizle
-		var show := _show_labels and a > 0.02
-		if show:
+		var should_show := _show_labels and a > 0.02
+		if should_show:
 			var screen_pos := cam_camera.unproject_position(l.position)
 			# Geçersiz (NaN/Inf) veya kameranın arkasında (z < 0) veya ekran dışı ise gizle
 			var valid_pos := is_finite(screen_pos.x) and is_finite(screen_pos.y)
 			var offscreen := not valid_pos or screen_pos.x < -80.0 or screen_pos.x > vp_size.x + 80.0 or \
 				screen_pos.y < -40.0 or screen_pos.y > vp_size.y + 40.0
 			if offscreen:
-				show = false
-			l.visible = show
-			if show:
+				should_show = false
+			l.visible = should_show
+			if should_show:
 				l.modulate.a = a
 		else:
 			l.visible = false

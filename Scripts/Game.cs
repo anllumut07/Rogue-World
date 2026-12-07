@@ -60,6 +60,8 @@ public partial class Game : Control
 		_worldMap.Connect("province_selected", new Callable(this, nameof(OnProvinceSelected)));
 		_worldMap.Connect("province_hovered", new Callable(this, nameof(OnProvinceHovered)));
 		_worldMap.Connect("province_owner_changed", new Callable(this, nameof(OnProvinceOwnerChanged)));
+		// map_ready signal → create UI panels (CountryInfoPanel, HUD, MiniMap, etc.)
+		_worldMap.Connect("map_ready", new Callable(this, nameof(OnMapReady)));
 
 		GD.Print("Game: hazır");
 	}

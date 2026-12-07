@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 
 // Merkezi oyun döngüsü: tarih, hız, pause, sinyaller.
 // Autoload olarak eklenir (project.godot -> [autoload] GameManager).
@@ -224,9 +225,12 @@ public partial class GameManager : Node
         bool characterAgingTest = false;     // M63.2: karakter yaşlanması, sağlık & enerji testi (--character-aging-test)
         bool characterLegacyTest = false;    // M63.4: karakter/halef paneli testi (--character-legacy-test)
         bool warPoliticsTest = false;      // M64: savaş yorgunluğu/arabuluculuk testi (--war-politics-test)
+        bool inputTest = false;            // Harita ülke tıklama testi (--input-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
-            if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
+            if (arg == "--input-test")
+                inputTest = true;
+            else if (arg.StartsWith("--speed=") && int.TryParse(arg.Substring(8), out var s))
                 SetSpeed(Mathf.Clamp(s, 0, 5));
             else if (arg.StartsWith("--country="))
                 testCountry = arg.Substring(10).ToUpper();
@@ -1140,6 +1144,12 @@ public partial class GameManager : Node
         // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk testi (--war-politics-test)
         if (warPoliticsTest)
             RunWarPoliticsTest();
+
+        // --input-test: Harita ülke tıklama testi — sahneyi yükle, bir ülke koordinatı hesapla,
+        // Input.parse_input_event ile InputEventMouseButton (sol tık, pressed + released) gönder,
+        // sonra seçili ülkenin değiştiğini assert et. Gerçek UI ağacıyla (GameHud, CountryMiniCard, CountryInfoPanel dahil) çalışsın.
+        if (inputTest)
+            RunInputTest();
 
         // M13.2: Tooltip sistemi testi — Set/Show/Hide/Unset'i doğrular.
         if (tooltipTest)
@@ -16976,6 +16986,262 @@ private void RunBalanceTest()
         GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
         GD.Print("=========================================");
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// --input-test: Harita ülke tıklama testi.
+    /// Oyun sahnesini yükle (gerekirse MainMenu'den başlat), bir ülkenin ekran koordinatını hesapla,
+    /// Input.parse_input_event ile InputEventMouseButton (sol tık, pressed + released) gönder,
+    /// sonra seçili ülkenin değiştiğini assert et. Gerçek UI ağacıyla (GameHud, CountryMiniCard, CountryInfoPanel dahil) çalışsın.
+    /// </summary>
+    private async void RunInputTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  --input-test: HARİTA ÜLKE TIKLAMA TESTİ");
+        GD.Print("=========================================");
+
+        // Game sahnesi yüklü mü? (Game.tscn -> Game root node)
+        var currentScene = GetTree().CurrentScene;
+        var game = currentScene as Game;
+        if (game == null)
+        {
+            GD.Print("[InputTest] Game sahnesi yüklü değil, MainMenu'den başlatılıyor...");
+            // MainMenu'den oyun başlat (--v5-shot ile aynı mantık)
+            if (currentScene is MainMenu mainMenu)
+            {
+                // Senaryo ayarla
+                if (!ScenarioSystem.SetActive("modern_world"))
+                {
+                    GD.PrintErr("[InputTest] modern_world senaryosu ayarlanamadı");
+                    GetTree().Quit(1);
+                    return;
+                }
+                // Yeni oyun için reset
+                if (GameManager.IsAvailable)
+                    GameManager.Instance.ResetForNewGame();
+                // Game sahnesine geç (call_deferred ile "Parent node is busy" hatasını önle)
+                GetTree().CallDeferred("change_scene_to_file", "res://Scenes/game.tscn");
+                // Sahne değişimini bekle
+                await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
+                game = GetTree().CurrentScene as Game;
+            }
+            else
+            {
+                // MainMenu de değilse doğrudan Game sahnesini yükle
+                GetTree().CallDeferred("change_scene_to_file", "res://Scenes/game.tscn");
+                await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
+                game = GetTree().CurrentScene as Game;
+            }
+
+            if (game == null)
+            {
+                GD.PrintErr("[InputTest] Game sahnesi yüklenemedi");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print("[InputTest] Game sahnesi yüklendi");
+
+            // Hızı 5'e ayarla ki PauseMenu görünmesin (Speed=0'da PauseMenu açılır)
+            if (Speed == 0)
+                SetSpeed(5);
+        }
+
+        // WorldMap'e eriş
+        var worldMap = GetTree().Root.FindChild("WorldMap", true, false) as Node3D;
+        if (worldMap == null)
+        {
+            GD.PrintErr("[InputTest] WorldMap node bulunamadı");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // Harita hazır olana kadar bekle (map_ready sinyali)
+        if (!(bool)worldMap.Get("ready_ok"))
+        {
+            GD.Print("[InputTest] Harita yükleniyor, bekleniyor...");
+            await ToSignal(worldMap, "map_ready");
+            // Bir frame daha bekle ki GDScript tamamen bitirsin
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        // Mevcut ülkelerden birini test için seç (ilk geçerli ülke)
+        // countries bir public Array değişkeni, method değil
+        var countries = (Godot.Collections.Array)worldMap.Get("countries");
+        int testCountryId = -1;
+        if (countries != null)
+        {
+            for (int i = 0; i < countries.Count; i++)
+            {
+                var c = (Godot.Collections.Dictionary)countries[i];
+                if (c != null && c.ContainsKey("a3"))
+                {
+                    string a3 = (string)c["a3"];
+                    // Büyük bir ülke seç (Almanya, ABD, Rusya, Çin, etc.)
+                    if (a3 == "DEU" || a3 == "USA" || a3 == "RUS" || a3 == "CHN" || a3 == "FRA" || a3 == "GBR")
+                    {
+                        testCountryId = i;
+                        break;
+                    }
+                    // İlk geçerli ülkeyi fallback olarak kullan
+                    if (testCountryId == -1)
+                        testCountryId = i;
+                }
+            }
+        }
+
+        if (testCountryId < 0)
+        {
+            GD.PrintErr("[InputTest] Hiç test ülke bulunamadı");
+            GetTree().Quit(1);
+            return;
+        }
+
+        var testCountry = (Godot.Collections.Dictionary)countries[testCountryId];
+        string testCountryA3 = testCountry != null && testCountry.ContainsKey("a3") ? (string)testCountry["a3"] : "UNK";
+        GD.Print($"[InputTest] Test ülke: {testCountryA3} (world_map id={testCountryId})");
+
+        // Ülkenin bir province'ini bul (ilk province)
+        int testProvinceId = 0;
+        var provinces = (Godot.Collections.Array)worldMap.Get("provinces");
+        if (provinces != null)
+        {
+            for (int i = 1; i < provinces.Count; i++)
+            {
+                var prov = (Godot.Collections.Dictionary)provinces[i];
+                if (prov != null && (int)prov["owner"] == testCountryId)
+                {
+                    testProvinceId = i;
+                    break;
+                }
+            }
+        }
+
+        if (testProvinceId == 0)
+        {
+            GD.PrintErr("[InputTest] Test ülkesine ait province bulunamadı");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"[InputTest] Test ülke: {testCountryA3} (id={testCountryId}), test province: {testProvinceId}");
+
+        // Province'in dünya koordinatını al, sonra ekran koordinatına çevir
+        var provWorldPos = (Vector3)worldMap.Call("province_world_position", testProvinceId);
+        GD.Print($"[InputTest] Province world pos: {provWorldPos}");
+
+        // Kamerayı kullanarak world -> screen projection
+        var cam = (Camera3D)worldMap.Call("get_camera");
+        if (cam == null)
+        {
+            GD.PrintErr("[InputTest] Kamera bulunamadı");
+            GetTree().Quit(1);
+            return;
+        }
+
+        Vector2 screenPos = cam.UnprojectPosition(provWorldPos);
+        GD.Print($"[InputTest] Province screen pos: {screenPos}");
+
+        // Ekran boyutları
+        var vpSize = GetViewport().GetVisibleRect().Size;
+        GD.Print($"[InputTest] Viewport size: {vpSize}");
+
+        // Koordinat viewport içinde mi?
+        if (screenPos.X < 0 || screenPos.X > vpSize.X || screenPos.Y < 0 || screenPos.Y > vpSize.Y)
+        {
+            GD.PrintErr($"[InputTest] Province ekran dışında: {screenPos}");
+            // Kamerayı province'e odakla ve tekrar dene
+            worldMap.Call("focus_province", testProvinceId);
+            // Frame bekle
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            screenPos = cam.UnprojectPosition(provWorldPos);
+            GD.Print($"[InputTest] Odaklandıktan sonra screen pos: {screenPos}");
+            if (screenPos.X < 0 || screenPos.X > vpSize.X || screenPos.Y < 0 || screenPos.Y > vpSize.Y)
+            {
+                GD.PrintErr("[InputTest] Hala ekran dışında");
+                GetTree().Quit(1);
+                return;
+            }
+        }
+
+        await SendClickAndVerify(screenPos, testProvinceId, worldMap);
+    }
+
+    private async Task<bool> SendClickAndVerify(Vector2 screenPos, int expectedProvinceId, Node3D worldMap)
+    {
+        GD.Print($"[InputTest] Tıklama gönderiliyor: {screenPos}");
+
+        // InputEventMouseButton oluştur (pressed + released)
+        var pressEvent = new InputEventMouseButton
+        {
+            Position = screenPos,
+            GlobalPosition = screenPos,
+            ButtonIndex = MouseButton.Left,
+            Pressed = true,
+            Factor = 1.0f
+        };
+        var releaseEvent = new InputEventMouseButton
+        {
+            Position = screenPos,
+            GlobalPosition = screenPos,
+            ButtonIndex = MouseButton.Left,
+            Pressed = false,
+            Factor = 1.0f
+        };
+
+        // Input eventi gönder
+        Input.ParseInputEvent(pressEvent);
+        Input.ParseInputEvent(releaseEvent);
+
+        // Frame işlenmesini bekle
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        // Seçili province'ı kontrol et (selected_id public değişkeni)
+        int selectedId = (int)worldMap.Get("selected_id");
+        GD.Print($"[InputTest] Seçili province: {selectedId}, beklen: {expectedProvinceId}");
+
+        bool ok = selectedId == expectedProvinceId;
+        if (!ok)
+        {
+            // Hover ID'yi de kontrol et (hovered_id public değişkeni)
+            int hoveredId = (int)worldMap.Get("hovered_id");
+            GD.Print($"[InputTest] Hovered province: {hoveredId}");
+
+            // Bloklayıcı Control'leri listele
+            var root = GetTree().Root;
+            var blocking = FindBlockingControls(root, screenPos);
+            GD.Print($"[InputTest] Tıklama pozisyonundaki bloklayıcı Control'ler: {blocking.Count}");
+            foreach (var c in blocking)
+            {
+                GD.Print($"  - {c.GetPath()} (mouse_filter={c.MouseFilter}, rect={c.GetGlobalRect()})");
+            }
+        }
+
+        GD.Print("=========================================");
+        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
+        GetTree().Quit(ok ? 0 : 1);
+        return ok;
+    }
+
+    private Godot.Collections.Array<Control> FindBlockingControls(Node node, Vector2 screenPos)
+    {
+        var result = new Godot.Collections.Array<Control>();
+        if (node is Control ctrl)
+        {
+            if (ctrl.Visible && ctrl.MouseFilter != Control.MouseFilterEnum.Ignore)
+            {
+                var rect = ctrl.GetGlobalRect();
+                if (rect.HasPoint(screenPos))
+                    result.Add(ctrl);
+            }
+        }
+        foreach (Node child in node.GetChildren())
+        {
+            var childResults = FindBlockingControls(child, screenPos);
+            foreach (var c in childResults)
+                result.Add(c);
+        }
+        return result;
     }
 }
 

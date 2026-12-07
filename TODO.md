@@ -503,6 +503,7 @@ Her milestone **Godot headless + editörde oynanarak** test edilecek. Bir sonrak
 - Eski tarihi içerik (1936 odak/olay/teknoloji) yalnızca Tarihi senaryoda kalır.
 - Ses dosyaları (müzik, tık sesleri) henüz yok, lisansı uygun dosyalar kullanıcı tarafından eklenecek.
 - Harita arazi dokusu ve deniz görünümü ertelendi (M32).
+- ~~Harita üzerinde ülke tıklanamıyor (macOS trackpad)~~ **ÇÖZÜLDÜ:** Game root Control'un `MouseFilter=Stop` (varsayılan) olması tüm fare olaylarını tüketiyordu. `Game.cs:_Ready()` içinde `MouseFilter = Control.MouseFilterEnum.Ignore` ayarlandığında world_map._unhandled_input olayları alabiliyor. `--input-test` eklendi (otomatik tıklama testi).
 
 ---
 

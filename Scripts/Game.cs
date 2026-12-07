@@ -46,6 +46,11 @@ public partial class Game : Control
 		// M-Flags: bayrak raporu — PNG bulunan / yedek kullanan ülkeler (bir kez)
 		FlagLibrary.LogReportOnce();
 
+		// ÖNEMLI: Game root Control'un MouseFilter'ını Ignore yap ki world_map._unhandled_input
+		// fare olaylarını alabilsin. Aksi halde root Control (MouseFilter.Stop varsayılan)
+		// tüm tıklamaları tüketir ve harita tıklanamaz.
+		MouseFilter = Control.MouseFilterEnum.Ignore;
+
 		// Create world_map (3D Node3D) as the main map
 		_worldMap = GD.Load<PackedScene>("res://world_map/world_map.tscn").Instantiate<Node3D>();
 		_worldMap.Name = "WorldMap";

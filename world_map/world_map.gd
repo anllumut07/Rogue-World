@@ -518,6 +518,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# Handle left mouse click (standard mouse + macOS trackpad click)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# On macOS, force click / deep click might register with different properties
+		# Also handle trackpad tap-to-click which registers as regular left click
+		print("[WorldMap] Left click at hovered_id: ", hovered_id)
 		select_province(hovered_id)
 	# Handle trackpad tap / touch screen tap (macOS trackpad tap-to-click, mobile)
 	elif event is InputEventScreenTouch and event.pressed:
@@ -529,6 +532,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var pid := 0
 			if not hit.is_empty():
 				pid = province_at_world(hit["pos"])
+			print("[WorldMap] Touch tap at pid: ", pid)
 			select_province(pid)
 			# Also update hover for immediate feedback
 			hovered_id = pid
@@ -536,9 +540,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
 			province_hovered.emit(pid)
 	# Handle trackpad force click / secondary click (often generates as mouse button 2 or 3 on macOS)
-	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE):
-		# Right click on trackpad (two-finger tap or force click) - select province under cursor
-		select_province(hovered_id)
+	# Also handle macOS Force Click (deep click) which can register as MOUSE_BUTTON_LEFT with high pressure
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE:
+			# Right click on trackpad (two-finger tap or force click) - select province under cursor
+			print("[WorldMap] Right/Middle click at hovered_id: ", hovered_id)
+			select_province(hovered_id)
+		# Check for force click / deep click (high pressure)
+		elif event.button_index == MOUSE_BUTTON_LEFT and event is InputEventMouseButton:
+			# Force click might have pressure > 0.5 or be marked as click_count == 2
+			if event.pressure > 0.5 or event.click_count >= 2:
+				print("[WorldMap] Force click at hovered_id: ", hovered_id)
+				select_province(hovered_id)
 	# Handle touch drag / trackpad drag for hover updates during touch
 	elif event is InputEventScreenDrag:
 		var mp := get_viewport().get_mouse_position()
@@ -731,8 +744,10 @@ func set_country_color(country_id: int, color: Color) -> void:
 
 
 func select_province(pid: int) -> void:
+	print("[WorldMap] select_province called with pid: ", pid)
 	selected_id = pid
-	_mat.set_shader_parameter("selected_id", pid if pid > 0 else -1)
+	if _mat:
+		_mat.set_shader_parameter("selected_id", pid if pid > 0 else -1)
 	_info_label.text = _province_info(pid) if pid > 0 else "Bir eyalete tıkla"
 	province_selected.emit(pid)
 

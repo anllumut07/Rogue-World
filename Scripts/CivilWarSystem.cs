@@ -375,7 +375,14 @@ public static class CivilWarSystem
         var components = ConnectedComponents(pool, inPool);
 
         // En büyük bölge; eşitlikte en düşük hashli tohumu olan kazanır.
-        var best = components
+        // Filtrele: en az bir komşusu olan (bağlı) bileşenleri tercih et.
+        // Bu, prosedürel haritada izole il (komşusuz) seçilmesini engeller.
+        var validComponents = components
+            .Where(c => c.Any(p => NeighborsOf(p).Any()))
+            .ToList();
+        var componentsToUse = validComponents.Count > 0 ? validComponents : components;
+
+        var best = componentsToUse
             .OrderByDescending(c => c.Count)
             .ThenBy(c => StableHash(countryId + "|" + c[0]))
             .First();

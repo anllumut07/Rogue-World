@@ -1,4 +1,26 @@
-﻿# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
+﻿# GECE-RAPOR — 2026-12-07 (gece-calisma dalı)
+
+## Bug Fix: CharacterCreationPanel NullReferenceException — COMPLETE ✓
+
+### Sorun
+- `CharacterCreationPanel.OnStartPressed()` (line 463): `System.NullReferenceException: Object reference not set to an instance of an object`
+- `_character` null olduğunda "START GAME" butonuna basınca çökme
+
+### Kök Neden
+- `InitializeCharacter()` metodunda `_character` sadece `if (_countries.Count > 0)` bloğu içinde oluşturuluyordu
+- `CountryDatabase.All()` boş döndüğünde (ör. test ortamında) `_character` null kalıyordu
+
+### Çözüm
+1. **InitializeCharacter()** — Fallback ülke (Generic) oluşturuldu: `_countries.Count == 0` durumunda dummy `CountryData` ile karakter üretiliyor
+2. **OnStartPressed()** — Defensive null check eklendi: `_character == null` ise erken dönüş ve hata logu
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Test:** `--save-load-test --scenario=modern_world` PASS ✓ (A == B)
+
+---
+
+# GECE-RAPOR — 2026-12-06 (gece-calisma dalı)
 
 ## S6.5.1 — War Balance Tuning — COMPLETE ✓
 

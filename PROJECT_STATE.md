@@ -104,6 +104,7 @@ C:\Proje\Rogue-World\
 - Some test-only code paths still in production (being cleaned incrementally)
 - Civil war spread test (M50.3 step 24) has minor regression — isyan yayılımı çalışmıyor
 - ~~Map country clicking not working on macOS trackpad~~ **FIXED (2026-12-07):** Game root Control had `MouseFilter=Stop` consuming all clicks. Fixed by setting `MouseFilter=Ignore` in `Game.cs:_Ready()`. Added `--input-test` for automated verification.
+- **CharacterCreationPanel NullReferenceException** **FIXED (2026-12-07):** CountryDatabase boşken `_character` null kalıyordu; fallback ülke + defensive null check ile çözüldü.
 
 ## Current Focus: Gameplay Milestones Complete — Export/Deployment Preparation (S6.5)
 

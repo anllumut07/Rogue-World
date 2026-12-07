@@ -281,18 +281,28 @@ public partial class CharacterCreationPanel : Control
         for (int i = 0; i < _countries.Count; i++)
             _countryInput.AddItem(_countries[i].Name, i);
 
-        // İlk ülkeyi seç
+        // İlk ülkeyi seç veya fallback
+        CountryData firstCountry = null;
         if (_countries.Count > 0)
         {
             _countryInput.Selected = 0;
+            firstCountry = _countries[0];
             OnCountrySelected(0);
+        }
+        else
+        {
+            // Fallback: ülke verisi yoksa dummy karakter oluştur
+            GD.PrintErr("[CharacterCreationPanel] CountryDatabase boş — fallback karakter oluşturuluyor");
+            firstCountry = new CountryData { Id = "GEN", Name = "Generic" };
+            _countryInput.AddItem("Generic", 0);
+            _countryInput.Selected = 0;
         }
 
         // Rastgele başlangıç karakteri (deterministik — oyuncu ülkesinden türetilen tohum)
-        ulong seed = HashSeed($"{ScenarioSystem.ActiveId}:{_countries[0].Id}:chargen");
-        _character = Character.GenerateRandom(_countries[0].Id, _countries[0].Id switch
+        ulong seed = HashSeed($"{ScenarioSystem.ActiveId}:{firstCountry.Id}:chargen");
+        _character = Character.GenerateRandom(firstCountry.Id, firstCountry.Id switch
         {
-            _ => LeaderSystemCultureKey(_countries[0].Id)
+            _ => LeaderSystemCultureKey(firstCountry.Id)
         }, seed);
 
         ApplyCharacterToUi();
@@ -458,6 +468,13 @@ public partial class CharacterCreationPanel : Control
 
     private void OnStartPressed()
     {
+        // Defensive: _character should never be null after InitializeCharacter(), but guard anyway
+        if (_character == null)
+        {
+            GD.PrintErr("[CharacterCreationPanel] OnStartPressed: _character is null — cannot start");
+            return;
+        }
+
         // Ensure name is captured from input field (in case TextChanged didn't fire)
         if (_nameInput != null)
             _character.FirstName = _nameInput.Text;

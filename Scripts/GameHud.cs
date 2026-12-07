@@ -123,6 +123,13 @@ public partial class GameHud : CanvasLayer
 		_topBarPanel.AddThemeConstantOverride("margin_top", 4);
 		_topBarPanel.AddThemeConstantOverride("margin_right", 8);
 		_topBarPanel.AddThemeConstantOverride("margin_left", 8);
+		// Fix: Explicitly set bottom anchor to prevent panel from expanding full screen
+		// TopWide anchors top/left/right but bottom defaults to 1.0 (full screen) - set to 0 with offset
+		_topBarPanel.AnchorBottom = 0.0f; // Anchor bottom to top as well
+		_topBarPanel.OffsetBottom = 60; // Fixed height ~60px
+		_topBarPanel.AddThemeConstantOverride("margin_top", 4);
+		_topBarPanel.AddThemeConstantOverride("margin_right", 8);
+		_topBarPanel.AddThemeConstantOverride("margin_left", 8);
 		// Style: dark semi-transparent bg, thin bottom border
 		var panelStyle = new StyleBoxFlat
 		{

@@ -82,7 +82,7 @@ public partial class CountryMiniCard : PanelContainer
 
     private void BuildUi()
     {
-        MouseFilter = Control.MouseFilterEnum.Stop; // içindeki X butonu tıklanabilsin
+        MouseFilter = Control.MouseFilterEnum.Ignore; // varsayılan: input bloklamaz
         SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
 
@@ -155,6 +155,9 @@ public partial class CountryMiniCard : PanelContainer
 
         UpdateRelationAndWar();
 
+        // Input bloklamayı etkinleştir (X butonu için)
+        MouseFilter = Control.MouseFilterEnum.Stop;
+
         // Açılış animasyonu: fade in — önceki fade'i öldür (yarış önleme)
         _fadeTween?.Kill();
         _fadeTween = UITheme.FadeIn(this, 0.12f);
@@ -217,6 +220,10 @@ public partial class CountryMiniCard : PanelContainer
     {
         // Kapanış animasyonu: fade out, bitince gizle — önceki fade'i öldür
         _fadeTween?.Kill();
-        _fadeTween = UITheme.FadeOut(this, 0.08f, () => Hide());
+        _fadeTween = UITheme.FadeOut(this, 0.08f, () =>
+        {
+            Hide();
+            MouseFilter = Control.MouseFilterEnum.Ignore; // gizlenince input bloklamayı devre dışı bırak
+        });
     }
 }

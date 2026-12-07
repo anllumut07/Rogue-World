@@ -578,8 +578,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				select_province(0)
 			KEY_F:
-			if selected_id > 0:
-				focus_province(selected_id)
+				if selected_id > 0:
+					focus_province(selected_id)
 
 
 func set_map_mode(mode: int) -> void:

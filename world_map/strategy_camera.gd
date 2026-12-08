@@ -148,9 +148,10 @@ func _zoom_continuous(factor_per_sec: float, delta: float) -> void:
 func _clamp_target() -> void:
 	# Z (kuzey-güney) sınırla - zoom seviyesine göre dinamik hesapla
 	# Viewport'un harita sınırlarını aşmaması için target_pos.z'yi clamp'le
-	# KULLAN: distance (geçerli lerp edilen değer), target_distance DEĞİL
-	# Bu, _apply() ile tutarlılık sağlar ve odaklanma (F tuşu) sırasında salınımı önler
-	var t := clampf((distance - min_distance) / (max_distance - min_distance), 0.0, 1.0)
+	# KULLAN: target_distance (hedef zoom), distance DEĞİL
+	# target_pos hedeflenen pozisyondur, o yüzden hedef mesafeye (target_distance) göre clamp lenmeli
+	# Bu, odaklanma (F tuşu) sırasında salınımı önler
+	var t := clampf((target_distance - min_distance) / (max_distance - min_distance), 0.0, 1.0)
 	var pitch := deg_to_rad(lerpf(28.0, 76.0, pow(t, 0.7)))
 
 	# Dikey FOV yarım açısı (kamera.fov = 55.0)
@@ -158,9 +159,9 @@ func _clamp_target() -> void:
 
 	# Viewport üst/alt kenarlarının target_pos'z'ye göre world Z ofsetleri
 	# z_top_offset < 0 (kuzey), z_bottom_offset > 0 (güney)
-	# _apply() ile tutarlılık için distance kullan (target_distance DEĞİL)
-	var z_top_offset := distance * v / (v * cos(pitch) - sin(pitch))
-	var z_bottom_offset := distance * v / (v * cos(pitch) + sin(pitch))
+	# target_distance kullan çünkü target_pos hedef konumdur
+	var z_top_offset := target_distance * v / (v * cos(pitch) - sin(pitch))
+	var z_bottom_offset := target_distance * v / (v * cos(pitch) + sin(pitch))
 
 	# Valid texture covers lat -90 to +90 (full globe). Mesh is 3x taller (extends to poles with fade).
 	# bounds.y = mesh_h * 0.5 = world_size.y * 1.5

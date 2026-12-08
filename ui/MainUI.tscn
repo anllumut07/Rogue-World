@@ -5,8 +5,8 @@
 [ext_resource type="Script" path="res://ui/panels/DiplomacyPanel.gd" id="3_diplomacy"]
 [ext_resource type="Script" path="res://ui/panels/SettingsPanel.gd" id="4_settings"]
 [ext_resource type="Script" path="res://ui/Theme/UITheme.gd" id="5_theme"]
-[ext_resource type="Texture2D" path="res://ui/graphics/icons/diplomacy.svg" id="6_icon_diplomacy"]
-[ext_resource type="Texture2D" path="res://ui/graphics/icons/settings.svg" id="7_icon_settings"]
+[ext_resource type="Texture2D" path="res://ui/graphics/icons/diplomacy.png" id="6_icon_diplomacy"]
+[ext_resource type="Texture2D" path="res://ui/graphics/icons/settings.png" id="7_icon_settings"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1"]
 bg_color = Color(0.043, 0.063, 0.09, 1)
@@ -89,6 +89,7 @@ offset_left = 10.0
 offset_top = 10.0
 offset_right = 10.0
 offset_bottom = 10.0
+theme = SubResource("5_theme")
 
 [node name="LeftSection" type="HBoxContainer" parent="HUDLayer/HUD"]
 size_flags_horizontal = 1

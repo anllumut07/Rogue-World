@@ -33,15 +33,13 @@ public partial class Bootstrap : Node
         if (main_menu_scene != null)
         {
             var main_menu = main_menu_scene.Instantiate();
-            GetTree().Root.AddChild(main_menu);
+            AddChild(main_menu); // Add as child of Bootstrap so it's freed on scene change
             GD.Print("[Bootstrap] Main menu loaded successfully");
         }
         else
         {
             GD.PrintErr("[Bootstrap] Failed to load main_menu.tscn");
         }
-
-        // Free this bootstrap node
-        QueueFree();
+        // Bootstrap stays alive as scene root; freed when ChangeSceneToFile replaces the scene
     }
 }

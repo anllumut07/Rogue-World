@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Rogue World"
-run/main_scene="res://Scenes/main_menu.tscn"
+run/main_scene="res://Scenes/bootstrap.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -41,3 +41,4 @@ project/assembly_name="RogueWorld"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

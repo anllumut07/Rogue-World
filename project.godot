@@ -17,7 +17,6 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-GameManager="*res://Scripts/GameManager.cs"
 AgentRuntime="*res://addons/agent_bridge/runtime.gd"
 
 [display]

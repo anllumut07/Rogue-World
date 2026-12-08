@@ -158,8 +158,9 @@ func _clamp_target() -> void:
 
 	# Viewport üst/alt kenarlarının target_pos'z'ye göre world Z ofsetleri
 	# z_top_offset < 0 (kuzey), z_bottom_offset > 0 (güney)
-	var z_top_offset := target_distance * v / (v * cos(pitch) - sin(pitch))
-	var z_bottom_offset := target_distance * v / (v * cos(pitch) + sin(pitch))
+	# _apply() ile tutarlılık için distance kullan (target_distance DEĞİL)
+	var z_top_offset := distance * v / (v * cos(pitch) - sin(pitch))
+	var z_bottom_offset := distance * v / (v * cos(pitch) + sin(pitch))
 
 	# Valid texture covers lat -90 to +90 (full globe). Mesh is 3x taller (extends to poles with fade).
 	# bounds.y = mesh_h * 0.5 = world_size.y * 1.5

@@ -148,9 +148,9 @@ func _zoom_continuous(factor_per_sec: float, delta: float) -> void:
 func _clamp_target() -> void:
 	# Z (kuzey-güney) sınırla - zoom seviyesine göre dinamik hesapla
 	# Viewport'un harita sınırlarını aşmaması için target_pos.z'yi clamp'le
-	# KULLAN: target_distance (kararlı hedef), DEĞİL distance (lerp eden değer)
-	# distance lerp ederken clamp bounds değişirse salınım oluşur
-	var t := clampf((target_distance - min_distance) / (max_distance - min_distance), 0.0, 1.0)
+	# KULLAN: distance (geçerli lerp edilen değer), target_distance DEĞİL
+	# Bu, _apply() ile tutarlılık sağlar ve odaklanma (F tuşu) sırasında salınımı önler
+	var t := clampf((distance - min_distance) / (max_distance - min_distance), 0.0, 1.0)
 	var pitch := deg_to_rad(lerpf(28.0, 76.0, pow(t, 0.7)))
 
 	# Dikey FOV yarım açısı (kamera.fov = 55.0)

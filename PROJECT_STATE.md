@@ -105,6 +105,7 @@ C:\Proje\Rogue-World\
 - Civil war spread test (M50.3 step 24) has minor regression — isyan yayılımı çalışmıyor
 - ~~Map country clicking not working on macOS trackpad~~ **FIXED (2026-12-07):** Game root Control had `MouseFilter=Stop` consuming all clicks. Fixed by setting `MouseFilter=Ignore` in `Game.cs:_Ready()`. Added `--input-test` for automated verification.
 - **CharacterCreationPanel NullReferenceException** **FIXED (2026-12-07):** CountryDatabase boşken `_character` null kalıyordu; fallback ülke + defensive null check ile çözüldü.
+- **Camera Focus Shake (F key)** **FIXED (2026-12-08):** `_clamp_target()` in `world_map/strategy_camera.gd` was using `target_distance` (final zoom) for clamp bounds while `_apply()` uses `distance` (current interpolated zoom). During lerp transition after pressing F, this mismatch caused camera to be positioned at wrong height/pitch for clamped `target_pos.z`, resulting in visual shaking. Fix: Use `distance` in `_clamp_target` to match `_apply` behavior. Restores fix from commit 0a19341 that was reverted in d706725. All tests PASS.
 
 ## Current Focus: Gameplay Milestones Complete — Export/Deployment Preparation (S6.5)
 

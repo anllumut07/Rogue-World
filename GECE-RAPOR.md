@@ -1,4 +1,43 @@
-﻿# GECE-RAPOR — 2026-12-07 (gece-calisma dalı)
+﻿# GECE-RAPOR — 2026-12-08 (gece-calisma dalı)
+
+## Bug Fix: Camera Focus Shake (F key) — COMPLETE ✓
+
+### Sorun
+- F tuşuyla bir ülkeye odaklandığında (focus_on), kamerada görsel "shake" (titreme) oluyordu
+- Odaklanma sırasında kameranın Y ekseninde (pitch/height) yanlış pozisyonda render edilmesi
+
+### Kök Neden
+- `world_map/strategy_camera.gd` dosyasında `_clamp_target()` fonksiyonu `target_distance` (hedef zoom) kullanıyordu clamp bounds hesaplarken
+- Ancak `_apply()` fonksiyonu `distance` (mevcut interpolated zoom) kullanıyordu kamerayı pozisyonlandırmak için
+- F tuşuna basıldığında `target_distance` yeni değere (ör. 22.0) ayarlanıyor, ama `distance` hala eski değerden yavaşça yeni değere lerp ediliyordu
+- Bu mismatch sırasında: clamp bounds FINAL zoom için hesaplanıyordu, ama kamera ARADAKI zoom'da pozisyonlanıyordu → yanlış pitch/height → görsel shake
+
+### Çözüm
+- `_clamp_target()` fonksiyonunda `target_distance` yerine `distance` kullanıldı (commit 0a19341'deki fix geri getirildi, d706725'te revert edilmişti)
+- Hem pitch hesaplamasında hem de z_offset (z_top_offset, z_bottom_offset) hesaplamalarında `distance` kullanılıyor
+- Bu sayede `_clamp_target` ve `_apply` tutarlı davranıyor
+
+### Değişen Dosya
+- `world_map/strategy_camera.gd` — `_clamp_target()` fonksiyonu (satır 148-186)
+
+### Doğrulama
+- **Build:** 0 errors / 0 warnings ✓
+- **Tests:** Tüm kritik testler PASS ✓
+
+| Test | Sonuç |
+|---|---|
+| `--save-load-test --scenario=modern_world` | PASS ✓ (A == B) |
+| `--scenario-test` | PASS ✓ |
+| `--balance-test` | PASS ✓ |
+| `--occupation-test` | PASS ✓ |
+| `--civil-war-test` | PASS ✓ |
+| `--espionage-mission-test` | PASS ✓ |
+| `--recognition-test` | PASS ✓ |
+| `--soak-test` | PASS ✓ |
+
+---
+
+# GECE-RAPOR — 2026-12-07 (gece-calisma dalı)
 
 ## Bug Fix: CharacterCreationPanel NullReferenceException — COMPLETE ✓
 

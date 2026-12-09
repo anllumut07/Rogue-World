@@ -35,7 +35,7 @@ Also removed `QueueFree()` so Bootstrap stays alive as scene root until replaced
 | 2 | Graceful quit via `osascript quit` (after Test 1) | **NO** | N/A | **NO** | Process exited cleanly; osascript returned -128 but app closed; no new .ips |
 | 3 | SIGTERM (not tested — process already dead) | N/A | N/A | N/A | Not applicable; would only apply if graceful quit failed |
 
-**CLI Launch Crash (separate issue):** Running the executable directly from Terminal (`./Rogue World` or `dotnet run`) crashes ~3-5s after "[Bootstrap] Main menu loaded successfully" with `mutex lock failed: Invalid argument`. This is a Godot 4.7.2 mono macOS export issue: CLI launch lacks proper app bundle context (no NSApplication run loop integration), causing C#/C++ interop threading failure. **This does NOT occur when launched via `open` / double-click / Finder.**
+**CLI Launch Crash (separate issue):** Running the executable directly from Terminal (`./Rogue World` or `dotnet run`) crashes ~3-5s after "[Bootstrap] Main menu loaded successfully" with `mutex lock failed: Invalid argument`. **This does NOT occur when launched via `open` / double-click / Finder.**
 
 **Conclusion:** The "runtime crash" in HANDOFF.md was a **CLI launch artifact**, not a user-facing bug. The exported .app is usable when launched correctly. SIGTERM crash reports are "zorla kapatmada crash raporu oluşur" — not a runtime stability issue.
 

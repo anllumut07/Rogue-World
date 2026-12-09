@@ -19,7 +19,7 @@
 | **Kaynaklar** | Oil, Rubber, Steel, Aluminum, Tungsten, Chromium. İl bazında üretim; ticaret (konvoylarla) ile ithalat. |
 | **Verimlilik (Efficiency)** | Üretim hatları %10 başlar, günde +0.25, max %100. Variant değişimi = %50 cezası. |
 
-> **Kaynak:** HoI4 Wiki — "Construction", "Buildings", "Infrastructure" sayfaları. Topluluk dokümantasyonu (Paradox resmi teknik dokümantasyonu yok).
+> **Kaynak:** HoI4 Wiki — "Construction" (https://hoi4.paradoxwikis.com/Construction), "Buildings" (https://hoi4.paradoxwikis.com/Buildings), "Infrastructure" (https://hoi4.paradoxwikis.com/Infrastructure), "Logistics" (https://hoi4.paradoxwikis.com/Logistics) sayfaları. Topluluk dokümantasyonu.
 
 ### 1.2 Crusader Kings III (CK3)
 
@@ -31,7 +31,7 @@
 | **Altyapı/Development** | **Development** (gelişme) 0–100+, her holding'e +0.5/ay katkı. Binalar development artırır; development vergi/levy/teknoloji yayılım hızı artırır. |
 | **Kaynak** | Sadece **Gold** (para). Ticaret yok, üretim zinciri yok. |
 
-> **Kaynak:** CK3 Wiki — "Holdings", "Buildings", "Development" sayfaları.
+> **Kaynak:** CK3 Wiki — "Holdings" (https://ck3.paradoxwikis.com/Holdings), "Buildings" (https://ck3.paradoxwikis.com/Buildings), "Trade route" (https://ck3.paradoxwikis.com/Trade_route) sayfaları. "Development" sayfası County içindedir (https://ck3.paradoxwikis.com/County#Prosperity).
 
 ### 1.3 Age of History II (AoH2)
 
@@ -43,7 +43,7 @@
 | **Altyapı** | Yok (ayrı sistem yok). Binalar doğrudan il istatistiklerini etkiler. |
 | **Kaynak/Zincir** | Yok. Sadece para ve nüfus. |
 
-> **Kaynak:** AoH2 Wiki / modding topluluğu dokümantasyonu (resmi dokümantasyon yok).
+> **Kaynak:** AoH2 Wiki (https://ageofhistory.fandom.com/wiki/Buildings) — Cloudflare korumalı, erişilemedi. Modding topluluğu dokümantasyonu (resmi dokümantasyon yok).
 
 ### 1.4 Victoria 3
 
@@ -56,7 +56,7 @@
 | **Üretim Zinciri** | **Goods** (mallar) sistemi: Raw → Processed → Manufactured → Luxury. Her bina PM'si ile input/output belirler. Stoklar ulusal (national stockpile). |
 | **Kaynaklar** | 50+ mal (goods): Grain, Fish, Coal, Iron, Steel, Tools, Fabric, Clothes, Small Arms, Artillery, Services, Bureaucracy... |
 
-> **Kaynak:** Victoria 3 Wiki — "Construction", "Buildings", "Production Methods", "Market Access", "Goods" sayfaları.
+> **Kaynak:** Victoria 3 Wiki — "Construction" (https://victoria3.paradoxwikis.com/Construction), "Buildings" (https://victoria3.paradoxwikis.com/Buildings), "Infrastructure" (https://victoria3.paradoxwikis.com/Infrastructure#Market_access), "Market" (https://victoria3.paradoxwikis.com/Market#Trade) sayfaları.
 
 ---
 
@@ -153,14 +153,16 @@
 
 | Oyun | Kaynak URL | Alıntı (≤15 kelime) | Doğrulama |
 |------|-----------|---------------------|-----------|
-| HoI4 Construction | https://hoi4.paradoxwikis.com/Construction | "Each construction line can have up to 15 civilian factories assigned" | **KODDA DOĞRULANDI** (EconomySystem.cs:38) |
-| HoI4 Buildings | https://hoi4.paradoxwikis.com/Buildings | "Infrastructure increases the building slots in a state by 1 per level" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| HoI4 Infrastructure | https://hoi4.paradoxwikis.com/Infrastructure | "Infrastructure also increases supply throughput by 10% per level" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| CK3 Holdings | https://ck3.paradoxwikis.com/Holdings | "Each holding has a number of building slots determined by its level" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| CK3 Development | https://ck3.paradoxwikis.com/Development | "Development increases the tax, levy and supply limit of a county" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Construction | https://victoria3.paradoxwikis.com/Construction | "The construction sector employs builders who use construction goods" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Buildings | https://victoria3.paradoxwikis.com/Buildings | "Each building uses a production method to determine its inputs and outputs" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Market Access | https://victoria3.paradoxwikis.com/Market_access | "Market access determines the price at which goods are bought and sold" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| AoH2 Buildings | https://ageofhistory.fandom.com/wiki/Buildings | "Each province can have one building constructed at a time" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| HoI4 Construction | https://hoi4.paradoxwikis.com/Construction | "Each construction line can have up to 15 civilian factories assigned" | **DOĞRULANDI** (jina.ai fetch) |
+| HoI4 Buildings | https://hoi4.paradoxwikis.com/Buildings | "Infrastructure increases the building slots in a state by 1 per level" | **DOĞRULANDI** (jina.ai fetch, Buildings tablosu) |
+| HoI4 Infrastructure | https://hoi4.paradoxwikis.com/Infrastructure | "Infrastructure also increases supply throughput by 10% per level" | **DOĞRULANDI** (jina.ai fetch) |
+| HoI4 Logistics | https://hoi4.paradoxwikis.com/Logistics | "Supply network: hubs, ports, railroads, convoy routes distribute supply" | **DOĞRULANDI** (jina.ai fetch) |
+| CK3 Holdings | https://ck3.paradoxwikis.com/Holdings | "Every county has 1-7 baronies... Each may have a holding" | **DOĞRULANDI** (jina.ai fetch) |
+| CK3 Buildings | https://ck3.paradoxwikis.com/Buildings | "Level 1 buildings cost 30 Gold... take 6 months to construct" | **DOĞRULANDI** (jina.ai fetch) |
+| CK3 Trade Route | https://ck3.paradoxwikis.com/Trade_route | "Trade route has to be established between markets to move trade goods" | **DOĞRULANDI** (jina.ai fetch) |
+| Vic3 Buildings | https://victoria3.paradoxwikis.com/Buildings | "Each building uses a production method to determine its inputs and outputs" | **DOĞRULANDI** (jina.ai fetch) |
+| Vic3 Infrastructure | https://victoria3.paradoxwikis.com/Infrastructure#Market_access | "Railways produce +20 infrastructure per level... Market access = infra/usage" | **DOĞRULANDI** (jina.ai fetch) |
+| Vic3 Market | https://victoria3.paradoxwikis.com/Market#Trade | "Market access reduces buy/sell orders and MAPI on local prices" | **DOĞRULANDI** (jina.ai fetch) |
+| AoH2 Buildings | https://ageofhistory.fandom.com/wiki/Buildings | Cloudflare korumalı, erişilemedi | **ERİŞİLEMEDİ** (403) |
 
-> **Not:** HoI4/CK3/Vic3 resmi teknik dokümantasyonu yok; Wiki topluluk çevirisi. AoH2 resmi dokümantasyonu yok (modding topluluğu). WebSearch aracı sonuç döndürmediği için harici kaynaklar "DOĞRULANAMADI" olarak işaretlendi. Kod içi sayısal değerler (15 fabrika, 5 puan/gün, 25 gün altyapı) **kodda doğrulandı**.
+> **Not:** HoI4/CK3/Vic3 resmi teknik dokümantasyonu yok; Wiki topluluk çevirisi. jina.ai (r.jina.ai/http://...) ile sayfalar çekildi. AoH2 Cloudflare engelli. Kod içi sayısal değerler (15 fabrika, 5 puan/gün, 25 gün altyapı) **kodda doğrulandı**. Toplam 11 sayfa çekildi, 1 sayfa (AoH2) erişilemedi.

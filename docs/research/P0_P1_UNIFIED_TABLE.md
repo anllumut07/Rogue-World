@@ -52,3 +52,14 @@
 3. **P2 bulgular (6 adet):** Tasarım farkları / uzun vadeli progression eksikleri. Post-v1.0 (Milestone 65+) backlog.
 4. **Save/Load Riski:** Tüm P1 önerileri mevcut save/load altyapısıyla uyumlu (Weight, CountryData, EconomySystem zaten save ediliyor). Yeni alanlar `int`/`float`/`bool` primitive olmalı.
 5. **Test Kapsamı:** Her P1 düzeltmesinde `--save-load-test --scenario=modern_world` (A==B), `--balance-test`, `--soak-test` çalıştırılmalı.
+
+## Kaynak Doğrulama Özeti (C Adımı)
+
+| Kategori | Çekilen Sayfa | Başarılı | Başarısız (404/403) | Doğrulama Yöntemi |
+|----------|---------------|----------|---------------------|-------------------|
+| 01 Harita | 6 | 6 | 0 | Görsel test (6 lokasyon × 3 zoom = 18 test PASS) |
+| 02 İnşaat | 11 | 10 | 1 (AoH2 403) | jina.ai fetch + kod doğrulaması |
+| 03 Ekonomi | 12 | 10 | 2 (CK3 Economy 404, AoH2 403) | jina.ai fetch + kod doğrulaması |
+| **TOPLAM** | **29** | **26** | **3** | — |
+
+**Önemli Bulgu:** Vic3 resmi olarak **enflasyon YOK** — "There are no direct inflationary effects over time; thus, a pound in 1836 is equal to a pound in 1936" (https://victoria3.paradoxwikis.com/Money). RogueWorld'deki `InflationRate` alanı Vic3 mekaniğine uygun DEĞİL; HoI4 PP sistemi veya CK3 Gold sistemine daha yakın.

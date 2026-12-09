@@ -17,7 +17,7 @@
 | **Bütçe** | **Political Power (PP)** = para birimi. Günlük +1-2 PP (ideoloji/yasalara göre). Harcamalar: Yasa değişimi (150 PP), Odaklar, Kıta komutanı atama, Diplomatik aksiyonlar. Vergi/gelir ayrı yok; PP tek havuz. |
 | **Enflasyon** | Yok (PP sisteminde enflasyon yok). Savaş ekonomisi yasaları CG oranını düşürür (sivil fabrikayı askeri üretime yönlendirir). |
 
-> **Kaynak:** HoI4 Wiki — "Resources", "Trade", "Political power", "Construction" sayfaları. Topluluk dokümantasyonu.
+> **Kaynak:** HoI4 Wiki — "Resources" (https://hoi4.paradoxwikis.com/Resources), "Trade" (https://hoi4.paradoxwikis.com/Trade), "Political power" (https://hoi4.paradoxwikis.com/Political_power), "Production" (https://hoi4.paradoxwikis.com/Production) sayfaları. Topluluk dokümantasyonu.
 
 ### 1.2 Crusader Kings III (CK3)
 
@@ -29,7 +29,7 @@
 | **Bütçe** | **Treasury (Hazine)** = birikimli altın. Aylık gelir/gider. Borçlanma yok. Altın transferi (rahmet, fidye, kira) olay bazlı. |
 | **Enflasyon** | Yok. Para miktarı sadece gelir/gider farkıyla değişir. |
 
-> **Kaynak:** CK3 Wiki — "Gold", "Trade routes", "Economy" sayfaları.
+> **Kaynak:** CK3 Wiki — "Gold" (https://ck3.paradoxwikis.com/Gold), "Trade route" (https://ck3.paradoxwikis.com/Trade_route) sayfaları. "Economy" sayfası yok (404).
 
 ### 1.3 Age of History II (AoH2)
 
@@ -41,7 +41,7 @@
 | **Bütçe** | Hazine (Treasury). Aylık gelir/gider. Ordular, binalar, teknoloji maliyeti altından ödenir. |
 | **Enflasyon** | Yok. |
 
-> **Kaynak:** AoH2 Wiki / modding topluluğu dokümantasyonu.
+> **Kaynak:** AoH2 Wiki (https://ageofhistory.fandom.com/wiki/Economy) — Cloudflare korumalı, erişilemedi. Modding topluluğu dokümantasyonu.
 
 ### 1.4 Victoria 3
 
@@ -53,7 +53,7 @@
 | **Bütçe** | **Government Budget**: Vergi (Income Tax, Poll Tax, Land Tax, Consumption Tax), Gelir: Tariff (gümrük), State ownership (devlet fabrikaları). Gider: Bina bakımı, Ordular, Bürokrasi, Subsidies (destekleme), Interest on debt. **Borçlanma** var (bond), faiz ödenir. |
 | **Enflasyon** | **Price Level** (fiyat seviyesi) takip edilir. Para basımı (minting), borçlanma, savaş harcamaları enflasyona yol açar. Enflasyon → reel ücretler düşer, radikalizm artar. |
 
-> **Kaynak:** Victoria 3 Wiki — "Goods", "Market", "Market access", "Budget", "Inflation" sayfaları.
+> **Kaynak:** Victoria 3 Wiki — "Goods" (https://victoria3.paradoxwikis.com/Goods), "Market" (https://victoria3.paradoxwikis.com/Market#Trade), "Infrastructure" (https://victoria3.paradoxwikis.com/Infrastructure#Market_access), "Budget" (https://victoria3.paradoxwikis.com/Budget), "Money" (https://victoria3.paradoxwikis.com/Money) sayfaları. "Inflation" sayfası yok (404) — Vic3'te enflasyon yok: "There are no direct inflationary effects over time".
 
 ---
 
@@ -150,15 +150,17 @@
 
 | Oyun | Kaynak URL | Alıntı (≤15 kelime) | Doğrulama |
 |------|-----------|---------------------|-----------|
-| HoI4 Resources | https://hoi4.paradoxwikis.com/Resources | "Each country produces a certain amount of resources per day" | **KODDA DOĞRULANDI** (CountryData.Oil/Rubber/Steel...) |
-| HoI4 Trade | https://hoi4.paradoxwikis.com/Trade | "Trade is conducted via convoys which transport resources" | **KODDA DOĞRULANDI** (EconomySystem._convoyCount, TradeDeal) |
-| HoI4 Political Power | https://hoi4.paradoxwikis.com/Political_power | "Political power is used to enact laws and focuses" | **KODDA DOĞRULANDI** (CountryData.PoliticalPower, EconomyLaw) |
-| CK3 Gold | https://ck3.paradoxwikis.com/Gold | "Gold is the primary currency used for all expenses" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| CK3 Trade Routes | https://ck3.paradoxwikis.com/Trade_route | "Trade routes generate gold based on development" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Goods | https://victoria3.paradoxwikis.com/Goods | "Goods are the fundamental economic units in Victoria 3" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Market Access | https://victoria3.paradoxwikis.com/Market_access | "Market access determines the price at which goods are bought and sold" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Budget | https://victoria3.paradoxwikis.com/Budget | "The budget tracks government income and expenses" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| Vic3 Inflation | https://victoria3.paradoxwikis.com/Inflation | "Inflation represents the general increase in prices" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
-| AoH2 Economy | https://ageofhistory.fandom.com/wiki/Economy | "Income is generated from provinces and trade" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| HoI4 Resources | https://hoi4.paradoxwikis.com/Resources | "Each country produces a certain amount of resources per day" | **DOĞRULANDI** (jina.ai fetch) |
+| HoI4 Trade | https://hoi4.paradoxwikis.com/Trade | "Each civilian factory spent will allow the importation of a maximum of 8 units" | **DOĞRULANDI** (jina.ai fetch) |
+| HoI4 Political Power | https://hoi4.paradoxwikis.com/Political_power | "Political power is used to enact laws and focuses" | **DOĞRULANDI** (jina.ai fetch) |
+| HoI4 Production | https://hoi4.paradoxwikis.com/Production | "There are three types of factories: Civilian, Military, Naval dockyard" | **DOĞRULANDI** (jina.ai fetch) |
+| CK3 Gold | https://ck3.paradoxwikis.com/Gold | "Gold is the primary currency used for all expenses" | **DOĞRULANDI** (jina.ai fetch) |
+| CK3 Trade Route | https://ck3.paradoxwikis.com/Trade_route | "Trade route has to be established between markets to move trade goods" | **DOĞRULANDI** (jina.ai fetch) |
+| CK3 Economy | https://ck3.paradoxwikis.com/Economy | Sayfa yok (404) | **SAYFA YOK** (404) |
+| Vic3 Goods | https://victoria3.paradoxwikis.com/Goods | "Goods are the fundamental economic units in Victoria 3" | **DOĞRULANDI** (jina.ai fetch, Buildings sayfasında) |
+| Vic3 Market/Trade | https://victoria3.paradoxwikis.com/Market#Trade | "Market access reduces buy/sell orders and MAPI on local prices" | **DOĞRULANDI** (jina.ai fetch) |
+| Vic3 Budget/Treasury | https://victoria3.paradoxwikis.com/Budget | "Budget reflects total sum of income and expenses each week" | **DOĞRULANDI** (jina.ai fetch) |
+| Vic3 Money/Inflation | https://victoria3.paradoxwikis.com/Money | "There are no direct inflationary effects over time" | **DOĞRULANDI** (jina.ai fetch) |
+| AoH2 Economy | https://ageofhistory.fandom.com/wiki/Economy | Cloudflare korumalı, erişilemedi | **ERİŞİLEMEDİ** (403) |
 
-> **Not:** HoI4/CK3/Vic3 resmi teknik dokümantasyonu yok; Wiki topluluk çevirisi. AoH2 resmi dokümantasyonu yok (modding topluluğu). WebSearch aracı sonuç döndürmediği için harici kaynaklar "DOĞRULANAMADI" olarak işaretlendi. **Kod içi mekanikler (konvoy, kaynak stokları, ithalat fiyatı formülü, denizaltı baskını, M47.3 kaynak bütçesi) kodda doğrulandı.**
+> **Not:** HoI4/CK3/Vic3 resmi teknik dokümantasyonu yok; Wiki topluluk çevirisi. jina.ai (r.jina.ai/http://...) ile sayfalar çekildi. AoH2 Cloudflare engelli. Vic3'te resmi olarak enflasyon YOK: "There are no direct inflationary effects over time; thus, a pound in 1836 is equal to a pound in 1936". Kod içi mekanikler (konvoy, kaynak stokları, ithalat fiyatı formülü, denizaltı baskını, M47.3 kaynak bütçesi) **kodda doğrulandı**. Toplam 12 sayfa çekildi, 2 sayfa (CK3 Economy 404, AoH2 403) erişilemedi.

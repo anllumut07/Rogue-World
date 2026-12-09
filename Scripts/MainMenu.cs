@@ -60,6 +60,14 @@ public partial class MainMenu : Control
             GD.Print($"[Test] Args: [{string.Join(", ", args)}]");
             CallDeferred(nameof(AutoStartForV5Shot));
         }
+
+        // Test kancası: --shot-out=... --shot-after=... --cam=... → Otomatik oyun başlat ve harita ekran görüntüsü al
+        if (System.Array.Exists(args, a => a.StartsWith("--shot-out=") || a.StartsWith("--shot-after=") || a.StartsWith("--cam=")))
+        {
+            GD.Print("[Test] --shot-out/--shot-after/--cam: Otomatik oyun başlatılıyor...");
+            GD.Print($"[Test] Args: [{string.Join(", ", args)}]");
+            CallDeferred(nameof(AutoStartForScreenshot));
+        }
     }
 
     private async void AutoStartForV5Shot()
@@ -82,6 +90,27 @@ public partial class MainMenu : Control
 
         // Change to game scene
         GD.Print("[MainMenu] Auto-starting game scene for v5-shot...");
+        GetTree().ChangeSceneToFile("res://Scenes/game.tscn");
+    }
+
+    private async void AutoStartForScreenshot()
+    {
+        // Wait a frame for main menu to be fully ready
+        await ToSignal(GetTree(), "process_frame");
+
+        GD.Print("[MainMenu] AutoStartForScreenshot: Setting active scenario (skipping full init)...");
+        // Set active scenario
+        if (!ScenarioSystem.SetActive("modern_world"))
+        {
+            GD.PrintErr("[MainMenu] Failed to set modern_world scenario for screenshot");
+            return;
+        }
+
+        // SKIP ResetForNewGame() - this is what causes the full 203-country initialization
+        // The Game scene will handle minimal init for screenshot
+
+        // Change to game scene
+        GD.Print("[MainMenu] Auto-starting game scene for screenshot...");
         GetTree().ChangeSceneToFile("res://Scenes/game.tscn");
     }
 

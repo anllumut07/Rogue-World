@@ -3,7 +3,7 @@
 | # | Kategori | Dosya | Durum | Özet |
 |---|----------|-------|-------|------|
 | 01 | **Harita** | `01_harita.md` | ✅ **Tamamlandı + Doğrulandı** | Projeksiyon, çözünürlük, province/heightmap boyutları, yükseklik ölçeği, UV mapping, shader uniform uyuşmazlıkları, mesh 3× yükseklik sorunu, tıklama tespiti, LOD eksikliği. **P0-1: YANLIŞ ALARM (runtime override çalışıyor)**, **P0-2: DOĞRULANDI — görsel test 6/6 PASS (kutup artefaktı YOK, sınırlar yerinde, hover doğru)**, Province ID: **DOĞRULANDI** |
-| 02 | İnşaat ve Altyapı | `02_insaaat_altyapi.md` | ⏳ Bekliyor | — |
+| 02 | **İnşaat ve Altyapı** | `02_insaat_altyapi.md` | ✅ **Tamamlandı** | Bina slotları (HoI4 12+6, CK3 1–4, Vic3 ürün başına), inşaat kuyruğu (HoI4 15 fabrika/çizgi, Vic3 Construction Sector), fabrika türleri (3+1), kaynak zinciri (6 ham vs 50+ mal), altyapı/supply/market access, il devri ekonomisi (M47.2 Weight kal-artık). **P0: Altyapı binası etkisiz (TODO M7), il slot limiti yok**, P1: Market Access/Upgrade/Development eksik, P2: Synthetic/Nuclear, Vic3 Construction Sector |
 | 03 | Ekonomi ve Ticaret | `03_ekonomi_ticaret.md` | ⏳ Bekliyor | — |
 | 04 | Askeri | `04_askeri.md` | ⏳ Bekliyor | — |
 | 05 | Savaş | `05_savas.md` | ⏳ Bekliyor | — |

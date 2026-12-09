@@ -97,4 +97,32 @@ Also removed `QueueFree()` so Bootstrap stays alive as scene root until replaced
 - P0-1/P0-2: **NO** — runtime overrides work correctly
 - Shader defaults update: **OPTIONAL CLEANUP** (editor preview only, low risk)
 
-**Next:** Category 02 (İnşaat ve Altyapı) — waiting for "devam".
+### Category 02: İnşaat ve Altyapı — ✅ COMPLETED (2026-12-09)
+**Output:** `docs/research/02_insaat_altyapi.md` (detailed comparison + 8 düzeltme önerisi)
+**Index:** `docs/research/INDEX.md` updated
+
+**Key Findings:**
+| Oyun | Bina Slotı | İnşaat Kuyruğu | Fabrika Türleri | Kaynak Zinciri | Altyapı/Market Access | İl Devri Ekonomisi |
+|------|------------|----------------|-----------------|----------------|----------------------|-------------------|
+| HoI4 | İl: 12+6 (inf) | Merkezi, 15 fabrika/çizgi | 3 (Civ/Mil/Dock) + Synthetic | 6 ham, konvoy ticaret | Infrastructure: slot+supply+speed | State transfer: binalar gider |
+| CK3 | Holding: 1–4 | Holding başına 1, seri | Yok (holding bazlı) | Sadece Gold | Development → supply limit | Holding transfer: binalar gider |
+| AoH2 | İl: ~1 | İl başına 1, paralel | Workshop/Farm... | Sadece Gold | Yok | Province transfer: binalar gider |
+| Vic3 | State: ürün başına slot | Construction Sector (işçi/alet) | 50+ bina (her biri fabrika) | 50+ mal, PM, Market Access | Railway/Port = Market Access % | State transfer: slot gider |
+| **RogueWorld** | **YOK (merkezi fabrika)** | **HoI4 birebir (15 fabrika, 5 puan/gün)** | **3 (Civ/Mil/Dock) + Convoy** | **6 ham, il bazlı dağıtım, otomatik ticaret** | **YOK (Infrastructure TODO, Supply bağlantısı yok)** | **M47.2: Weight kal-artık (güçlü)** |
+
+**P0 Kritikal Bulgular:**
+1. **Altyapı binası (Infrastructure) etkisiz** — `EconomySystem.cs:298` `/* TODO M7 */` — inşaat yapılır ama hiçbir etkisi yok (slot, supply, hız).
+2. **İl bazında bina slotı limiti yok** — Bir ilde sınırsız fabrika kurulabilir; coğrafya/strateji anlamı yok.
+
+**P1 Önemli Eksikler:**
+- Market Access (Vic3 Railway/Port) yok → ticaret mesafe/altyapıdan bağımsız
+- Building Upgrade/Seviye sistemi yok → uzun vadeli progression boşluğu
+- Development/Gelişme skoru (CK3) yok → il potansiyeli statik
+
+**P2 İlerleme:**
+- Synthetic Refinery / Nuclear Reactor (HoI4 ek binalar)
+- Vic3 Construction Sector (builder + tools kapasitesi)
+
+**Düzeltme Önerileri (8 adet):** C1–C8 tablosu (P0: C1, C2; P1: C3, C4; P2: C5–C8). Save/Load uyumlu: ProvinceEconomySystem.Weight zaten save ediliyor, yeni alanlar DTO'ya eklenirse otomatik çalışır.
+
+**Next:** Category 03 (Ekonomi ve Ticaret) — waiting for "devam".

@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 
 // Oyun sahnesinin kökü: world_map.gd (3D Node3D) + HUD + CountryInfoPanel + MiniMapPanel
 public partial class Game : Control
@@ -19,9 +20,22 @@ public partial class Game : Control
 	{
 		GD.Print("[Game] _Ready() started!");
 
+		// Check for dev screenshot flags: --shot-out=/path --shot-after=N --cam=lat,lon,zoom
+		// Use GetCmdlineUserArgs() which returns user args (after -- separator)
+		var args = OS.GetCmdlineUserArgs();
+		var shotOutIdx = System.Array.FindIndex(args, a => a.StartsWith("--shot-out="));
+		var shotAfterIdx = System.Array.FindIndex(args, a => a.StartsWith("--shot-after="));
+		var camIdx = System.Array.FindIndex(args, a => a.StartsWith("--cam="));
+
+		if (shotOutIdx >= 0 || shotAfterIdx >= 0 || camIdx >= 0)
+		{
+			GD.Print("[Game] Dev screenshot mode detected - fast path initialization");
+			InitializeForScreenshot(args, shotOutIdx, shotAfterIdx, camIdx);
+			return;
+		}
+
 		// Check for --v5-shot flag for automated screenshot capture (legacy, ignore)
-		var userArgs = OS.GetCmdlineUserArgs();
-		GD.Print($"[Game] User args: [{string.Join(", ", userArgs)}]");
+		GD.Print($"[Game] User args: [{string.Join(", ", args)}]");
 
 		// M12: Ana menüden LOAD seçildiyse — pending slot'u yükle.
 		_isNewGame = SaveSystem.PendingLoadSlot < 0; // M24.1: yeni oyun mu?
@@ -70,6 +84,125 @@ public partial class Game : Control
 	{
 		if (!GameManager.IsAvailable) return;
 		GameManager.Instance.DayChanged -= OnDayChangedForDebug;
+	}
+
+	private async void InitializeForScreenshot(string[] args, int shotOutIdx, int shotAfterIdx, int camIdx)
+	{
+		GD.Print("[Game] Initializing for screenshot capture...");
+
+		string shotOutDir = "/tmp/shots";
+		double shotAfterSeconds = 8.0;
+		Vector3 camTargetLatLonZoom = new Vector3(0, 0, 1);
+
+		if (shotOutIdx >= 0)
+			shotOutDir = args[shotOutIdx].Substring("--shot-out=".Length);
+		if (shotAfterIdx >= 0)
+			double.TryParse(args[shotAfterIdx].Substring("--shot-after=".Length), out shotAfterSeconds);
+		if (camIdx >= 0)
+		{
+			var parts = args[camIdx].Substring("--cam=".Length).Split(',');
+			if (parts.Length >= 3 &&
+				double.TryParse(parts[0], out var lat) &&
+				double.TryParse(parts[1], out var lon) &&
+				double.TryParse(parts[2], out var zoom))
+			{
+				camTargetLatLonZoom = new Vector3((float)lat, (float)lon, (float)zoom);
+			}
+		}
+
+		// Ensure output directory exists
+		DirAccess.MakeDirRecursiveAbsolute(shotOutDir);
+
+		// Create world_map (3D Node3D) as the main map - minimal init
+		_worldMap = GD.Load<PackedScene>("res://world_map/world_map.tscn").Instantiate<Node3D>();
+		_worldMap.Name = "WorldMap";
+		AddChild(_worldMap);
+
+		// Wait for world_map to signal it's ready (map_ready signal)
+		var mapReadyTcs = new System.Threading.Tasks.TaskCompletionSource<bool>();
+		Callable mapReadyCallable = new Callable(this, nameof(OnMapReadyForScreenshot));
+		_worldMap.Connect("map_ready", mapReadyCallable);
+
+		// Store the camera target for the callback
+		_screenshotCamTarget = camTargetLatLonZoom;
+		_screenshotShotAfterSeconds = shotAfterSeconds;
+		_screenshotShotOutDir = shotOutDir;
+		_screenshotTcs = mapReadyTcs;
+
+		// Wait for map_ready signal
+		await mapReadyTcs.Task;
+
+		// Clean up
+		_worldMap.Disconnect("map_ready", mapReadyCallable);
+	}
+
+	private Vector3 _screenshotCamTarget;
+	private double _screenshotShotAfterSeconds;
+	private string _screenshotShotOutDir;
+	private System.Threading.Tasks.TaskCompletionSource<bool> _screenshotTcs;
+
+	private void OnMapReadyForScreenshot()
+	{
+		GD.Print("[Game] map_ready received for screenshot, positioning camera...");
+
+		// Position camera at target lat/lon
+		PositionCameraAtLatLon(_worldMap, _screenshotCamTarget.X, _screenshotCamTarget.Y, _screenshotCamTarget.Z);
+
+		// Wait for shot-after delay + frames for rendering
+		GetTree().CreateTimer(_screenshotShotAfterSeconds).Timeout += OnScreenshotTimerTimeout;
+	}
+	private void TakeScreenshotAndQuit()
+	{
+		// Take screenshot - in headless mode, we need to render the viewport first
+		var viewport = GetViewport();
+
+		// Try to get the render target texture
+		var texture = viewport.GetTexture();
+		Image img = null;
+
+		if (texture != null)
+		{
+			img = texture.GetImage();
+		}
+
+		// If texture is null or image is empty, wait more frames
+		if (img == null || img.IsEmpty())
+		{
+			GD.PrintErr("[Game] Viewport texture not ready!");
+			GetTree().Quit();
+			return;
+		}
+
+		var timeStr = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+		var camLat = _screenshotCamTarget.X;
+		var camLon = _screenshotCamTarget.Y;
+		var locName = GetLocationName(camLat, camLon);
+		var filename = $"{timeStr}_{locName}_lat{camLat:F2}_lon{camLon:F2}_zoom{_screenshotCamTarget.Z:F2}.png";
+		var filepath = System.IO.Path.Combine(_screenshotShotOutDir, filename);
+
+		var error = img.SavePng(filepath);
+		if (error == Error.Ok)
+		{
+			GD.Print($"[Game] Screenshot saved: {filepath}");
+		}
+		else
+		{
+			GD.PrintErr($"[Game] Failed to save screenshot: {error}");
+		}
+
+		GetTree().Quit();
+	}
+
+	private async void OnScreenshotTimerTimeout()
+	{
+		// Wait multiple frames for rendering to complete (headless needs more time)
+		GD.Print("[Game] Waiting for render frames...");
+		for (int i = 0; i < 15; i++)
+		{
+			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+			GD.Print($"[Game] Render frame {i + 1}/15");
+		}
+		TakeScreenshotAndQuit();
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
@@ -359,6 +492,62 @@ public partial class Game : Control
 				GD.Print($"[ScreenshotTest] SONUÇ: FAIL ✗");
 			}
 			GetTree().Quit(0);
-		};
+	};
+	}
+	private void PositionCameraAtLatLon(Node3D worldMap, float lat, float lon, float zoom)
+	{
+		// WorldMap has a Camera3D child - find it
+		var camera = worldMap.GetNodeOrNull<Camera3D>("Camera3D") ?? worldMap.GetNodeOrNull<Camera3D>("../Camera3D");
+		if (camera == null)
+		{
+			// Try to find camera in the scene tree
+			camera = GetViewport().GetCamera3D();
+		}
+
+		if (camera == null)
+		{
+			GD.PrintErr("[Game] Camera3D not found for screenshot!");
+			return;
+		}
+
+		// Convert lat/lon to world position using WorldMap's coordinate system
+		// world_map.gd uses: X = longitude, Z = latitude (in world units)
+		// units_per_degree = 0.6, world_size = (216, 108)
+		const float unitsPerDegree = 0.6f;
+
+		float worldX = lon * unitsPerDegree;
+		float worldZ = -lat * unitsPerDegree; // Negative because lat: North=+, world Z: North=-
+
+		// Camera distance based on zoom (zoom 1.0 = default distance ~90)
+		float baseDistance = 90.0f;
+		float distance = baseDistance / zoom;
+
+		// Position camera above the point
+		camera.GlobalPosition = new Vector3(worldX, distance, worldZ);
+
+		// Handle pole case: at lat=90 or -90, look vector is parallel to up vector
+		// Use a different up vector to avoid colinear error
+		Vector3 upVector = Vector3.Up;
+		if (Math.Abs(lat) > 89.0f)
+		{
+			// Near poles, use a different up vector (e.g., along X axis)
+			upVector = new Vector3(1, 0, 0);
+		}
+
+		camera.LookAt(new Vector3(worldX, 0, worldZ), upVector);
+
+		GD.Print($"[Game] Camera positioned at world=({worldX:F1}, {distance:F1}, {worldZ:F1}) for lat={lat}, lon={lon}, zoom={zoom}");
+	}
+
+	private string GetLocationName(float lat, float lon)
+	{
+	// Known test locations
+	if (lat > 80) return "north_pole";
+	if (lat < -80) return "south_pole";
+	if (Math.Abs(lat) < 5 && lon > 10 && lon < 50) return "equator_africa";
+	if (lat > -25 && lat < -10 && lon > 40 && lon < 55) return "madagascar";
+	if (lat > 35 && lat < 45 && lon > 25 && lon < 45) return "turkey";
+	if (lat > -20 && lat < -10 && lon > -60 && lon < -40) return "brazil";
+	return $"lat{lat:F0}_lon{lon:F0}";
 	}
 }

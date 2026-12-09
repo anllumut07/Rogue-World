@@ -19,6 +19,7 @@ public partial class Bootstrap : Node
 
         // Force C# assembly to load and register singletons
         InitializeSingletons();
+        GD.Print("[Bootstrap] Singletons initialized");
 
         GD.Print("[Bootstrap] C# singletons initialized, waiting a frame...");
 

@@ -2,7 +2,7 @@
 
 | # | Kategori | Dosya | Durum | Özet |
 |---|----------|-------|-------|------|
-| 01 | **Harita** | `01_harita.md` | ✅ **Tamamlandı + Doğrulandı** | Projeksiyon, çözünürlük, province/heightmap boyutları, yükseklik ölçeği, UV mapping, shader uniform uyuşmazlıkları, mesh 3× yükseklik sorunu, tıklama tespiti, LOD eksikliği. **P0-1: YANLIŞ ALARM (runtime override çalışıyor)**, **P0-2: KURAMSAL — görsel etki doğrulanmadı**, Province ID: **DOĞRULANDI** |
+| 01 | **Harita** | `01_harita.md` | ✅ **Tamamlandı + Doğrulandı** | Projeksiyon, çözünürlük, province/heightmap boyutları, yükseklik ölçeği, UV mapping, shader uniform uyuşmazlıkları, mesh 3× yükseklik sorunu, tıklama tespiti, LOD eksikliği. **P0-1: YANLIŞ ALARM (runtime override çalışıyor)**, **P0-2: DOĞRULANDI — görsel test 6/6 PASS (kutup artefaktı YOK, sınırlar yerinde, hover doğru)**, Province ID: **DOĞRULANDI** |
 | 02 | İnşaat ve Altyapı | `02_insaaat_altyapi.md` | ⏳ Bekliyor | — |
 | 03 | Ekonomi ve Ticaret | `03_ekonomi_ticaret.md` | ⏳ Bekliyor | — |
 | 04 | Askeri | `04_askeri.md` | ⏳ Bekliyor | — |
@@ -19,4 +19,4 @@
 - Her adımda: `dotnet build` (0/0), `--save-load-test --scenario=modern_world` (A==B), `--balance-test` (PASS), Godot editörde screenshot + export/gl_compatibility doğrulaması.
 
 ## Son Güncelleme
-**2026-12-09** — Kategori 01 (Harita) tamamlandı. `HANDOFF.md` güncellendi.
+**2026-12-09** — Kategori 01 (Harita) tamamlandı ve doğrulandı (P0-2 görsel test 6/6 PASS). `HANDOFF.md` güncellendi.

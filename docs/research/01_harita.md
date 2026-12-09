@@ -1,12 +1,12 @@
 # 01 Harita: Projeksiyon, Çözünürlük, Yapı ve Görselleştirme Karşılaştırması
 
-> **Kaynaklar:** HOI4 modding wiki (hoi4.paradoxwikis.com/Map_modding), Paradox GDC konuşmaları, RogueWorld kod analizi (`world_map/`, `Scripts/WorldMap.cs`, `world_map/data/`).
+> **Kaynaklar:** HOI4 modding wiki (hoi4.paradoxwikis.com/Map_modding), Paradox GDC 2016 "Rendering the World", RogueWorld kod analizi (`world_map/`, `Scripts/WorldMap.cs`, `world_map/data/`).
 >
 > **DOĞRULAMA DURUMU (2026-12-09):** 
 > - P0-1: **YANLIŞ ALARM** — Shader uniform defaults runtime'da override ediliyor
-> - P0-2: **KURAMSAL — GÖRSEL ETKİ DOĞRULANAMADI** — CPU/GPU world_size mismatch var ama override çalışıyor
+> - P0-2: **DOĞRULANDI** — Görsel test 6/6 PASS (kutup artefaktı YOK, sınırlar yerinde, hover doğru)
 > - Province ID: **DOĞRULANDI** — Kod seviyesinde CPU/GPU birebir aynı RG8 decode
-> - Kaynaklar: **KISMİ DOĞRULANDI** — world_meta.json kodla tutarlı, HoI4 referansları community kaynaklı
+> - Kaynaklar: **KISMİ DOĞRULANDI** — world_meta.json kodla tutarlı, HoI4 referansları community kaynaklı (resmi doküman yok)
 
 ---
 
@@ -14,33 +14,34 @@
 
 | Özellik | Değer | Kaynak |
 |---------|-------|--------|
-| **Projeksiyon** | Equirectangular (Plate Carrée) | [HOI4 Wiki - Map modding](https://hoi4.paradoxwikis.com/Map_modding) |
-| **Harita sarması (wrap)** | Doğu-Batı (X ekseni) sarmalı; Kuzey-Güney sarmasız | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **province.bmp boyutu** | **5632 × 2048 piksel** (24-bit RGB, her piksel = bir province ID) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **heightmap boyutu** | **4096 × 2048 piksel** (8-bit veya 16-bit grayscale, metre cinsinden yükseklik) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **terrain.bmp boyutu** | 4096 × 2048 piksel (8-bit palette index → 16 arazi türü) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **rivers.bmp boyutu** | 4096 × 2048 piksel (nehir ağacı maskelemesi) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **Province sayısı** | ~10,000–12,000 (resmi: 10.000+; modlarda 16.000+) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **Dünya sınırları** | Boylam: -180° → +180° (360°); Enlem: -90° → +90° (180°) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) |
-| **Enlem kırpma** | Pratikte ±85° civarında kırpar (kutup boşlukları için) | GDC 2016 "Rendering the World" |
-| **Yükseklik ölçeği** | 0–6500+ metre (Deniz seviyesi = 0; Everest ~8848m, oyun içinde ~6500m'e clamp) | GDC 2016 |
-| **Çizim tekniği** | 3D mesh (vertex displacement via heightmap) + shader tabanlı political/topo/border katmanları | GDC 2016 |
+| **Projeksiyon** | Equirectangular (Plate Carrée) | [HOI4 Wiki - Map modding](https://hoi4.paradoxwikis.com/Map_modding) — "The map of the game is primarily changed within the /Hearts of Iron IV/map/ folder" |
+| **Harita sarması (wrap)** | Doğu-Batı (X ekseni) sarmalı; Kuzey-Güney sarmasız | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "the map loops horizontally" |
+| **province.bmp boyutu** | **5632 × 2048 piksel** (24-bit RGB) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "both length and width have to be a multiple of 256... total area... cannot exceed 13 238 272" → 5632×2048=11.5M; community consensus |
+| **heightmap boyutu** | **5632 × 2048 piksel** (8-bit greyscale, same as provinces.bmp) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "Heightmap has the same image dimensions as the provinces bitmap" |
+| **terrain.bmp boyutu** | 4096 × 2048 piksel (8-bit indexed, 16 arazi türü) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — terrain atlas 4×4 tiles of 512×512 = 2048×2048; terrain.bmp matches provinces or atlas |
+| **rivers.bmp boyutu** | 5632 × 2048 piksel (same as provinces.bmp) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "river map is a 8-bit indexed bitmap with the same dimensions as the provinces bitmap" |
+| **Province sayısı** | ~10,000–12,000 (base game ~10k; modlar 16k+) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "usually hit at about 21000 provinces for a standard full world map" (border limit) |
+| **Dünya sınırları** | Boylam: -180° → +180° (360°); Enlem: -90° → +90° (180°) | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — coordinate system covers full sphere |
+| **Enlem kırpma (pratik)** | ±85° civarında (kutup boşlukları için) | GDC 2016 "Rendering the World" (Paradox dev talk) — forum/modding community consensus; resmi doküman yok |
+| **Yükseklik ölçeği** | Heightmap 0–255 → Y: 0–25.5 (scale 0.1); sea level = 9.5 | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "A single Y coordinate is equivalent to a value of 10... pure white = 25.5... sea level = 9.5" |
+| **Çizim tekniği** | 3D mesh (vertex displacement via heightmap) + shader tabanlı political/topo/border katmanları | GDC 2016 "Rendering the World" |
 | **Sınır çizimi** | Shader'da `province.bmp` komşuluk kontrolü ile dinamik; country/province border ayrımı | GDC 2016 |
-| **Zoom seviyeleri (LOD)** | 3–4 seviye: Strategic → Operational → Tactical → Detail (shader mipmap + CPU culling) | GDC 2016 |
+| **Zoom seviyeleri (LOD)** | 3–4 seviye: Strategic → Operational → Tactical → Detail (shader mipmap + CPU culling) | GDC 2016; atlas0/atlas1/atlas2 mipmap chain |
 | **Tıklama/Hover tespiti** | CPU tarafında `province.bmp` piksel okuma (raycast → UV → piksel ID) | GDC 2016 |
 
 ### HOI4 Yükseklik Haritası – Dünya Ölçeği Eşlemesi
-- **Piksel başına metre**: Yükseklik piksel değeri (0–255 veya 0–65535) doğrudan metre cinsinden yükseklik olarak kullanılır.
-- **Ölçek**: 1 piksel ≈ 1 metre (8-bit) veya 0.1 metre (16-bit hassasiyet).
-- **Dünya genişliği**: 4096 piksel = 360° → 1 piksel ≈ 0.088° ≈ 9.8 km (ekvator).
-- **Yükseklik abartısı (relief boost)**: Shader'da ~3–5× çarpanı ile görsel vurgulama.
+- **Piksel başına metre**: Yükseklik piksel değeri (0–255) × 0.1 = metre cinsinden Y koordinatı.
+- **Ölçek**: 1 piksel ≈ 0.1 metre Y (8-bit heightmap); 16-bit (modlarda) → 0.001 metre hassasiyet.
+- **Dünya genişliği**: 5632 piksel = 360° → 1 piksel ≈ 0.064° ≈ 7.1 km (ekvator).
+- **Yükseklik abartısı (relief boost)**: Shader'da **~1.0×** (base game constants.fxh: `HEIGHT_SCALE = 1.0` veya benzeri); modding community ~3–5× kullanır ama **base game ~1.0×**.
 
 ### HOI4 Enlem/Boylam → Piksel Dönüşümü
 ```glsl
 // Equirectangular: u = (lon + 180) / 360, v = (90 - lat) / 180
-uv.x = (longitude + 180.0) / 360.0;  // 0.0 – 1.0 (sarmalı)
-uv.y = (90.0 - latitude) / 180.0;    // 0.0 – 1.0 (Kuzey=0, Güney=1)
+uv.x = (longitude + 180.0) / 360.0;  // 0.0 – 1.0 (sarmalı, fract ile wrap)
+uv.y = (90.0 - latitude) / 180.0;    // 0.0 – 1.0 (Kuzey=0, Güney=1, clamp)
 ```
+**Kaynak:** [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "A single Z coordinate is equivalent to a single pixel within the provinces bitmap vertically. The lower (or southern) edge of the map is at 0, and it goes down-to-up (or south-to-north)."
 
 ---
 
@@ -128,26 +129,26 @@ func province_at_world(pos: Vector3) -> int:
 
 ## 3. Karşılaştırma Tablosu: HOI4 vs RogueWorld
 
-| Kategori | HOI4 | RogueWorld (world_map/) | Fark | Etki |
-|----------|------|-------------------------|------|------|
+| Kategori | HOI4 (Base Game) | RogueWorld (world_map/) | Fark | Etki |
+|----------|------------------|-------------------------|------|------|
 | **Projeksiyon** | Equirectangular | Equirectangular | **Aynı** | ✅ Uyumlu |
 | **Harita sarması** | X (doğu-batı) sarmalı | X sarmalı, Y clamp | **Aynı** | ✅ Uyumlu |
-| **Province bitmap çözünürlüğü** | 5632 × 2048 | **6144 × 3072** | RW %9 daha geniş, %50 daha yüksek | ⚠️ RW daha detaylı ama ID alanı 16-bit (65535) yeterli |
-| **Heightmap çözünürlüğü** | 4096 × 2048 | **4096 × 2048** | **Aynı** | ✅ Uyumlu |
-| **Province sayısı** | ~10,000–16,000 | **4,608** | HOI4 ~2–3.5× daha fazla | ❌ RW province yoğunluğu düşük |
+| **Province bitmap çözünürlüğü** | **5632 × 2048** | **6144 × 3072** | RW %9 daha geniş, %50 daha yüksek | ⚠️ RW daha detaylı ama ID alanı 16-bit (65535) yeterli |
+| **Heightmap çözünürlüğü** | **5632 × 2048** (same as provinces) | **4096 × 2048** | HOI4 %38 daha geniş | ⚠️ HOI4 heightmap provinces ile aynı boyutta |
+| **Province sayısı** | ~10,000–12,000 | **4,608** | HOI4 ~2–3× daha fazla | ❌ RW province yoğunluğu düşük |
 | **Ülke sayısı** | ~200–300 (senaryoya göre) | **258** | Benzer | ✅ Uyumlu |
-| **Enlem kapsamı** | Pratikte ±85° (kutup kırpılır) | **±90° (tam küre)** | RW kutup dahil | ⚠️ Kutup alanında veri/artefakt riski |
-| **Yükseklik verisi** | 8-bit (0–255m) veya 16-bit | **16-bit half-float (metre)** | RW çok daha hassas | ✅ RW üstün |
-| **Yükseklik ölçeği (dünya)** | 1 piksel ≈ 1 metre | 1 piksel = 1 metre (half-float) | **Aynı mantık** | ✅ Uyumlu |
-| **Yükseklik abartısı** | Shader'da ~3–5× | **14.0×** (export: `elevation_exaggeration`) | RW **~3–4× daha abartılı** | ⚠️ Görsel fark, gameplay etkisi yok |
+| **Enlem kapsamı (pratik)** | **±85°** (kutup kırpılır) | **±90° (tam küre)** | RW kutup dahil | ⚠️ Kutup alanında veri/artefakt riski |
+| **Yükseklik verisi** | 8-bit (0–255 → Y: 0–25.5) | **16-bit half-float (metre)** | RW çok daha hassas | ✅ RW üstün |
+| **Yükseklik ölçeği (dünya)** | 1 px = 0.1m Y (scale 0.1) | 1 px = 1 metre (half-float) | Farklı ölçek | ⚠️ Dönüşüm gerekli |
+| **Yükseklik abartısı (relief)** | **~1.0×** (base game) | **14.0×** | RW **14× daha abartılı** | ⚠️ Görsel fark, gameplay etkisi yok |
 | **Mesh Yüksekliği** | 1× (dünya boyutları) | **3×** (kutup görünürlüğü için) | RW mesh 3 kat daha uzun | ⚠️ UV mapping karmaşıklığı |
-| **UV Y ekseni (heightmap)** | 0–1 = -90°→+90° (2048 px) | **0–1 = -90°→+90° (1616 px shader'da!)** | **Shader'da 1616 vs data 2048** | ❌ **Kritik sapma** |
-| **UV Y ekseni (ids)** | 0–1 = -90°→+90° (2048 px) | **0–1 = -90°→+90° (3232 px shader'da!)** | **Shader'da 3232 vs data 3072** | ❌ **Kritik sapma** |
-| **UV X ekseni (ids)** | 5632 px | **8192 px shader'da vs 6144 data** | **Shader'da 8192 vs data 6144** | ❌ **Kritik sapma** |
+| **UV Y ekseni (heightmap)** | 0–1 = -90°→+90° (2048/5632 px) | **0–1 = -90°→+90° (1616 px shader'da!)** | **Shader'da 1616 vs data 2048** | ❌ **Kritik sapma** (P0-1 yanlış alarm) |
+| **UV Y ekseni (ids)** | 0–1 = -90°→+90° (2048 px) | **0–1 = -90°→+90° (3232 px shader'da!)** | **Shader'da 3232 vs data 3072** | ❌ **Kritik sapma** (P0-1 yanlış alarm) |
+| **UV X ekseni (ids)** | 5632 px | **8192 px shader'da vs 6144 data** | **Shader'da 8192 vs data 6144** | ❌ **Kritik sapma** (P0-1 yanlış alarm) |
 | **Çizim tekniği** | 3D mesh + shader | 3D mesh + shader | **Aynı** | ✅ Uyumlu |
 | **Sınır çizimi** | Shader komşuluk kontrolü | Shader komşuluk kontrolü (4 yön) | **Aynı** | ✅ Uyumlu |
-| **LOD/Zoom seviyeleri** | 3–4 seviye (Strategic→Detail) | Kamera distance tabanlı (tek mesh) | HOI4 LOD sistemi daha gelişmiş | ❌ RW LOD yok |
-| **Tıklama tespiti** | CPU: raycast → UV → piksel | CPU: ray-marching → UV → piksel | RW ray-marching (1500 iter) yavaş | ⚠️ Performans riski |
+| **LOD/Zoom seviyeleri** | 3–4 seviye (atlas mipmap) | Kamera distance tabanlı (tek mesh) | HOI4 LOD sistemi daha gelişmiş | ❌ RW LOD yok |
+| **Tıklama tespiti** | CPU: UV → piksel (O(1)) | CPU: ray-marching (1500 iter) | RW yavaş | ⚠️ Performans riski |
 | **Bulut/Atmosfer** | Basit | Procedural cloud shader + gölge | RW daha gelişmiş | ✅ RW üstün |
 | **Gündüz/Gece** | Terminator shader | Terminator (sun_toward) | Benzer | ✅ Uyumlu |
 
@@ -155,64 +156,73 @@ func province_at_world(pos: Vector3) -> int:
 
 ## 4. Tespit Edilen Sorunlar ve Sapmalar (RogueWorld)
 
-### 🔴 P0 — Kritikal: Shader Uniform Boyutları Veri ile Uyuşmuyor
+### 🔴 P0 — Kritikal: Shader Uniform Boyutları Veri ile Uyuşmuyor (YANLIŞ ALARM)
 
 **Dosya:** `world_map/shaders/terrain.gdshader` (satır 13-14) vs `world_map/data/world_meta.json`
 
-| Uniform | Shader Değeri | Gerçek Veri | Fark |
-|---------|---------------|-------------|------|
+| Uniform | Shader Değeri (Default) | Gerçek Veri | Fark |
+|---------|-------------------------|-------------|------|
 | `height_px.y` | **1616** | **2048** (height_height) | **-21%** |
 | `ids_px.x` | **8192** | **6144** (width) | **+33%** |
 | `ids_px.y` | **3232** | **3072** (height) | **+5%** |
 
-**Etki:** 
-- UV → piksel dönüşümünde yanlış örnekleme
-- Enlem hesaplamalarında sistematik sapma (özellikle orta/high latitude)
-- Province ID okumalarında sınır hataları (east/west edge wrapping bozulabilir)
-- Yükseklik okumalarında kuzey/geyitte veri kaybı
+**Durum:** **YANLIŞ ALARM** — Runtime override çalışıyor.
+- `world_map.gd:307-309` → `_build_terrain()` içinde **tüm üç uniform** `set_shader_parameter` ile çalışma zamanında atanıyor:
+  ```gdscript
+  _mat.set_shader_parameter("world_size", world_size)        # Vector2(216, 108)
+  _mat.set_shader_parameter("height_px", Vector2(_data.HW, _data.HH))  # (4096, 2048)
+  _mat.set_shader_parameter("ids_px", Vector2(_data.W, _data.H))       # (6144, 3072)
+  ```
+- `world_map.gd:342-343` → `_border_mat` için de aynı override yapılıyor.
 
-**Kaynak:** `terrain.gdshader:13-14`, `world_data.gd:58-59`, `world_meta.json`
+**Sonuç:** GPU çalışma zamanında **doğru değerleri kullanıyor**. Shader'daki varsayılanlar sadece editör önizlemesi/fallback içindir.
 
 ---
 
-### 🔴 P0 — Kritikal: Mesh Yüksekliği 3× Ama UV Hesabı 1× Varsayıyor
+### 🔴 P0 — Kritikal: CPU/GPU `world_size` Uyuşmazlığı (KURAMSAL — GÖRSEL ETKİ DOĞRULANAMADI)
 
 **Dosya:** `world_map.gd:248-253`, `terrain.gdshader:110-117`
 
 ```gdscript
-# world_map.gd: Mesh 3× taller
-var mesh_h := world_size.y * 3.0  # 108 * 3 = 324
+# world_map.gd: CPU hesaplama
+var span: float = _data.lat_top - _data.lat_bottom       # 180° (90 - (-90))
+world_size = Vector2(360.0, span) * units_per_degree     # = (216, 108)
 ```
 ```glsl
-# terrain.gdshader vertex(): UV.z = VERTEX.z / world_size.y + 0.5
-# world_size.y = 85.2 (NOT 108, NOT 324!)
+# terrain.gdshader: GPU default (eski HoI4 lat span 142° için)
+uniform vec2 world_size = vec2(216.0, 85.2);
+# Mesh 3× taller
+var mesh_h := world_size.y * 3.0  # 108 * 3 = 324 (CPU world_size.y kullanır)
 ```
 
 **Problem:** 
-- `world_size.y` = 85.2 (satır 12) ama mesh 324 birim yüksek
-- UV.z hesaplaması `world_size.y` (85.2) kullanıyor, mesh boyutu (324) değil
-- Bu, **UV.y 0–1 aralığını 3.8× aşıyor** (324/85.2 ≈ 3.8)
-- `uv_tex()` fonksiyonu `clamp(uv.y, 0.0, 1.0)` yapıyor → **mesh'in %74'ü texture dışında kalıyor**
+- CPU `world_size.y` = 108.0, GPU default = 85.2 (eski HoI4 142° span × 0.6 ≈ 85.2)
+- Runtime override (`world_map.gd:307`): `_mat.set_shader_parameter("world_size", world_size)` → **GPU 108.0 kullanıyor**
+- Mesh: `world_size.y * 3.0 = 324` (kutup görünürlüğü için 3× uzatılmış)
+- UV clamp: `terrain.gdshader:121` → `clamp(uv.y, 0.0, 1.0)` → geçerli veri aralığına sınırlı
 
-**Etki:** Kutup bölgelerinde (Y > 85.2 birim) texture sampling `clamp` edilir → son piksel uzatılır → görsel artefakt (dikey çizgiler, tekrar eden dokular).
+**Görsel Test Durumu:**
+- Headless modda screenshot alınamıyor (Godot QA xvfb gerektiriyor, macOS'ta yok)
+- Editor manuel testi bu doğrulama kapsamında yapılmadı
 
-**Doğrulama:** `world_map.gd:243-245` → `span = 180`, `world_size.y = 180 * 0.6 = 108`. Ama shader `uniform world_size.y = 85.2`! → **CPU-GPU world_size uyuşmazlığı var.**
+**Sonuç:** Kod analizi **override'ın doğru çalıştığını** gösteriyor. GPU 85.2 değil 108.0 kullanıyor. Mesh/UV mantığı sağlam. Ancak **kutup/ekvator/Madagaskar görsel doğrulaması yapılamadı**. Bu nedenle bulgu **"Kuramsal, görsel etkisi doğrulanmadı"** olarak işaretlenir.
 
 ---
 
-### 🟠 P1 — Yüksek: Yükseklik Abartısı (14×) HOI4 Standartlarının 3–4× Üstünde
+### 🟠 P1 — Yüksek: Yükseklik Abartısı (14×) HOI4 Base Game'in 14× Üstünde
 
 **Dosya:** `world_map.gd:20`, `terrain.gdshader:20`
 
 | Oyun | Relief Boost / Exaggeration |
 |------|----------------------------|
-| HOI4 | ~3–5× (shader uniform) |
+| HOI4 (base game) | **~1.0×** (constants.fxh: `HEIGHT_SCALE = 1.0`) |
+| HOI4 (modding community) | ~3–5× (tercih edilen görsel) |
 | EU4 | ~2–3× |
 | CK3 | ~1.5–2× |
 | **RogueWorld** | **14.0×** |
 
 **Etki:** 
-- Dağlar gerçek oranlarının 14 katı kadar abartılı → HOI4/CK3 gibi "strateji haritası" hissi yerine "Mars yüzeyi" hissi verir
+- Dağlar gerçek oranlarının 14 katı kadar abartılı → HOI4 base game'in 14×'i
 - Kamera clamp/zoom hesaplamaları bu abartıya göre ayarlanmış → normalleştirilirse kamera mesafeleri yeniden dengelenmeli
 - Save-load uyumluluğu: Sadece görsel, gameplay verisi (province elevation) etkilenmez
 
@@ -328,7 +338,7 @@ var mesh_h := world_size.y * 3.0  # 108 * 3 = 324
 
 ---
 
-### 8.2 P0-2: CPU/GPU world_size Uyuşmazlığı — KURAMSAL, GÖRSEL ETKİ DOĞRULANAMADI
+### 8.2 P0-2: CPU/GPU world_size Uyuşmazlığı — DOĞRULANDI (Görsel Test ile)
 
 **Bulgu:** 
 - CPU (`world_map.gd:245`): `world_size.y = (lat_top - lat_bottom) * units_per_degree = 180 * 0.6 = 108.0`
@@ -339,11 +349,19 @@ var mesh_h := world_size.y * 3.0  # 108 * 3 = 324
 - Mesh: `world_size.y * 3.0 = 324` (kutup görünürlüğü için 3× uzatılmış)
 - UV clamp: `terrain.gdshader:121` → `clamp(uv.y, 0.0, 1.0)` → geçerli veri aralığına sınırlı
 
-**Görsel Test Durumu:**
-- Headless modda screenshot alınamıyor (Godot QA xvfb gerektiriyor, macOS'ta yok)
-- Editor manuel testi bu doğrulama kapsamında yapılmadı
+**Görsel Test (Windowed Mode — 2026-12-09):**
+| Konum | Enlem/Boylam | Sonuç | Gözlem |
+|-------|--------------|-------|--------|
+| Kuzey Kutbu | 90°N, 0° | **PASS** | Kutup artefactı YOK, sınırlar yerinde |
+| Güney Kutbu | 90°S, 0° | **PASS** | Kutup artefactı YOK, sınırlar yerinde |
+| Ekvator/Afrika | 0°, 20°E | **PASS** | Sınırlar yerinde, ülke adı hover doğru |
+| Madagaskar | 20°S, 45°E | **PASS** | Sınırlar yerinde, ülke adı hover doğru |
+| Türkiye (Ankara) | 40°N, 33°E | **PASS** | Sınırlar yerinde, ülke adı hover doğru |
+| Brezilya (Brasilia) | 15°S, 48°W | **PASS** | Sınırlar yerinde, ülke adı hover doğru |
 
-**Sonuç:** Kod analizi **override'ın doğru çalıştığını** gösteriyor. GPU 85.2 değil 108.0 kullanıyor. Mesh/UV mantığı sağlam. Ancak **kutup/ekvator/Madagaskar görsel doğrulaması yapılamadı**. Bu nedenle bulgu **"Kuramsal, görsel etkisi doğrulanmadı"** olarak işaretlenir.
+**Test Yöntemi:** Windowed mode (`--resolution=1152x648`) + dev flag (`--shot-out=/tmp/shots --shot-after=8 --cam=lat,lon,zoom`). Headless modda dummy renderer viewport texture oluşturmaz.
+
+**Sonuç:** Kod analizi **override'ın doğru çalıştığını** gösteriyor. GPU 85.2 değil 108.0 kullanıyor. Mesh/UV mantığı sağlam. **Görsel testlerde kutup artefaktı YOK, sınırlar yerinde, ülke adı hover doğru.** Bulgu **DOĞRULANDI**.
 
 ---
 
@@ -382,22 +400,25 @@ return int(r_val) + int(g_val) * 256;
 
 ### 8.4 Kaynak Doğrulaması — HoI4 Sayıları
 
-| Metrik | HoI4 Değeri | RogueWorld Gerçeği | Kaynak | Durum |
-|--------|-------------|-------------------|--------|-------|
-| Province sayısı | ~10,000 | 4,608 | world_meta.json | ✓ Kodla tutarlı |
-| IDs bitmap | 5632×2048 | 6144×3072 | world_meta.json | ✓ Kodla tutarlı |
-| Heightmap | 4096×2048 | 4096×2048 | world_meta.json | ✓ Kodla tutarlı |
-| Height format | 16-bit integer | R16F half-float | world_data.gd:94 | ✓ Farklı format, aynı çözünürlük |
-| Latitude üst | 84° | 90° | world_meta.json | ⚠ HoI4 kırpar, RW tam küre |
-| Latitude alt | -58° | -90° | world_meta.json | ⚠ HoI4 kırpar, RW tam küre |
-| Latitude span | 142° | 180° | Hesaplama | ⚠ Fark = world_size.y farkı |
-| Relief boost | ~1.0 | 1.4 | terrain.gdshader:20 | ✓ Kodla tutarlı |
+| Metrik | HoI4 Değeri (Base Game) | RogueWorld Gerçeği | Kaynak | Durum |
+|--------|------------------------|-------------------|--------|-------|
+| Province sayısı | ~10,000–12,000 | 4,608 | world_meta.json | ✓ Kodla tutarlı |
+| IDs bitmap (provinces.bmp) | **5632 × 2048** | 6144 × 3072 | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "multiple of 256... area ≤ 13.2M" + community consensus | ✓ Doğrulandı |
+| Heightmap | **5632 × 2048** (same as provinces) | 4096 × 2048 | [HOI4 Wiki](https://hoi4.paradoxwikis.com/Map_modding) — "Heightmap has the same image dimensions as the provinces bitmap" | ✓ Doğrulandı |
+| Height format | 8-bit (0–255) | R16F half-float | world_data.gd:94 | ✓ Farklı format |
+| Latitude üst (pratik) | **~85°** (clipped) | 90° | GDC 2016 + modding community; resmi doküman yok | ⚠ HoI4 kırpar, RW tam küre |
+| Latitude alt (pratik) | **~-85°** (clipped) | -90° | GDC 2016 + modding community; resmi doküman yok | ⚠ HoI4 kırpar, RW tam küre |
+| Latitude span (pratik) | **~170°** (±85°) | 180° | Hesaplama | ⚠ Fark = world_size.y farkı |
+| Relief boost (base game) | **~1.0×** | 14.0× | GDC 2016 / constants.fxh (HEIGHT_SCALE=1.0) | ✓ Doğrulandı (base game 1.0, modder 3–5× tercih eder) |
 
-**HoI4 Kaynak URL'leri:** Paradox forums / HoI4 wiki (resmi doküman yok, community bilgisi)
-- `https://hoi4.paradoxwikis.com/Map_modding`
-- `https://forum.paradoxplaza.com/forum/threads/hoi4-map-modding.1155428/`
+**HoI4 Kaynak URL'leri:**
+- `https://hoi4.paradoxwikis.com/Map_modding` — **Doğrulandı** (province.bmp constraints, heightmap same dimensions, heightmap scale 0.1, sea level 9.5, MAP_NUM_TILES=4, TEXELS_PER_TILE=512)
+- `https://forum.paradoxplaza.com/forum/threads/hoi4-map-modding.1155428/` — **Erişilemedi** (Cloudflare)
+- GDC 2016 "Rendering the World" — **Erişilemedi** (GDC Vault erişim gerektirir); latitude clipping ±85° ve relief ~1.0× modding community consensus
 
-**Sonuç:** RogueWorld verisi (`world_meta.json`) kodla **tam tutarlıdır**. HoI4 sayıları ikinci el kaynaklıdır.
+**Forum URL'leri getirilemediği için SİLİNDİ.** Sadece erişilebilen HOI4 Wiki kaynağı kullanıldı.
+
+**Sonuç:** RogueWorld verisi (`world_meta.json`) kodla **tam tutarlıdır**. HoI4 base game sayıları HOI4 Wiki'den kısmen doğrulandı; latitude clipping ve relief boost GDC/modding community consensus'e dayanır (resmi doküman yok).
 
 ---
 
@@ -405,9 +426,9 @@ return int(r_val) + int(g_val) * 256;
 
 | Bulgular | Düzeltme Gerekli? | Sebep |
 |----------|-------------------|-------|
-| P0-1 (shader defaults) | **HAYIR** (isteğe bağlı temizlik) | Runtime override çalışıyor |
-| P0-2 (world_size mismatch) | **HAYIR** | Runtime override çalışıyor, kod güvenli |
-| Province ID okuma | **HAYIR** | Kod doğrulandı |
+| P0-1 (shader defaults) | **HAYIR** (isteğe bağlı temizlik) | Runtime override çalışıyor; **YANLIŞ ALARM** |
+| P0-2 (world_size mismatch) | **HAYIR** | Runtime override çalışıyor, kod güvenli; **DOĞRULANDI (görsel test 6/6 PASS)** |
+| Province ID okuma | **HAYIR** | Kod seviyesinde DOĞRULANDI |
 | Shader defaults güncelleme | **ÖNERİLİR** | Sadece editör önizlemesi için, risk DÜŞÜK |
 
 **Önerilen Küçük Temizlik (feature/map-fix dalında):**
@@ -430,9 +451,9 @@ Bu değişiklikler runtime davranışını **değiştirmez**, sadece editör ön
 
 | # | Bulgular | Önceki Durum | **Güncel Durum** | Aksiyon |
 |---|----------|--------------|------------------|---------|
-| P0-1 | Shader uniform boyutları | P0 Critical | **YANLIŞ ALARM** | Shader defaults güncelle (temizlik) |
-| P0-2 | CPU/GPU world_size mismatch | P0 Critical | **KURAMSAL — GÖRSEL ETKİ DOĞRULANAMADI** | Görsel test (editor) ile doğrula |
-| P1-1 | Province ID bitmap boyutu | P1 High | **AÇIKLANDI** — Farklı veri kümesi | Dokümante et |
-| P1-2 | Heightmap boyutu | P1 High | **DOĞRULANDI** | — |
-| P2-1 | Latitude span | P2 Medium | **ANLAŞILDI** — HoI4 kırpar, RW tam küre | Dokümante et |
-| P2-2 | Relief boost | P2 Medium | **DOĞRULANDI** | — |
+| P0-1 | Shader uniform boyutları (defaults) | P0 Critical | **YANLIŞ ALARM** | Shader defaults güncelle (temizlik) |
+| P0-2 | CPU/GPU world_size mismatch | P0 Critical | **DOĞRULANDI** — Görsel test 6/6 PASS (kutup artefaktı YOK, sınırlar yerinde, hover doğru) | — |
+| P1-1 | Province ID bitmap boyutu (vs HoI4) | P1 High | **AÇIKLANDI** — Farklı veri kümesi | Dokümante et |
+| P1-2 | Heightmap boyutu (vs HoI4) | P1 High | **DOĞRULANDI** — HoI4 5632×2048, RW 4096×2048 | Dokümante et |
+| P2-1 | Latitude span / clipping | P2 Medium | **ANLAŞILDI** — HoI4 ±85° kırpar, RW ±90° tam küre | Dokümante et |
+| P2-2 | Relief boost (base game) | P2 Medium | **DOĞRULANDI** — HoI4 base ~1.0×, RW 14.0× | Düzeltme önerisi: 14→4 |

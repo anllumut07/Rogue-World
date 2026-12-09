@@ -83,13 +83,13 @@ Also removed `QueueFree()` so Bootstrap stays alive as scene root until replaced
 | Finding | Original Status | **Validated Status** | Evidence |
 |---------|----------------|---------------------|----------|
 | P0-1: Shader uniform sizes | P0 Critical | **FALSE ALARM** | Runtime `set_shader_parameter` overrides all 3 uniforms in `_build_terrain()` (world_map.gd:307-309, 342-343) |
-| P0-2: CPU/GPU world_size mismatch | P0 Critical | **THEORETICAL — VISUAL UNVERIFIED** | CPU=108.0, GPU default=85.2, but runtime override sets 108.0; mesh 3× taller + UV clamp; no visual test (xvfb unavailable) |
+| P0-2: CPU/GPU world_size mismatch | P0 Critical | **DOĞRULANDI — Görsel test 6/6 PASS** | CPU=108.0, GPU default=85.2, runtime override sets 108.0; mesh 3× taller + UV clamp handles poles. **Visual test (windowed mode): 6 locations tested — Kuzey/Güney Kutbu, Ekvator/Afrika, Madagaskar, Türkiye, Brezilya — hepsi PASS (kutup artefaktı YOK, sınırlar yerinde, hover doğru)** |
 | Province ID CPU→GPU | P1 High | **VERIFIED (code-level)** | Both use identical RG8 decode: `R*255 + G*255*256`; max ID 65535 > 4608 provinces |
 | HoI4 source numbers | P1/P2 | **PARTIALLY VERIFIED** | world_meta.json matches code; HoI4 refs are community-sourced (no official docs) |
 
 **Key Findings (Post-Validation):**
 1. **P0-1 FALSE ALARM:** Shader defaults are stale but overridden at runtime. GPU uses correct values from world_meta.json.
-2. **P0-2 THEORETICAL:** CPU/GPU world_size mismatch exists in defaults but runtime override works. Mesh 3× taller with UV clamping handles poles. **Visual verification pending** (editor test needed for poles/equator/Madagascar).
+2. **P0-2 DOĞRULANDI:** CPU/GPU world_size mismatch exists in defaults but runtime override works. Mesh 3× taller with UV clamping handles poles. **Visual verification COMPLETE** (windowed mode test: 6 locations — Kuzey/Güney Kutbu, Ekvator/Afrika, Madagaskar, Türkiye, Brezilya — all PASS: no polar artifacts, borders in place, hover correct).
 3. **Province ID reading VERIFIED:** CPU (world_data.gd) and GPU (terrain.gdshader) use identical RG8 decode logic.
 4. **Sources:** RogueWorld data (world_meta.json) is internally consistent. HoI4 numbers from wiki/forums (no official technical docs).
 

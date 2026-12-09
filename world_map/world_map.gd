@@ -347,12 +347,26 @@ func _build_borders() -> void:
 	_border_mat.set_shader_parameter("hovered_id", -1)
 	_border_mat.set_shader_parameter("selected_id", -1)
 
+	# Set border style uniforms (Godot doesn't support default values for uniform arrays)
+	_border_mat.set_shader_parameter("style_color", [
+		Vector4(0.02, 0.018, 0.016, 1.0),   # 0: solid dark
+		Vector4(0.03, 0.025, 0.02, 0.7),    # 1: dashed dark
+		Vector4(1.0, 0.85, 0.2, 1.0),       # 2: gold glow
+		Vector4(1.0, 0.3, 0.2, 1.0),        # 3: red pulse
+		Vector4(1.0, 0.6, 0.1, 1.0),        # 4: orange animated
+		Vector4(0.006, 0.005, 0.005, 1.0)   # 5: thick country border
+	])
+	_border_mat.set_shader_parameter("style_width", [1.0, 1.0, 1.5, 1.2, 1.2, 2.0])
+	_border_mat.set_shader_parameter("style_dash_period", [0.0, 40.0, 0.0, 0.0, 30.0, 0.0])
+	_border_mat.set_shader_parameter("style_pulse_speed", [0.0, 0.0, 2.0, 3.0, 0.0, 0.0])
+	_border_mat.set_shader_parameter("style_glow_intensity", [0.0, 0.0, 1.5, 0.8, 0.5, 0.0])
+
 	_borders = MeshInstance3D.new()
 	_borders.name = "Borders"
 	_borders.mesh = mesh
 	_borders.material_override = _border_mat
 	_borders.position = Vector3(0.0, 0.02, 0.0)  # Slightly above terrain to avoid z-fighting
-	_borders.render_layer_mask = 1
+	_borders.layers = 1  # Layer 1 (bit 0)
 	add_child(_borders)
 
 
@@ -501,12 +515,12 @@ func _process(delta: float) -> void:
 	if not hit.is_empty():
 		pid = province_at_world(hit["pos"])
 	if pid != hovered_id:
-			hovered_id = pid
-			if _mat:
-				_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-			if _border_mat:
-				_border_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-			province_hovered.emit(pid)
+		hovered_id = pid
+		if _mat:
+			_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+		if _border_mat:
+			_border_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+		province_hovered.emit(pid)
 		if pid > 0:
 			var p: Dictionary = provinces[pid]
 			var c := get_country(int(p["owner"]))

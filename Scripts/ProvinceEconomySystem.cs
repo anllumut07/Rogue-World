@@ -76,6 +76,9 @@ public static class ProvinceEconomySystem
         public float FactoryW = 0f;      // normalize edilmiş fabrika payı (ülke içi)
         public float PopulationW = 0f;   // normalize edilmiş nüfus payı (ülke içi)
 
+        // Altyapı seviyesi (HoI4 tarzı: 0-10, her seviye +1 fabrika slotu simülasyonu)
+        public int InfrastructureLevel = 0;
+
         // Harmanlanmış pay (ReconcileCountry sonrası) — il devrinde buna göre
         // veren/alan ülkenin CountryData alanları güncellenir (M47.2).
         public int Civ;
@@ -343,6 +346,9 @@ public static class ProvinceEconomySystem
         DistributeInts(ids, data.Aluminum, w => w.ResourceW, (w, v) => w.Aluminum = v);
         DistributeInts(ids, data.Tungsten, w => w.ResourceW, (w, v) => w.Tungsten = v);
         DistributeInts(ids, data.Chromium, w => w.ResourceW, (w, v) => w.Chromium = v);
+
+        // Altyapı seviyesini il paylarına dağıt (FactoryW ağırlığıyla)
+        DistributeInts(ids, data.InfrastructureLevel, w => w.FactoryW, (w, v) => w.InfrastructureLevel = v);
 
         DistributePopulation(ids, data.Population);
     }
@@ -879,6 +885,7 @@ public static class ProvinceEconomySystem
                 ResourceW = w.ResourceW,
                 FactoryW = w.FactoryW,
                 PopulationW = w.PopulationW,
+                InfrastructureLevel = w.InfrastructureLevel,
                 Civ = w.Civ,
                 Mil = w.Mil,
                 Dock = w.Dock,
@@ -919,6 +926,7 @@ public static class ProvinceEconomySystem
                 ResourceW = e.ResourceW,
                 FactoryW = e.FactoryW,
                 PopulationW = e.PopulationW,
+                InfrastructureLevel = e.InfrastructureLevel,
                 Civ = e.Civ,
                 Mil = e.Mil,
                 Dock = e.Dock,

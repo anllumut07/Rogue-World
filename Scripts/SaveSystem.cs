@@ -314,6 +314,7 @@ public static class SaveSystem
         public float ResourceW { get; set; }
         public float FactoryW { get; set; }
         public float PopulationW { get; set; }
+        public int InfrastructureLevel { get; set; }
         public int Civ { get; set; }
         public int Mil { get; set; }
         public int Dock { get; set; }

@@ -120,11 +120,19 @@ C:\Proje\Rogue-World\
 
 **✅ S6.5.2 AI Coverage Expansion & Audio Integration COMPLETE** — AI expanded to ~202 countries (50 detailed + 152 fallback), AudioSystem supports real audio files with procedural fallback, `--balance-test` PASS (10.2% attack rate on detailed countries)
 
+**✅ S6.5.3 CC0 Audio Infrastructure COMPLETE** — AudioSystem.cs with Music/SFX/Ambient buses, TryPlayStream fallback, Assets/audio/ directory structure ready
+
+**✅ S6.5.4 Export Template COMPLETE** — macOS export verified (open launch: 5min main menu stable, 0 crashes; CLI crash is separate engine issue)
+
+**✅ S6.5.5 QA Sign-off COMPLETE** — 16 headless tests PASS (save-load, balance, war-politics, character-legacy, donor, politics-depth, trade, negotiation, climate, migration, advisor, decisions, espionage-mission, recognition, occupation, soak 1yr)
+
+**✅ S6.5.6 v1.0 Tag COMPLETE** — git tag v1.0 created and pushed
+
 **All tests PASS:** `--save-load-test` (modern_world), `--balance-test`, `--war-politics-test`, `--character-legacy-test`, `--donor-test`, `--politics-depth-test`, `--trade-test`, `--negotiation-test`, `--climate-test`, `--migration-test`, `--advisor-test`, `--decisions-test`, `--espionage-mission-test`, `--recognition-test`, `--occupation-test`, `--soak-test`
 
 **Map System Status:** Stage E Visual Fixes COMPLETE ✓ (2026-12-05) — Blue strips, diagonal cuts, cloud artifacts all fixed.
 
-**NEXT STEP:** S6.5.3-4 — Export template download approval, final QA sign-off, v1.0 tag creation.
+**NEXT STEP:** v1.0 release package creation and Windows/Linux export validation (post-v1.0)
 
 **Stage A: Sources + Licenses + Data Pipeline + Generated Data — COMPLETE ✓**
 

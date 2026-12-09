@@ -4,7 +4,7 @@
 |---|----------|-------|-------|------|
 | 01 | **Harita** | `01_harita.md` | ✅ **Tamamlandı + Doğrulandı** | Projeksiyon, çözünürlük, province/heightmap boyutları, yükseklik ölçeği, UV mapping, shader uniform uyuşmazlıkları, mesh 3× yükseklik sorunu, tıklama tespiti, LOD eksikliği. **P0-1: YANLIŞ ALARM (runtime override çalışıyor)**, **P0-2: DOĞRULANDI — görsel test 6/6 PASS (kutup artefaktı YOK, sınırlar yerinde, hover doğru)**, Province ID: **DOĞRULANDI** |
 | 02 | **İnşaat ve Altyapı** | `02_insaat_altyapi.md` | ✅ **Tamamlandı** | Bina slotları (HoI4 12+6, CK3 1–4, Vic3 ürün başına), inşaat kuyruğu (HoI4 15 fabrika/çizgi, Vic3 Construction Sector), fabrika türleri (3+1), kaynak zinciri (6 ham vs 50+ mal), altyapı/supply/market access, il devri ekonomisi (M47.2 Weight kal-artık). **P0: Altyapı binası etkisiz (TODO M7), il slot limiti yok**, P1: Market Access/Upgrade/Development eksik, P2: Synthetic/Nuclear, Vic3 Construction Sector |
-| 03 | Ekonomi ve Ticaret | `03_ekonomi_ticaret.md` | ⏳ Bekliyor | — |
+| 03 | **Ekonomi ve Ticaret** | `03_ekonomi_ticaret.md` | ✅ **Tamamlandı** | Kaynak modeli (6 stratejik vs 50+ mal), ticaret yolları (konvoy+SeaZone vs Market Access), fiyat mekanizması (dinamik ithalat fiyatı vs world market price), bütçe (YOK vs Vic3 Government Budget), enflasyon (veri alanı var ama inaktif vs Price Level). **P1: Bütçe sistemi yok, enflasyon inaktif, world market price yok, vergi/borç yok**, P2: Market Access, Trade Agreement, Bond, Konvoy detaylandırma |
 | 04 | Askeri | `04_askeri.md` | ⏳ Bekliyor | — |
 | 05 | Savaş | `05_savas.md` | ⏳ Bekliyor | — |
 | 06 | Diplomasi ve İç Politika | `06_diplomasi_ic_politika.md` | ⏳ Bekliyor | — |

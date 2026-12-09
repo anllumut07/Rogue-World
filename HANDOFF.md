@@ -125,4 +125,33 @@ Also removed `QueueFree()` so Bootstrap stays alive as scene root until replaced
 
 **Düzeltme Önerileri (8 adet):** C1–C8 tablosu (P0: C1, C2; P1: C3, C4; P2: C5–C8). Save/Load uyumlu: ProvinceEconomySystem.Weight zaten save ediliyor, yeni alanlar DTO'ya eklenirse otomatik çalışır.
 
-**Next:** Category 03 (Ekonomi ve Ticaret) — waiting for "devam".
+### Category 03: Ekonomi ve Ticaret — ✅ COMPLETED (2026-12-09)
+**Output:** `docs/research/03_ekonomi_ticaret.md` (detailed comparison + 9 düzeltme önerisi)
+**Index:** `docs/research/INDEX.md` updated
+
+**Key Findings:**
+| Mekanik | HoI4 | CK3 | AoH2 | Vic3 | **RogueWorld** | Fark | Tür | Öncelik |
+|---------|------|-----|------|------|----------------|------|-----|---------|
+| **Kaynak Çeşidi** | 6 stratejik | Sadece Gold | Sadece Gold | 50+ mal (PM) | **6 stratejik** (HOI4 seti) | HOI4 kaynak seti birebir; Vic3 derinliği yok | TASARIM FARKI | P2 |
+| **Fiyat Mekanizması** | Sabit PP fiyatı | Sabit Gold | Sabit Gold | **Dinamik piyasa fiyatı** | **Dinamik ithalat fiyatı** (açık derinliği × 0.6) | Vic3'e yakın: açık fiyatı artırır; world market price yok | YARIM ÖZELLİK | P1 |
+| **Bütçe Sistemi** | PP tek havuz | Treasury (Gold) | Treasury (Gold) | **Government Budget** (vergi/gider/borç) | **YOK** — InflationRate veri alanı var ama gameplay etkisi YOK | Para akışı (gelir/gider/borç) yok | YARIM ÖZELLİK | P1 |
+| **Enflasyon** | Yok | Yok | Yok | **Price Level** | **InflationRate = 2% veri alanı** — tick'te kullanım YOK | Sadece veri; mekanizma eksik | YARIM ÖZELLİK | P1 |
+| **Vergi/Borç** | Yok | Yok | Yok | Çoklu vergi + Bond | **YOK** | Makroekonomi eksik | YARIM ÖZELLİK | P1 |
+| **Market Access** | Yok | Development/binalar | Port/ekonomi | **Railway/Port = %0-100** | **YOK** (Org TradeBonus, Tanınma çarpanı var) | Ticaret mesafe/altyapıdan bağımsız | TASARIM FARKI | P2 |
+| **Konvoy/Denizaltı** | Detaylı modüller | Yok | Basit | Market Access riski | **Basit deterministik**: hakimiyet→kayıp, müttefik eskortu | HOI4'ten sadeleştirilmiş, oynamanabilir | — | — |
+| **İl Devri Ekonomisi** | Binalar gider | Binalar gider | Binalar gider | Slots gider | **Weight kal-artık (güçlü)** | En gelişmiş: il payları taşınır | — | — |
+
+**P1 Kritikal Eksikler (Oynanışı Bozan):**
+1. **Bütçe sistemi yok** — Gelir (vergi/ihracat), Gider (ordular/inşaat/bakım), Borç (bond/faiz) hesaplanmıyor. PP sadece siyasi para.
+2. **Enflasyon inaktif** — `CountryData.InflationRate` var ama DailyTick'te hiç kullanılmıyor.
+3. **Dünya Piyasa Fiyatı yok** — 6 kaynak için global arz/talep dengesi yok; ithalat fiyatı sadece yerel açığa bağlı.
+4. **Vergi/Borçlanma yok** — Savaş finansmanı, yatırım için finansal araç yok.
+
+**P2 Tasarım Farkları:**
+- Market Access (Vic3 Railway/Port) yok
+- Ticaret Anlaşmaları (diplomatik katman) sadece otomatik
+- Konvoy/denizaltı detaylandırma (modüller, eskort gemisi)
+
+**Düzeltme Önerileri (9 adet):** E1–E9 tablosu (P1: E1, E2, E3, E7; P2: E4, E5, E6, E8, E9). Save/Load uyumlu: EconomySystem/ProvinceEconomySystem/CountryData zaten save ediliyor.
+
+**Next:** Category 04 (Askeri) — waiting for "devam".

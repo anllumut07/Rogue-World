@@ -82,35 +82,35 @@
 
 ### Özet: RogueWorld Şu Anda Ne Var / Ne Yok
 
-| Özellik | Var mı? | Not |
-|---------|--------|-----|
-| Bina slotı (il/state bazında limit) | **YOK** | Fabrika sayısı CountryData'da merkezi; il limiti yok |
-| Altyapı (infrastructure) binası | **YARIM** | BuildType var, ApplyBuildCompletion'da `/* TODO M7 */` — etkisiz |
-| İnşaat kuyruğu (merkezi) | **VAR** | EconomySystem._constructionQueue, HOI4 benzeri (15 fabrika limiti, 5 puan/gün) |
-| Fabrika türleri (Civ/Mil/Dock) | **VAR** | CountryData alanları, EconomySystem + EquipmentSystem tarafından kullanılır |
-| Kaynak üretimi (il bazlı) | **VAR** | ProvinceEconomySystem: ResourceW paylarına göre dağılım |
-| Ticaret / Konvoy sistemi | **VAR** | EconomySystem: otomatik ticaret, konvoy filosu, denizaltı baskını (M43.2) |
-| Üretim hatları (Equipment) | **VAR** | EquipmentSystem: MilFactory/Dockyard hatları, efficiency, variant designer |
-| Bina yükseltme / seviye | **YOK** | Her bina tek seviye; upgrade yok |
-| Pazar erişimi / Market Access | **YOK** | Ticaret sadece konvoy sayısıyla sınırlı; mesafe/altyapı etkisi yok |
-| Construction Sector (Vic3) | **YOK** | Merkezi kuyruk var ama "yapı sektörü" kapasitesi (işçi/alet) yok |
-| Development / Gelişme (CK3) | **YOK** | İl gelişme seviyesi yok; sadece FactoryW/ResourceW/PopulationW payları var |
+| Özellik | Var mı? | Not | Tür | Öncelik |
+|---------|--------|-----|-----|---------|
+| Bina slotı (il/state bazında limit) | **YOK** | Fabrika sayısı CountryData'da merkezi; il limiti yok | TASARIM FARKI | P2 |
+| Altyapı (infrastructure) binası | **YARIM** | BuildType var, ApplyBuildCompletion'da `/* TODO M7 */` — etkisiz | YARIM ÖZELLİK | P1 |
+| İnşaat kuyruğu (merkezi) | **VAR** | EconomySystem._constructionQueue, HOI4 benzeri (15 fabrika limiti, 5 puan/gün) | — | — |
+| Fabrika türleri (Civ/Mil/Dock) | **VAR** | CountryData alanları, EconomySystem + EquipmentSystem tarafından kullanılır | — | — |
+| Kaynak üretimi (il bazlı) | **VAR** | ProvinceEconomySystem: ResourceW paylarına göre dağılım | — | — |
+| Ticaret / Konvoy sistemi | **VAR** | EconomySystem: otomatik ticaret, konvoy filosu, denizaltı baskını (M43.2) | — | — |
+| Üretim hatları (Equipment) | **VAR** | EquipmentSystem: MilFactory/Dockyard hatları, efficiency, variant designer | — | — |
+| Bina yükseltme / seviye | **YOK** | Her bina tek seviye; upgrade yok | TASARIM FARKI | P2 |
+| Pazar erişimi / Market Access | **YOK** | Ticaret sadece konvoy sayısıyla sınırlı; mesafe/altyapı etkisi yok | TASARIM FARKI | P2 |
+| Construction Sector (Vic3) | **YOK** | Merkezi kuyruk var ama "yapı sektörü" kapasitesi (işçi/alet) yok | TASARIM FARKI | P2 |
+| Development / Gelişme (CK3) | **YOK** | İl gelişme seviyesi yok; sadece FactoryW/ResourceW/PopulationW payları var | TASARIM FARKI | P2 |
 
 ---
 
 ## 3. Fark Tablosu
 
-| Mekanik | HoI4 | CK3 | AoH2 | Vic3 | **RogueWorld** | Fark | Etki |
-|---------|------|-----|------|------|----------------|------|------|
-| **Bina slotı** | İl: 12+6 (infrastructure) | Holding: 1–4 | İl: ~1 | State: ürün başına slot | **Yok** (merkezi fabrika sayısı) | İl bazında inşaat limiti yok; bir ilde 100 fabrika olabilir | P0: Harita/coğrafya anlamını azaltır, "fabrikayı nereye koyuyorum" stratejisi yok |
-| **Altyapı binası** | Slot +10% supply + motorized speed | Yok (Development) | Yok | Railway/Port = Market Access | **BuildType var ama efekt YOK** (TODO) | Altyapı inşası yapılır ama hiçbir şey değişmez | P0: Yatırım boşuna gider, oyuncu aldatılır |
-| **İnşaat kuyruğu** | Merkezi, 15 fabrika/çizgi limiti | Holding başına 1, seri | İl başına 1, paralel | Construction Sector kapasitesi (işçi/alet) | **HoI4 birebir** (merkezi, 15 fabrika/çizgi, 5 puan/gün) | HoI4'le neredeyse aynı | P1: İyi, ama fabrika atama UI'sında "hangi ilde" bilgisi yok |
-| **Fabrika türleri** | 3 (Civ/Mil/Dock) + Synthetic/Reactor | Yok (holding bazlı) | Workshop/Farm... | 50+ bina (her biri bir "fabrika") | **3 (Civ/Mil/Dock)** + Convoy | HoI4 ile aynı 3 ana tür | P2: HoI4 parvazı, Vic3 derinliği yok |
-| **Kaynak zinciri** | 6 ham kaynak, ticaret konvoyla | Sadece Gold | Sadece Gold | 50+ mal, Production Methods, Market Access | **6 ham kaynak**, ProvinceEconomy dağıtım, otomatik ticaret | HoI4 kaynak seti + Vic3'il il bazlı dağıtım | P1: İyi hibrit; Production Method / Market Access yok |
-| **Üretim verimliliği** | Hat: %10→%100, variant cezası %50 | Yok | Yok | Building throughput (PM + workers) | **Equipment hatları: %10→%100, variant %50** | HoI4 birebir (EquipmentSystem) | P1: İyi; ama Construction (EconomySystem) için efficiency yok |
-| **İl devri ekonomisi** | State transfer: binalar gider | Holding transfer: binalar gider | Province transfer: binalar gider | State transfer: building slots gider | **M47.2: İl payları (fabrika/kaynak/nüfus) taşınır** | En gelişmiş: il bazında pay taşıma (Weight kal-artık) | P1: Güçlü yan; ama "bina" kavramı yok, sadece "pay" var |
-| **Altyapı/Supply etkisi** | Supply +10%/seviye, motorized speed | Development → supply limit | Yok | Railway/Port = Market Access % | **Yok** (SupplyNetworkManager var ama infrastructure bağlanmamış) | Altyapı inşası supply'i etkilemiyor | P0: Stratejik derinlik eksik |
-| **Yükseltme/Seviye** | Bina seviyeleri (örn. Infrastructure 1–10) | Building levels (1–4+) | Tek seviye | Production Method değişimi | **Yok** (her bina tek seviye) | Uzun vadeli yatırım progression'ı yok | P1: Mid-game progression boşluğu |
+| Mekanik | HoI4 | CK3 | AoH2 | Vic3 | **RogueWorld** | Fark | Etki | Tür | Öncelik |
+|---------|------|-----|------|------|----------------|------|------|-----|---------|
+| **Bina slotı** | İl: 12+6 (infrastructure) | Holding: 1–4 | İl: ~1 | State: ürün başına slot | **Yok** (merkezi fabrika sayısı) | İl bazında inşaat limiti yok; bir ilde 100 fabrika olabilir | Stratejik derinlik azalır | TASARIM FARKI | P2 |
+| **Altyapı binası** | Slot +10% supply + motorized speed | Yok (Development) | Yok | Railway/Port = Market Access | **BuildType var ama efekt YOK** (TODO) | Altyapı inşası yapılır ama hiçbir şey değişmez | Yatırım boşuna gider | YARIM ÖZELLİK | P1 |
+| **İnşaat kuyruğu** | Merkezi, 15 fabrika/çizgi limiti | Holding başına 1, seri | İl başına 1, paralel | Construction Sector kapasitesi (işçi/alet) | **HoI4 birebir** (merkezi, 15 fabrika/çizgi, 5 puan/gün) | HoI4'le neredeyse aynı | İyi; UI'da il bilgisi yok | — | — |
+| **Fabrika türleri** | 3 (Civ/Mil/Dock) + Synthetic/Reactor | Yok (holding bazlı) | Workshop/Farm... | 50+ bina (her biri bir "fabrika") | **3 (Civ/Mil/Dock)** + Convoy | HoI4 ile aynı 3 ana tür | HoI4 parvazı, Vic3 derinliği yok | TASARIM FARKI | P2 |
+| **Kaynak zinciri** | 6 ham kaynak, ticaret konvoyla | Sadece Gold | Sadece Gold | 50+ mal, Production Methods, Market Access | **6 ham kaynak**, ProvinceEconomy dağıtım, otomatik ticaret | HoI4 kaynak seti + Vic3'il il bazlı dağıtım | İyi hibrit; PM/Market Access yok | TASARIM FARKI | P2 |
+| **Üretim verimliliği** | Hat: %10→%100, variant cezası %50 | Yok | Yok | Building throughput (PM + workers) | **Equipment hatları: %10→%100, variant %50** | HoI4 birebir (EquipmentSystem) | İyi; Construction efficiency yok | TASARIM FARKI | P2 |
+| **İl devri ekonomisi** | State transfer: binalar gider | Holding transfer: binalar gider | Province transfer: binalar gider | State transfer: building slots gider | **M47.2: İl payları (fabrika/kaynak/nüfus) taşınır** | En gelişmiş: il bazında pay taşıma (Weight kal-artık) | Güçlü yan; "bina" kavramı yok | — | — |
+| **Altyapı/Supply etkisi** | Supply +10%/seviye, motorized speed | Development → supply limit | Yok | Railway/Port = Market Access % | **Yok** (SupplyNetworkManager var ama infrastructure bağlanmamış) | Altyapı inşası supply'i etkilemiyor | Stratejik derinlik eksik | YARIM ÖZELLİK | P1 |
+| **Yükseltme/Seviye** | Bina seviyeleri (örn. Infrastructure 1–10) | Building levels (1–4+) | Tek seviye | Production Method değişimi | **Yok** (her bina tek seviye) | Uzun vadeli yatırım progression'ı yok | Mid-game progression boşluğu | TASARIM FARKI | P2 |
 
 ---
 
@@ -118,10 +118,10 @@
 
 | # | Öneri | Öncelik | Efor | Risk (Save/Load, v1.0 Dengesi) | Açıklama |
 |---|-------|---------|------|-------------------------------|----------|
-| **C1** | **Altyapı (Infrastructure) binasını işlevsel hale getir** | **P0** | **M** | **Düşük** (sadece EconomySystem.ApplyBuildCompletion + ProvinceEconomySystem etkisi) | Şu an `/* TODO M7 */` comment. Etkiler: (a) İl FactoryW payını artır (daha fazla fabrika slotu simülasyonu), (b) SupplyNetworkManager'a tedarik bonusu ver, (c) Motorized hız bonusu. Save/Load: ProvinceEconomySystem.Weight.Civ/Mil/Dock zaten var; InfrastructureLevel alanı ekle → ReconcileCountry'da dağıt. |
-| **C2** | **İl bazında "Bina Slotı" (Building Slot) limiti ekle** | **P0** | **L** | **Orta** (yeni alan, UI, AI, save/load) | Her il için `MaxFactories = BaseSlots (6) + InfrastructureLevel` kuralı. EconomySystem.StartConstruction'da il seçimi zorunlu kıl → slot doluysa reddet. UI: ProductionPanel/ConstructionPanel'de il seçici. AI: CountryAI.InfrastructurePriority. Save/Load: ProvinceEconomySystem.Weight'e `InfrastructureLevel` + `UsedFactorySlots` ekle. |
+| **C1** | **Altyapı (Infrastructure) binasını işlevsel hale getir** | **P1** | **M** | **Düşük** (sadece EconomySystem.ApplyBuildCompletion + ProvinceEconomySystem etkisi) | Şu an `/* TODO M7 */` comment. Etkiler: (a) İl FactoryW payını artır (daha fazla fabrika slotu simülasyonu), (b) SupplyNetworkManager'a tedarik bonusu ver, (c) Motorized hız bonusu. Save/Load: ProvinceEconomySystem.Weight.Civ/Mil/Dock zaten var; InfrastructureLevel alanı ekle → ReconcileCountry'da dağıt. |
+| **C2** | **İl bazında "Bina Slotı" (Building Slot) limiti ekle** | **P2** | **L** | **Orta** (yeni alan, UI, AI, save/load) | Her il için `MaxFactories = BaseSlots (6) + InfrastructureLevel` kuralı. EconomySystem.StartConstruction'da il seçimi zorunlu kıl → slot doluysa reddet. UI: ProductionPanel/ConstructionPanel'de il seçici. AI: CountryAI.InfrastructurePriority. Save/Load: ProvinceEconomySystem.Weight'e `InfrastructureLevel` + `UsedFactorySlots` ekle. |
 | **C3** | **Construction Efficiency (inşaat verimliliği) tekniği/kanun etkisi** | **P1** | **S** | **Düşük** | EconomySystem.DailyTick'te `constructionMult` zaten var (Tech: construction_speed). Buna EconomyLaw (CG oranı) ve InfrastructureLevel çarpanı ekle. Mevcut kodda tek eksik: InfrastructureLevel okunmuyor. |
-| **C4** | **Railway / Port = Market Access (Vic3 tarzı)** | **P1** | **L** | **Yüksek** (yeni sistem: MarketAccess, ticaret fiyatları, AI) | ProvinceEconomySystem'e `MarketAccess` (0–1) alanı. Railway/Port inşası bunu artırır. Ticaret (EconomySystem.ProcessAutomaticTrade) fiyat/konvoy maliyetini MarketAccess'e bağla. Save/Load: Weight'e MarketAccess ekle. v1.0 dengesini bozabilir (ticaret çok ucuzluğu/pahallığı). |
+| **C4** | **Railway / Port = Market Access (Vic3 tarzı)** | **P2** | **L** | **Yüksek** (yeni sistem: MarketAccess, ticaret fiyatları, AI) | ProvinceEconomySystem'e `MarketAccess` (0–1) alanı. Railway/Port inşası bunu artırır. Ticaret (EconomySystem.ProcessAutomaticTrade) fiyat/konvoy maliyetini MarketAccess'e bağla. Save/Load: Weight'e MarketAccess ekle. v1.0 dengesini bozabilir (ticaret çok ucuzluğu/pahallığı). |
 | **C5** | **Building Upgrade / Seviye sistemi (Vic3 Production Method benzeri)** | **P2** | **L** | **Yüksek** (yeni veri modeli, UI, AI, save/load) | Her BuildType için Level (1–5). Level başına: output +%20, input -%10, slot +1. Upgrade = yeni inşaat kuyruğu öğesi (daha pahalı, daha hızlı). EquipmentSystem'deki Variant Designer modeli referans. |
 | **C6** | **Development / Gelişme skoru (CK3 tarzı il potansiyeli)** | **P2** | **M** | **Orta** | ProvinceEconomySystem.Weight'e `Development` (0–100). Binalar (Factory/Infrastructure) development artırır; development → FactoryW/ResourceW/PopulationW çarpanı. Long-term progression. Save/Load: Weight'e Development ekle. |
 | **C7** | **Synthetic Refineries / Nükleer Reaktör (HoI4 ek binalar)** | **P2** | **M** | **Düşük** | EconomySystem.BuildType'a `SyntheticRefinery` (Oil→Rubber/Steel), `NuclearReactor` (Energy/Research bonus). Mevcut 5 BuildType'a ekleme kolay. |
@@ -131,9 +131,9 @@
 
 ## 5. Öncelikli Uygulama Sırası (Önerilen)
 
-1. **C1 (P0, M, Low Risk)** — Altyapı binasına efekt ver. En hızlı kazanç, oyuncu aldatılmaz.
-2. **C2 (P0, L, Medium Risk)** — İl bazlı slot limiti. Stratejik derinlik için kritik. Milestone 7 (M7: Supply/Logistics) ile birleştirilebilir.
-3. **C3 (P1, S, Low Risk)** — InfrastructureLevel → construction_speed çarpanı. C1/C2 sonrası doğal uzantı.
+1. **C1 (P1, M, Low Risk)** — Altyapı binasına efekt ver. En hızlı kazanç, oyuncu aldatılmaz.
+2. **C3 (P1, S, Low Risk)** — InfrastructureLevel → construction_speed çarpanı. C1 sonrası doğal uzantı.
+3. **C2 (P2, L, Medium Risk)** — İl bazlı slot limiti. Stratejik derinlik için önemli ama tasarım farkı (P2). Milestone 7 (M7: Supply/Logistics) ile birleştirilebilir.
 4. **C7 (P2, M, Low Risk)** — Synthetic/Nuclear binaları. HoI4 parvazını tamamlar.
 5. **C4/C5/C6/C8** — Post-v1.0 (Milestone 65+) derinleme sistemleri. Vic3/CK3 derinliği için.
 
@@ -151,16 +151,16 @@
 
 ## 7. Kaynaklar
 
-| Oyun | Kaynak URL | Alıntı (≤15 kelime) |
-|------|-----------|---------------------|
-| HoI4 Construction | https://hoi4.paradoxwikis.com/Construction | "Each construction line can have up to 15 civilian factories assigned" |
-| HoI4 Buildings | https://hoi4.paradoxwikis.com/Buildings | "Infrastructure increases the building slots in a state by 1 per level" |
-| HoI4 Infrastructure | https://hoi4.paradoxwikis.com/Infrastructure | "Infrastructure also increases supply throughput by 10% per level" |
-| CK3 Holdings | https://ck3.paradoxwikis.com/Holdings | "Each holding has a number of building slots determined by its level" |
-| CK3 Development | https://ck3.paradoxwikis.com/Development | "Development increases the tax, levy and supply limit of a county" |
-| Vic3 Construction | https://victoria3.paradoxwikis.com/Construction | "The construction sector employs builders who use construction goods to construct buildings" |
-| Vic3 Buildings | https://victoria3.paradoxwikis.com/Buildings | "Each building uses a production method to determine its inputs and outputs" |
-| Vic3 Market Access | https://victoria3.paradoxwikis.com/Market_access | "Market access determines the price at which goods are bought and sold" |
-| AoH2 Buildings | https://ageofhistory.fandom.com/wiki/Buildings | "Each province can have one building constructed at a time" |
+| Oyun | Kaynak URL | Alıntı (≤15 kelime) | Doğrulama |
+|------|-----------|---------------------|-----------|
+| HoI4 Construction | https://hoi4.paradoxwikis.com/Construction | "Each construction line can have up to 15 civilian factories assigned" | **KODDA DOĞRULANDI** (EconomySystem.cs:38) |
+| HoI4 Buildings | https://hoi4.paradoxwikis.com/Buildings | "Infrastructure increases the building slots in a state by 1 per level" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| HoI4 Infrastructure | https://hoi4.paradoxwikis.com/Infrastructure | "Infrastructure also increases supply throughput by 10% per level" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| CK3 Holdings | https://ck3.paradoxwikis.com/Holdings | "Each holding has a number of building slots determined by its level" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| CK3 Development | https://ck3.paradoxwikis.com/Development | "Development increases the tax, levy and supply limit of a county" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| Vic3 Construction | https://victoria3.paradoxwikis.com/Construction | "The construction sector employs builders who use construction goods" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| Vic3 Buildings | https://victoria3.paradoxwikis.com/Buildings | "Each building uses a production method to determine its inputs and outputs" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| Vic3 Market Access | https://victoria3.paradoxwikis.com/Market_access | "Market access determines the price at which goods are bought and sold" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
+| AoH2 Buildings | https://ageofhistory.fandom.com/wiki/Buildings | "Each province can have one building constructed at a time" | **DOĞRULANAMADI** (WebSearch sonuçsuz) |
 
-> **Not:** HoI4/CK3/Vic3 resmi teknik dokümantasyonu yok; Wiki topluluk çevirisi. AoH2 resmi dokümantasyonu yok (modding topluluğu).
+> **Not:** HoI4/CK3/Vic3 resmi teknik dokümantasyonu yok; Wiki topluluk çevirisi. AoH2 resmi dokümantasyonu yok (modding topluluğu). WebSearch aracı sonuç döndürmediği için harici kaynaklar "DOĞRULANAMADI" olarak işaretlendi. Kod içi sayısal değerler (15 fabrika, 5 puan/gün, 25 gün altyapı) **kodda doğrulandı**.

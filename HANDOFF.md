@@ -66,3 +66,31 @@ Also removed `QueueFree()` so Bootstrap stays alive as scene root until replaced
 - Audio asset integration (CC0 sources specified in Assets/audio/README.md)
 - Steam/itch.io store page deployment
 - Milestone 65+ gameplay features (if any)
+
+---
+
+## Research Phase (Post-v1.0) — STARTED 2026-12-09
+**Aim:** Mechanically compare RogueWorld with HoI4, CK3, AoH2, Vic3, EU4, Civ6; fix gaps.
+**Rule:** No v1.0 tag/main branch changes; all research/code in feature/* branches.
+**Workflow:** One category at a time → write report → update INDEX.md + HANDOFF.md → claude-mem note → STOP for user "devam".
+
+### Category 01: Harita — ✅ COMPLETED (2026-12-09)
+**Output:** `docs/research/01_harita.md` (detailed comparison)
+**Index:** `docs/research/INDEX.md` updated
+
+**Key Findings (P0 Critical):**
+1. **Shader uniform boyutları veri ile uyuşmuyor:**
+   - `terrain.gdshader:13-14`: `height_px.y=1616` (gerçek: 2048), `ids_px=(8192,3232)` (gerçek: 6144,3072)
+   - Etki: UV→piksel dönüşümünde sistematik sapma, province ID okuma hataları
+2. **CPU-GPU `world_size` uyuşmazlığı:**
+   - CPU (`world_map.gd:245`): `world_size.y = 108.0` (180° × 0.6)
+   - GPU (`terrain.gdshader:12`): `world_size.y = 85.2`
+   - Mesh 3× taller (324) ama UV hesaplama 85.2 kullanıyor → %74 texture clamp artefakti
+
+**Other Findings (P1/P2):**
+- Relief boost 14× vs HoI4 3–5× (görsel abartı)
+- LOD sistemi yok (tek mesh 880K vertex her zoomda)
+- Ray-marching tıklama tespiti (1500 iter) → CPU UV yeterli
+- Province sayısı 4,608 vs HoI4 10,000+ (gameplay zaten procedural province kullanıyor)
+
+**Next:** Category 02 (İnşaat ve Altyapı) — waiting for "devam".

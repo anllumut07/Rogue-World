@@ -1,0 +1,22 @@
+# Research Index — RogueWorld vs Popular Strategy Games
+
+| # | Kategori | Dosya | Durum | Özet |
+|---|----------|-------|-------|------|
+| 01 | **Harita** | `01_harita.md` | ✅ **Tamamlandı** | Projeksiyon, çözünürlük, province/heightmap boyutları, yükseklik ölçeği, UV mapping, shader uniform uyuşmazlıkları, mesh 3× yükseklik sorunu, tıklama tespiti, LOD eksikliği. **P0: 2 kritik hata tespit edildi (shader uniform boyutları, CPU-GPU world_size uyuşmazlığı)** |
+| 02 | İnşaat ve Altyapı | `02_insaaat_altyapi.md` | ⏳ Bekliyor | — |
+| 03 | Ekonomi ve Ticaret | `03_ekonomi_ticaret.md` | ⏳ Bekliyor | — |
+| 04 | Askeri | `04_askeri.md` | ⏳ Bekliyor | — |
+| 05 | Savaş | `05_savas.md` | ⏳ Bekliyor | — |
+| 06 | Diplomasi ve İç Politika | `06_diplomasi_ic_politika.md` | ⏳ Bekliyor | — |
+| 07 | Zaman ve AI | `07_zaman_ai.md` | ⏳ Bekliyor | — |
+| 08 | Arayüz ve Oyuncu Deneyimi | `08_arayuz_ux.md` | ⏳ Bekliyor | — |
+
+## Genel Notlar
+- Her kategori ayrı dosya; `docs/research/NN_kategori.md` formatında.
+- Format: Oyun başına somut sayılar/formüller → RogueWorld karşılığı (kod dosyası+satır) → Fark tablosu → Düzeltme önerileri (P0/P1/P2, efor, risk).
+- Kaynağın URL'si her iddiada yazılı; bulunamayan "kaynak bulunamadı" olarak işaretli.
+- Düzeltmeler uygulanmaz; sadece raporlanır. Onay verildiğinde feature/* dalında küçük adımlarla uygulanır.
+- Her adımda: `dotnet build` (0/0), `--save-load-test --scenario=modern_world` (A==B), `--balance-test` (PASS), Godot editörde screenshot + export/gl_compatibility doğrulaması.
+
+## Son Güncelleme
+**2026-12-09** — Kategori 01 (Harita) tamamlandı. `HANDOFF.md` güncellendi.

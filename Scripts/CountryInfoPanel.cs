@@ -25,6 +25,7 @@ public partial class CountryInfoPanel : PanelContainer
     private Label _cultureLabel;
     private Label _gdpLabel;
     private Label _factoriesLabel;
+    private Label _infrastructureLabel;
     private Label _resourcesLabel;
     private Label _divisionsLabel;
     private Label _warStatusLabel;
@@ -234,6 +235,10 @@ public partial class CountryInfoPanel : PanelContainer
 
         _factoriesLabel = NewLabel("Factories: —", GameTheme.FontSizeNormal);
         vbox.AddChild(_factoriesLabel);
+
+        // M7 Step 7: Infrastructure display
+        _infrastructureLabel = NewLabel("Infrastructure: —", GameTheme.FontSizeNormal);
+        vbox.AddChild(_infrastructureLabel);
 
         vbox.AddChild(new HSeparator());
 
@@ -525,6 +530,8 @@ public partial class CountryInfoPanel : PanelContainer
         RefreshCultureLabel(data.Id);
 
         _factoriesLabel.Text = $"Factories: {data.CivFactories} Civ / {data.MilFactories} Mil / {data.Dockyards} Dock";
+
+        _infrastructureLabel.Text = $"Infrastructure: {data.InfrastructureLevel} (+{data.InfrastructureLevel}% prod, +{data.InfrastructureLevel * 0.5f:F1}% supply/hp)";
 
         _resourcesLabel.Text = $"Resources: Oil {data.Oil} | Rubber {data.Rubber} | Steel {data.Steel} | Al {data.Aluminum} | W {data.Tungsten} | Cr {data.Chromium}";
 

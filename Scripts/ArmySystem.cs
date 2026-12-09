@@ -576,7 +576,19 @@ public static class ArmySystem
             }
         }
 
-        return count > 0 ? totalSpeed / count : 1f;
+        float avgSpeed = count > 0 ? totalSpeed / count : 1f;
+
+        // M7 Step 6: Altyapı (InfrastructureLevel) motorize hız bonusu
+        // CountryData.InfrastructureLevel: 0-100, her seviye +0.5% hız bonusu
+        // Sadece motorize/mekzanize birliklerin hızını artırır (template.Speed > 4)
+        var countryData = CountryDatabase.Get(army.CountryId);
+        if (countryData != null && avgSpeed > 4f)
+        {
+            float infraSpeedBonus = (countryData.InfrastructureLevel / 100f) * 0.5f;
+            avgSpeed *= (1f + infraSpeedBonus);
+        }
+
+        return avgSpeed;
     }
 
     // ===== Şablon hesaplama =====

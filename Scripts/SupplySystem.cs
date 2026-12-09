@@ -118,9 +118,19 @@ public static class SupplySystem
                 terrainSupplyPenalty = terrainDef.SupplyFlowPenalty;
             }
 
+            // M7 Step 5: Altyapı (InfrastructureLevel) ikmal akışı bonusu
+            // CountryData.InfrastructureLevel: 0-100, her seviye +0.5% ikmal akışı
+            var countryData = CountryDatabase.Get(state.CountryId);
+            float infraSupplyBonus = countryData != null ? (countryData.InfrastructureLevel / 100f) * 0.5f : 0f;
+
             float baseDelta = friendly ? FriendlyRegenPerDay : -HostileDrainPerDay;
             // Apply terrain supply flow penalty (reduces regeneration or increases drain)
             float delta = baseDelta * (1f - terrainSupplyPenalty);
+            // Apply infrastructure bonus to friendly supply regeneration
+            if (friendly && infraSupplyBonus > 0f)
+            {
+                delta *= (1f + infraSupplyBonus);
+            }
 
             state.SupplyLevel = Math.Clamp(state.SupplyLevel + delta, 0f, MaxSupply);
             state.DaysOutOfSupply = state.SupplyLevel < OutOfSupplyThreshold

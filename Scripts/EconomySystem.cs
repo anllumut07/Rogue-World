@@ -295,12 +295,19 @@ public static class EconomySystem
             case BuildType.CivilianFactory: d.CivFactories++; break;
             case BuildType.MilitaryFactory: d.MilFactories++; break;
             case BuildType.Dockyard: d.Dockyards++; break;
-            case BuildType.Infrastructure: /* TODO M7: tedarik/altyapı etkisi */ break;
+            case BuildType.Infrastructure:
+                // M7 Step 3: Altyapı inşası tamamlandığında ülke altyapı seviyesini artır
+                // Her altyapı inşası +1 ülke seviyesi (0-10 HoI4 tarzı, ama 0-100 ölçekli)
+                d.InfrastructureLevel = Math.Min(100, d.InfrastructureLevel + 1);
+                // ProvinceEconomySystem.ReconcileAll() DailyTick'te çağrılır ve
+                // ülke InfrastructureLevel'ını FactoryW ağırlıklarıyla illere dağıtır.
+                break;
             case BuildType.Convoy: _convoyCount++; break;
         }
 
         GD.Print($"[Economy] İnşaat tamam: {item.DisplayName} → " +
-                 $"Civ={d.CivFactories}, Mil={d.MilFactories}, Dock={d.Dockyards}, Konvoy={_convoyCount}");
+                 $"Civ={d.CivFactories}, Mil={d.MilFactories}, Dock={d.Dockyards}, Konvoy={_convoyCount}" +
+                 (item.Type == BuildType.Infrastructure ? $", InfraLevel={d.InfrastructureLevel}" : ""));
     }
 
     // ===== İnşaat API (UI'dan çağrılır) =====

@@ -335,7 +335,10 @@ public partial class ProductionPanel : Control
     private void RefreshPoolLabel()
     {
         if (_poolLabel == null || !GodotObject.IsInstanceValid(_poolLabel)) return;
-        _poolLabel.Text = $"Mil: {EquipmentSystem.FreeMilFactories}/{EquipmentSystem.TotalMilFactories} free  |  Dock: {EquipmentSystem.FreeDockyards}/{EquipmentSystem.TotalDockyards} free";
+
+        var d = GameManager.Instance?.PlayerCountryData;
+        string infraText = d != null ? $"  |  Infra: {d.InfrastructureLevel} (+{d.InfrastructureLevel}% prod)" : "";
+        _poolLabel.Text = $"Mil: {EquipmentSystem.FreeMilFactories}/{EquipmentSystem.TotalMilFactories} free  |  Dock: {EquipmentSystem.FreeDockyards}/{EquipmentSystem.TotalDockyards} free{infraText}";
     }
 
     // ADD LINE: ekipman listesi (AllTypes)
@@ -470,7 +473,13 @@ public partial class ProductionPanel : Control
             // Günlük üretim + stok
             float dailyOut = EquipmentSystem.GetDailyOutput(line);
             long stock = EquipmentSystem.GetStock(line.EquipmentId);
-            var outLabel = new Label { Text = $"+{dailyOut:F2}/day  |  stock: {stock}", CustomMinimumSize = new Vector2(180, 0) };
+
+            // M7 Step 7: Altyapı bonusu gösterimi
+            var d = GameManager.Instance?.PlayerCountryData;
+            float infraBonus = d != null ? (d.InfrastructureLevel / 100f) : 0f;
+            string infraText = infraBonus > 0f ? $"  |  +{infraBonus*100:F0}% infra" : "";
+
+            var outLabel = new Label { Text = $"+{dailyOut:F2}/day  |  stock: {stock}{infraText}", CustomMinimumSize = new Vector2(200, 0) };
             outLabel.AddThemeFontSizeOverride("font_size", 11);
             outLabel.AddThemeColorOverride("font_color", UITheme.TextMuted);
             row.AddChild(outLabel);

@@ -253,19 +253,23 @@ public static class EquipmentSystem
         // factory_output teknolojileri üretimi artırır
         float outputMult = 1f + TechnologySystem.GetModifier("factory_output");
 
+        // M7 Step 4: Altyapı (InfrastructureLevel) üretim verimliliği bonusu
+        // CountryData.InfrastructureLevel: 0-100, her seviye +1% üretim bonusu
+        float infraMult = 1f + (Player.InfrastructureLevel / 100f);
+
         foreach (var line in _lines)
         {
             // 1) Etkinlik artışı (HOI4: yalnızca üretim yaparken artar)
             if (line.AssignedFactories > 0)
                 line.Efficiency = Math.Min(MaxEfficiency, line.Efficiency + EfficiencyGainPerDay);
 
-            // 2) Üretim: atanan fabrika × 5 puan/gün × etkinlik × teknoloji çarpanı
+            // 2) Üretim: atanan fabrika × 5 puan/gün × etkinlik × teknoloji çarpanı × altyapı bonusu
             if (line.AssignedFactories <= 0) continue;
             float cost = EffectiveCost(line);
             if (cost <= 0) continue;
 
             line.OutputAccum += line.AssignedFactories * PointsPerFactoryPerDay
-                                * line.Efficiency * outputMult;
+                                * line.Efficiency * outputMult * infraMult;
 
             // 3) Tam birimler stok'a; küsurat bir sonraki güne
             long units = (long)(line.OutputAccum / cost);

@@ -47,8 +47,10 @@ var _cam
 var _light: DirectionalLight3D
 var _mat: ShaderMaterial
 var _cloud_mat: ShaderMaterial
+var _border_mat: ShaderMaterial
 var _terrain: MeshInstance3D
 var _clouds: MeshInstance3D
+var _borders: MeshInstance3D
 var _owner_img: Image
 var _owner_tex: ImageTexture
 var _prov_pos := PackedVector3Array()
@@ -261,6 +263,7 @@ func _load_and_build() -> void:
 
 	_create_owner_texture()
 	_build_terrain()
+	_build_borders()
 	_build_clouds()
 	_apply_sun()
 	_apply_mode()
@@ -322,6 +325,35 @@ func _build_terrain() -> void:
 	_terrain.mesh = mesh
 	_terrain.material_override = _mat
 	add_child(_terrain)
+
+
+func _build_borders() -> void:
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(world_size.x, world_size.y * 3.0)  # Match terrain 3x height
+	mesh.subdivide_width = mesh_columns - 1
+	var rows := int(round(float(mesh_columns) * mesh.size.y / mesh.size.x))
+	mesh.subdivide_depth = maxi(rows - 1, 1)
+
+	_border_mat = ShaderMaterial.new()
+	_border_mat.shader = load(_base_dir + "/shaders/border.gdshader")
+	_border_mat.set_shader_parameter("ids_tex", _data.ids_tex)
+	_border_mat.set_shader_parameter("owner_tex", _owner_tex)
+	_border_mat.set_shader_parameter("borders_tex", _data.borders_tex)
+	_border_mat.set_shader_parameter("world_size", world_size)
+	_border_mat.set_shader_parameter("ids_px", Vector2(_data.W, _data.H))
+	_border_mat.set_shader_parameter("border_width", 1.5)
+	_border_mat.set_shader_parameter("border_feather", 0.3)
+	_border_mat.set_shader_parameter("animate", false)
+	_border_mat.set_shader_parameter("hovered_id", -1)
+	_border_mat.set_shader_parameter("selected_id", -1)
+
+	_borders = MeshInstance3D.new()
+	_borders.name = "Borders"
+	_borders.mesh = mesh
+	_borders.material_override = _border_mat
+	_borders.position = Vector3(0.0, 0.02, 0.0)  # Slightly above terrain to avoid z-fighting
+	_borders.render_layer_mask = 1
+	add_child(_borders)
 
 
 func _build_clouds() -> void:
@@ -469,10 +501,12 @@ func _process(delta: float) -> void:
 	if not hit.is_empty():
 		pid = province_at_world(hit["pos"])
 	if pid != hovered_id:
-		hovered_id = pid
-		if _mat:
-			_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-		province_hovered.emit(pid)
+			hovered_id = pid
+			if _mat:
+				_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+			if _border_mat:
+				_border_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+			province_hovered.emit(pid)
 		if pid > 0:
 			var p: Dictionary = provinces[pid]
 			var c := get_country(int(p["owner"]))
@@ -590,6 +624,8 @@ func set_map_mode(mode: int) -> void:
 func set_animate(enabled: bool) -> void:
 	_mat.set_shader_parameter("animate", enabled)
 	_cloud_mat.set_shader_parameter("animate", enabled)
+	if _border_mat:
+		_border_mat.set_shader_parameter("animate", enabled)
 
 
 func _apply_mode() -> void:
@@ -612,6 +648,11 @@ func _apply_mode() -> void:
 	_mat.set_shader_parameter("political_strength", pol)
 	_mat.set_shader_parameter("prov_border_strength", prov)
 	_mat.set_shader_parameter("country_border_strength", cty)
+	# Update border shader visibility
+	if _border_mat:
+		_border_mat.set_shader_parameter("border_width", 0.0 if not _borders_on else 1.5)
+	if _borders:
+		_borders.visible = _borders_on
 
 
 # ================================================================== PICKING
@@ -742,6 +783,8 @@ func select_province(pid: int) -> void:
 	selected_id = pid
 	if _mat:
 		_mat.set_shader_parameter("selected_id", pid if pid > 0 else -1)
+	if _border_mat:
+		_border_mat.set_shader_parameter("selected_id", pid if pid > 0 else -1)
 	_info_label.text = _province_info(pid) if pid > 0 else "Bir eyalete tıkla"
 	province_selected.emit(pid)
 

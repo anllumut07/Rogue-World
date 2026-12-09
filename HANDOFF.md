@@ -74,23 +74,27 @@ Also removed `QueueFree()` so Bootstrap stays alive as scene root until replaced
 **Rule:** No v1.0 tag/main branch changes; all research/code in feature/* branches.
 **Workflow:** One category at a time → write report → update INDEX.md + HANDOFF.md → claude-mem note → STOP for user "devam".
 
-### Category 01: Harita — ✅ COMPLETED (2026-12-09)
-**Output:** `docs/research/01_harita.md` (detailed comparison)
+### Category 01: Harita — ✅ COMPLETED + VALIDATED (2026-12-09)
+**Output:** `docs/research/01_harita.md` (detailed comparison + validation)
 **Index:** `docs/research/INDEX.md` updated
 
-**Key Findings (P0 Critical):**
-1. **Shader uniform boyutları veri ile uyuşmuyor:**
-   - `terrain.gdshader:13-14`: `height_px.y=1616` (gerçek: 2048), `ids_px=(8192,3232)` (gerçek: 6144,3072)
-   - Etki: UV→piksel dönüşümünde sistematik sapma, province ID okuma hataları
-2. **CPU-GPU `world_size` uyuşmazlığı:**
-   - CPU (`world_map.gd:245`): `world_size.y = 108.0` (180° × 0.6)
-   - GPU (`terrain.gdshader:12`): `world_size.y = 85.2`
-   - Mesh 3× taller (324) ama UV hesaplama 85.2 kullanıyor → %74 texture clamp artefakti
+**Validation Results:**
 
-**Other Findings (P1/P2):**
-- Relief boost 14× vs HoI4 3–5× (görsel abartı)
-- LOD sistemi yok (tek mesh 880K vertex her zoomda)
-- Ray-marching tıklama tespiti (1500 iter) → CPU UV yeterli
-- Province sayısı 4,608 vs HoI4 10,000+ (gameplay zaten procedural province kullanıyor)
+| Finding | Original Status | **Validated Status** | Evidence |
+|---------|----------------|---------------------|----------|
+| P0-1: Shader uniform sizes | P0 Critical | **FALSE ALARM** | Runtime `set_shader_parameter` overrides all 3 uniforms in `_build_terrain()` (world_map.gd:307-309, 342-343) |
+| P0-2: CPU/GPU world_size mismatch | P0 Critical | **THEORETICAL — VISUAL UNVERIFIED** | CPU=108.0, GPU default=85.2, but runtime override sets 108.0; mesh 3× taller + UV clamp; no visual test (xvfb unavailable) |
+| Province ID CPU→GPU | P1 High | **VERIFIED (code-level)** | Both use identical RG8 decode: `R*255 + G*255*256`; max ID 65535 > 4608 provinces |
+| HoI4 source numbers | P1/P2 | **PARTIALLY VERIFIED** | world_meta.json matches code; HoI4 refs are community-sourced (no official docs) |
+
+**Key Findings (Post-Validation):**
+1. **P0-1 FALSE ALARM:** Shader defaults are stale but overridden at runtime. GPU uses correct values from world_meta.json.
+2. **P0-2 THEORETICAL:** CPU/GPU world_size mismatch exists in defaults but runtime override works. Mesh 3× taller with UV clamping handles poles. **Visual verification pending** (editor test needed for poles/equator/Madagascar).
+3. **Province ID reading VERIFIED:** CPU (world_data.gd) and GPU (terrain.gdshader) use identical RG8 decode logic.
+4. **Sources:** RogueWorld data (world_meta.json) is internally consistent. HoI4 numbers from wiki/forums (no official technical docs).
+
+**Düzeltme Gerekli mi?**
+- P0-1/P0-2: **NO** — runtime overrides work correctly
+- Shader defaults update: **OPTIONAL CLEANUP** (editor preview only, low risk)
 
 **Next:** Category 02 (İnşaat ve Altyapı) — waiting for "devam".

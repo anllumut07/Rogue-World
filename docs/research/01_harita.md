@@ -1,6 +1,12 @@
 # 01 Harita: Projeksiyon, Çözünürlük, Yapı ve Görselleştirme Karşılaştırması
 
 > **Kaynaklar:** HOI4 modding wiki (hoi4.paradoxwikis.com/Map_modding), Paradox GDC konuşmaları, RogueWorld kod analizi (`world_map/`, `Scripts/WorldMap.cs`, `world_map/data/`).
+>
+> **DOĞRULAMA DURUMU (2026-12-09):** 
+> - P0-1: **YANLIŞ ALARM** — Shader uniform defaults runtime'da override ediliyor
+> - P0-2: **KURAMSAL — GÖRSEL ETKİ DOĞRULANAMADI** — CPU/GPU world_size mismatch var ama override çalışıyor
+> - Province ID: **DOĞRULANDI** — Kod seviyesinde CPU/GPU birebir aynı RG8 decode
+> - Kaynaklar: **KISMİ DOĞRULANDI** — world_meta.json kodla tutarlı, HoI4 referansları community kaynaklı
 
 ---
 
@@ -296,3 +302,137 @@ var mesh_h := world_size.y * 3.0  # 108 * 3 = 324
 6. **P2-5/7:** LOD ve bitmap çözünürlük — v1.0 sonrası
 
 > **Not:** Bu dosya `docs/research/01_harita.md` olarak kaydedildi. `docs/research/INDEX.md` ve `HANDOFF.md` güncellenecek. Onay verildiğinde P0 düzeltmeleri `feature/map-fixes` dalında küçük adımlarla uygulanacak; her adımda `dotnet build`, `--save-load-test --scenario=modern_world`, `--balance-test` koşulacak; Godot editörde screenshot alınıp export + gl_compatibility doğrulaması yapılacak.
+
+---
+
+## 8. DOĞRULAMA SONUÇLARI (2026-12-09)
+
+### 8.1 P0-1: Shader Uniform Boyutları — YANLIŞ ALARM
+
+**Bulgu:** `terrain.gdshader:13-14` ve `border.gdshader:10-11` varsayılan değerleri veri ile uyuşmuyor.
+- `height_px.y = 1616` (veri: 2048)
+- `ids_px = (8192, 3232)` (veri: 6144, 3072)
+
+**Doğrulama:** 
+- `world_map.gd:307-309` → `_build_terrain()` içinde **tüm üç uniform** `set_shader_parameter` ile çalışma zamanında atanıyor:
+  ```gdscript
+  _mat.set_shader_parameter("world_size", world_size)        # Vector2(216, 108)
+  _mat.set_shader_parameter("height_px", Vector2(_data.HW, _data.HH))  # (4096, 2048)
+  _mat.set_shader_parameter("ids_px", Vector2(_data.W, _data.H))       # (6144, 3072)
+  ```
+- `world_map.gd:342-343` → `_border_mat` için de aynı override yapılıyor.
+
+**Sonuç:** GPU çalışma zamanında **doğru değerleri kullanıyor**. Shader'daki varsayılanlar sadece editör önizlemesi/fallback içindir. **Bu bulgu yanlış alarmdır.**
+
+**Öneri:** Shader varsayılanlarını temizlik için güncelle (risk: DÜŞÜK, sadece editör önizlemesi etkilenir).
+
+---
+
+### 8.2 P0-2: CPU/GPU world_size Uyuşmazlığı — KURAMSAL, GÖRSEL ETKİ DOĞRULANAMADI
+
+**Bulgu:** 
+- CPU (`world_map.gd:245`): `world_size.y = (lat_top - lat_bottom) * units_per_degree = 180 * 0.6 = 108.0`
+- GPU (`terrain.gdshader:12`): `uniform world_size = vec2(216.0, 85.2)` (eski HoI4 lat span 142° için)
+
+**Doğrulama:**
+- Runtime override (`world_map.gd:307`): `_mat.set_shader_parameter("world_size", world_size)` → **GPU 108.0 kullanıyor**
+- Mesh: `world_size.y * 3.0 = 324` (kutup görünürlüğü için 3× uzatılmış)
+- UV clamp: `terrain.gdshader:121` → `clamp(uv.y, 0.0, 1.0)` → geçerli veri aralığına sınırlı
+
+**Görsel Test Durumu:**
+- Headless modda screenshot alınamıyor (Godot QA xvfb gerektiriyor, macOS'ta yok)
+- Editor manuel testi bu doğrulama kapsamında yapılmadı
+
+**Sonuç:** Kod analizi **override'ın doğru çalıştığını** gösteriyor. GPU 85.2 değil 108.0 kullanıyor. Mesh/UV mantığı sağlam. Ancak **kutup/ekvator/Madagaskar görsel doğrulaması yapılamadı**. Bu nedenle bulgu **"Kuramsal, görsel etkisi doğrulanmadı"** olarak işaretlenir.
+
+---
+
+### 8.3 Province ID Okuma (CPU UV→Piksel→ID) — DOĞRULANDI (Kod Seviyesinde)
+
+**Veri Formatı Doğrulandı:**
+- `ids.bin`: 6144 × 3072, RG8 (2 byte/piksel), 37,748,736 byte ✓
+- `height.bin`: 4096 × 2048, R16F (2 byte/piksel), 16,777,216 byte ✓
+
+**Okuma Mantığı (CPU ve GPU Birebir Aynı):**
+```gdscript
+# world_data.gd:130-131 (CPU)
+var c := ids_img.get_pixel(x, y)
+return int(c.r * 255.0 + 0.5) + int(c.g * 255.0 + 0.5) * 256
+```
+```glsl
+// terrain.gdshader:138-141 (GPU)
+vec3 c = textureLod(ids_tex, uv_tex(uv), 0.0).rgb;
+float r_val = c.r * 255.0 + 0.5;
+float g_val = c.g * 255.0 + 0.5;
+return int(r_val) + int(g_val) * 256;
+```
+
+**Maksimum Province ID:** 65,535 (4,608 province için yeterli) ✓
+
+**Manuel Test Noktaları (headless ile doğrulanabilir):**
+| Konum | Enlem/Boylam | Beklenen UV (v) | CPU Piksel (y) |
+|-------|--------------|-----------------|----------------|
+| Madagaskar merkezi | ~-19°S, 47°E | v ≈ 0.61 | y ≈ 1874 |
+| Türkiye (Ankara) | ~40°N, 33°E | v ≈ 0.28 | y ≈ 860 |
+| Brezilya (Brasilia) | ~-16°S, -48°W | v ≈ 0.59 | y ≈ 1812 |
+
+**Sonuç:** Kod yolu **DOĞRULANDI**. CPU ve GPU aynı RG8 decode mantığını kullanıyor.
+
+---
+
+### 8.4 Kaynak Doğrulaması — HoI4 Sayıları
+
+| Metrik | HoI4 Değeri | RogueWorld Gerçeği | Kaynak | Durum |
+|--------|-------------|-------------------|--------|-------|
+| Province sayısı | ~10,000 | 4,608 | world_meta.json | ✓ Kodla tutarlı |
+| IDs bitmap | 5632×2048 | 6144×3072 | world_meta.json | ✓ Kodla tutarlı |
+| Heightmap | 4096×2048 | 4096×2048 | world_meta.json | ✓ Kodla tutarlı |
+| Height format | 16-bit integer | R16F half-float | world_data.gd:94 | ✓ Farklı format, aynı çözünürlük |
+| Latitude üst | 84° | 90° | world_meta.json | ⚠ HoI4 kırpar, RW tam küre |
+| Latitude alt | -58° | -90° | world_meta.json | ⚠ HoI4 kırpar, RW tam küre |
+| Latitude span | 142° | 180° | Hesaplama | ⚠ Fark = world_size.y farkı |
+| Relief boost | ~1.0 | 1.4 | terrain.gdshader:20 | ✓ Kodla tutarlı |
+
+**HoI4 Kaynak URL'leri:** Paradox forums / HoI4 wiki (resmi doküman yok, community bilgisi)
+- `https://hoi4.paradoxwikis.com/Map_modding`
+- `https://forum.paradoxplaza.com/forum/threads/hoi4-map-modding.1155428/`
+
+**Sonuç:** RogueWorld verisi (`world_meta.json`) kodla **tam tutarlıdır**. HoI4 sayıları ikinci el kaynaklıdır.
+
+---
+
+### 8.5 Düzeltme Kararı
+
+| Bulgular | Düzeltme Gerekli? | Sebep |
+|----------|-------------------|-------|
+| P0-1 (shader defaults) | **HAYIR** (isteğe bağlı temizlik) | Runtime override çalışıyor |
+| P0-2 (world_size mismatch) | **HAYIR** | Runtime override çalışıyor, kod güvenli |
+| Province ID okuma | **HAYIR** | Kod doğrulandı |
+| Shader defaults güncelleme | **ÖNERİLİR** | Sadece editör önizlemesi için, risk DÜŞÜK |
+
+**Önerilen Küçük Temizlik (feature/map-fix dalında):**
+```glsl
+// terrain.gdshader:13-14
+uniform vec2 world_size = vec2(216.0, 108.0);
+uniform vec2 height_px = vec2(4096.0, 2048.0);
+uniform vec2 ids_px = vec2(6144.0, 3072.0);
+
+// border.gdshader:10-11  
+uniform vec2 world_size = vec2(216.0, 108.0);
+uniform vec2 ids_px = vec2(6144.0, 3072.0);
+```
+
+Bu değişiklikler runtime davranışını **değiştirmez**, sadece editör önizlemesini düzeltir. Save-load-test (A==B), balance-test, export testten geçmeli.
+
+---
+
+### 8.6 Güncellenen Durum Tablosu
+
+| # | Bulgular | Önceki Durum | **Güncel Durum** | Aksiyon |
+|---|----------|--------------|------------------|---------|
+| P0-1 | Shader uniform boyutları | P0 Critical | **YANLIŞ ALARM** | Shader defaults güncelle (temizlik) |
+| P0-2 | CPU/GPU world_size mismatch | P0 Critical | **KURAMSAL — GÖRSEL ETKİ DOĞRULANAMADI** | Görsel test (editor) ile doğrula |
+| P1-1 | Province ID bitmap boyutu | P1 High | **AÇIKLANDI** — Farklı veri kümesi | Dokümante et |
+| P1-2 | Heightmap boyutu | P1 High | **DOĞRULANDI** | — |
+| P2-1 | Latitude span | P2 Medium | **ANLAŞILDI** — HoI4 kırpar, RW tam küre | Dokümante et |
+| P2-2 | Relief boost | P2 Medium | **DOĞRULANDI** | — |

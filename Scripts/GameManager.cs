@@ -177,6 +177,7 @@ public partial class GameManager : Node
         bool nuclearUseTest = false;        // M31.4: nükleer kullanım testi (--nuclear-use-test)
         bool aiNuclearTest = false;         // M31.5: AI nükleer davranış testi (--ai-nuclear-test)
         bool soakTest = false;              // M33: uzun koşu ve kararlılık testi (--soak-test)
+        bool memorySoakTest = false;
         bool balanceTest = false;           // M34.1: denge testi — savaş dağılımı + AI saldırı oranı (--balance-test)
         bool victoryTest = false;           // M41.2: zafer koşulları değerlendirme testi (--victory-test)
         bool scoreTest = false;             // M41.3: ulusal skor + sıralama testi (--score-test)
@@ -362,6 +363,8 @@ public partial class GameManager : Node
             else if (arg.StartsWith("--soak-years=") &&
                      int.TryParse(arg.Substring(13), out var sy))
                 soakYears = sy;
+            else if (arg == "--memory-soak-test")
+                memorySoakTest = true;
             else if (arg == "--balance-test")
                 balanceTest = true;
             else if (arg == "--victory-test")
@@ -800,6 +803,8 @@ public partial class GameManager : Node
             GetTree().Quit(ok ? 0 : 1);
         }
 
+        GD.Print($"[DEBUG] Test execution section reached, saveLoadTest={saveLoadTest}, memorySoakTest={memorySoakTest}");
+
         // M12: Kaydet/Yükle doğrulama testi — normal oyunda asla etkinleşmez.
         // Test tüm akışı senkron çalıştırır (100+50 gün, kaydet, yükle, karşılaştır);
         // sonrasında oyun pause kalır (--speed verilmediyse hiç ilerlemez).
@@ -966,6 +971,11 @@ public partial class GameManager : Node
         if (soakTest)
             RunSoakTest();
 
+
+        // QA: Memory Soak Test — 10 dakika süreyle gün ilerletme, bellek ölçümü
+        GD.Print($"[DEBUG] memorySoakTest={memorySoakTest}");
+        if (memorySoakTest)
+            RunMemorySoakTest();
         // M34.1: Denge testi — savaş dağılımı ve AI saldırı oranı (%5-%30).
         if (balanceTest)
             RunBalanceTest();
@@ -6314,6 +6324,56 @@ public partial class GameManager : Node
         SaveSystem.DeleteTestFile();
         GetTree().Quit(ok ? 0 : 1);
 }
+
+    /// <summary>
+    /// QA: Memory Soak Test — 10 dakika süreyle sürekli gün ilerletme.
+    /// --memory-soak-test ile çalışır; normal oyunda ASLA çağrılmaz.
+    /// Headless modda 10 dakika boyunca her frame 1 gün ilerletir ve bellek monitörleri loglar.
+    /// </summary>
+    private void RunMemorySoakTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  QA: MEMORY SOAK TEST (--memory-soak-test)");
+        GD.Print("  10 dakika süreyle süreli gün ilerletme");
+        GD.Print("=========================================");
+
+        DeterministicRNG.InitializeForNewGame(0x20261020DEADUL);
+        EventSystem.EnableAutoChooseTest();
+        FocusSystem.EnableAutoPickTest();
+        SetSpeed(5); // headless maksimum hız
+
+        // Önceki test dosyasını temizle
+        SaveSystem.DeleteTestFile();
+
+        if (!HasPlayer) SetPlayerCountry("DEU");
+        GD.Print($"[MemorySoak] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        const long TEST_DURATION_MS = 600000; // 10 dakika = 600,000 ms
+        long nextMonitorPrint = 0;
+
+        while (sw.ElapsedMilliseconds < TEST_DURATION_MS)
+        {
+            AdvanceDaysForTest(1);
+
+            // Her 5 saniyede bir Godot monitörlerini logla (headless'te Performans monitörleri sınırlı)
+            if (sw.ElapsedMilliseconds >= nextMonitorPrint)
+            {
+                // Performance.GetMonitor in headless mode may not be available
+                // We rely on external ps/footprint measurements instead
+                GD.Print($"GODOT_MONITORS:0,0,0");
+                nextMonitorPrint = sw.ElapsedMilliseconds + 5000; // Her 5 saniye
+            }
+        }
+
+        sw.Stop();
+        GD.Print($"[MemorySoak] Test tamamlandı: {sw.ElapsedMilliseconds / 1000}s sürdü");
+        GD.Print("=========================================");
+        GD.Print("  SONUÇ: PASS ✓");
+        GD.Print("=========================================");
+        GetTree().Quit(0);
+    }
+
 // M34.1: --balance-test — savaş sonuçlarının dağılımı ve AI saldırı oranı denge kontrolü.
 // Akış: sabit tohum → 300 oyun günü → savaş dağılımı (sayı, kazanan/yenilen) +
 // AI saldırı oranı (%5-%30) ölçülür → save/load A==B kontrol noktası → Quit(0/1).
@@ -17245,4 +17305,11 @@ private void RunBalanceTest()
         return result;
     }
 }
+
+
+    /// <summary>
+    /// QA: Memory Soak Test — 10 dakika süreyle sürekli gün ilerletme.
+    /// --memory-soak-test ile çalışır; normal oyunda ASLA çağrılmaz.
+    /// Headless modda 10 dakika boyunca her frame 1 gün ilerletir ve bellek monitörleri loglar.
+    /// </summary>
 

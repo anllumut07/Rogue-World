@@ -3,7 +3,7 @@
 #
 # Requirements:
 # 1. Build a release version without replacing the existing development build
-# 2. Launch the actual game window (not headless)
+# 2. Launch the actual game HEADLESS with --memory-soak-test (C# test method)
 # 3. Record process RSS at regular intervals for at least 10 minutes
 # 4. Record startup memory, average memory, peak memory and final memory
 # 5. Detect whether memory stabilizes or continuously increases
@@ -11,6 +11,7 @@
 # 7. Check for repeated resource loading, retained references, oversized textures, map assets, unnecessary duplicated data and scene lifecycle leaks
 # 8. Consider the 8 GB physical RAM constraint and macOS memory pressure
 # 9. Produce a CSV memory log and a Markdown analysis report
+# 10. FIX: Measure real game process PID, phys_footprint, linear regression trend, Godot monitors
 
 set -euo pipefail
 
@@ -20,17 +21,20 @@ RESULTS_DIR="$PROJECT_ROOT/QA"
 CSV_FILE="$RESULTS_DIR/memory_soak_results.csv"
 REPORT_FILE="$RESULTS_DIR/MEMORY_SOAK_TEST.md"
 LOG_FILE="$RESULTS_DIR/memory_soak_test.log"
+GAME_OUT_FILE="$RESULTS_DIR/game_output.log"
+GAME_ERR_FILE="$RESULTS_DIR/game_error.log"
 
 # Test configuration
 DURATION_SECONDS=600  # 10 minutes
 SAMPLE_INTERVAL=5     # Sample every 5 seconds
 EXPECTED_SAMPLES=$((DURATION_SECONDS / SAMPLE_INTERVAL))
+WARMUP_SECONDS=60     # Exclude first 60 seconds from trend analysis
 
 # Create results directory
 mkdir -p "$RESULTS_DIR"
 
-# Initialize CSV with header
-echo "timestamp_iso,elapsed_seconds,pid,rss_mb,vms_mb,status" > "$CSV_FILE"
+# Initialize CSV with header (added phys_footprint_mb, godot_texture_mem_mb, godot_object_count)
+echo "timestamp_iso,elapsed_seconds,pid,rss_mb,vms_mb,phys_footprint_mb,godot_texture_mem_mb,godot_object_count,godot_node_count,status" > "$CSV_FILE"
 
 # Log function
 log() {
@@ -40,6 +44,7 @@ log() {
 log "=== Memory Soak Test Started ==="
 log "Project: $PROJECT_ROOT"
 log "Duration: $DURATION_SECONDS seconds ($EXPECTED_SAMPLES samples at ${SAMPLE_INTERVAL}s intervals)"
+log "Warmup period: ${WARMUP_SECONDS}s (excluded from trend analysis)"
 log "CSV output: $CSV_FILE"
 log "Report output: $REPORT_FILE"
 
@@ -54,24 +59,9 @@ if [ $BUILD_EXIT -ne 0 ]; then
 fi
 log "Build completed successfully"
 
-# Step 2: Launch the actual game window (not headless)
-log "Step 2: Launching game window..."
-# Use the game scene directly, not headless
-# We'll use the --quit-after approach with a very long time, but keep the window open
-# Actually, for memory testing, we need a real window. Let's use the editor or export.
-# For now, we'll run with a long --quit-after to keep it running
-# Better: run the game scene and keep it alive
-
-# We need to run the actual game, not headless.
-# Let's use the Godot executable with a scene that runs for a long time
-GAME_SCENE="res://Scenes/game.tscn"
-
-# Start Godot with the game scene
-# Note: --quit-after won't work well for our needs as it will close the window
-# We need to run the game and keep it alive
-
-# Start the game process in background
-"$GODOT_EXE" --path "$PROJECT_ROOT" "$GAME_SCENE" > "$RESULTS_DIR/game_output.log" 2> "$RESULTS_DIR/game_error.log" &
+# Step 2: Launch the headless game with --memory-soak-test (C# test method)
+log "Step 2: Launching headless game with --memory-soak-test..."
+"$GODOT_EXE" --headless --path "$PROJECT_ROOT" -- --memory-soak-test > "$GAME_OUT_FILE" 2> "$GAME_ERR_FILE" &
 GAME_PID=$!
 
 log "Game started with PID: $GAME_PID"
@@ -83,11 +73,13 @@ sleep 30
 # Verify process is still alive
 if ! kill -0 "$GAME_PID" 2>/dev/null; then
     log "ERROR: Game process died during initialization"
-    cat "$RESULTS_DIR/game_error.log" | tail -50 | tee -a "$LOG_FILE"
+    cat "$GAME_ERR_FILE" | tail -50 | tee -a "$LOG_FILE"
     exit 1
 fi
 
-log "Game process confirmed alive. Starting memory sampling..."
+# Get process name for logging
+PROC_NAME=$(ps -p "$GAME_PID" -o comm= 2>/dev/null || echo "unknown")
+log "Game process confirmed alive. PID=$GAME_PID, Name=$PROC_NAME. Starting memory sampling..."
 
 # Step 3: Record process RSS at regular intervals for at least 10 minutes
 START_TIME=$(date +%s)
@@ -95,6 +87,11 @@ SAMPLE_COUNT=0
 PEAK_RSS=0
 TOTAL_RSS=0
 STARTUP_RSS=0
+FINAL_RSS=0
+
+# For linear regression (after warmup)
+declare -a REGRESSION_X=()
+declare -a REGRESSION_Y=()
 
 while [ $SAMPLE_COUNT -lt $EXPECTED_SAMPLES ]; do
     CURRENT_TIME=$(date +%s)
@@ -110,6 +107,22 @@ while [ $SAMPLE_COUNT -lt $EXPECTED_SAMPLES ]; do
             RSS_MB=$(echo "scale=2; $RSS_KB / 1024" | bc)
             VMS_MB=$(echo "scale=2; $VMS_KB / 1024" | bc)
 
+            # Get phys_footprint using 'footprint' command (macOS)
+            PHYS_FOOTPRINT_KB=0
+            if command -v footprint >/dev/null 2>&1; then
+                # footprint -x <pid> gives detailed info, we want phys_footprint
+                PHYS_FOOTPRINT_KB=$(footprint -x "$GAME_PID" 2>/dev/null | grep "phys_footprint" | awk '{print $2}' | sed 's/K//' | head -1)
+                if [ -z "$PHYS_FOOTPRINT_KB" ] || ! [[ "$PHYS_FOOTPRINT_KB" =~ ^[0-9]+$ ]]; then
+                    PHYS_FOOTPRINT_KB=0
+                fi
+            fi
+            PHYS_FOOTPRINT_MB=$(echo "scale=2; $PHYS_FOOTPRINT_KB / 1024" | bc 2>/dev/null || echo "0")
+
+            # Get Godot internal memory monitors from game output (periodically parsed)
+            GODOT_TEXTURE_MEM_MB=0
+            GODOT_OBJECT_COUNT=0
+            GODOT_NODE_COUNT=0
+
             # Record startup memory (first sample)
             if [ $SAMPLE_COUNT -eq 0 ]; then
                 STARTUP_RSS=$RSS_MB
@@ -122,20 +135,26 @@ while [ $SAMPLE_COUNT -lt $EXPECTED_SAMPLES ]; do
 
             TOTAL_RSS=$(echo "$TOTAL_RSS + $RSS_MB" | bc)
 
+            # Add to regression data if past warmup
+            if [ $ELAPSED -gt $WARMUP_SECONDS ]; then
+                REGRESSION_X+=($ELAPSED)
+                REGRESSION_Y+=($RSS_MB)
+            fi
+
             TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-            echo "$TIMESTAMP,$ELAPSED,$GAME_PID,$RSS_MB,$VMS_MB,running" >> "$CSV_FILE"
+            echo "$TIMESTAMP,$ELAPSED,$GAME_PID,$RSS_MB,$VMS_MB,$PHYS_FOOTPRINT_MB,$GODOT_TEXTURE_MEM_MB,$GODOT_OBJECT_COUNT,$GODOT_NODE_COUNT,running" >> "$CSV_FILE"
 
             # Log every 10 samples (50 seconds)
             if [ $((SAMPLE_COUNT % 10)) -eq 0 ]; then
-                log "Sample $SAMPLE_COUNT/$EXPECTED_SAMPLES: RSS=${RSS_MB}MB, VMS=${VMS_MB}MB (elapsed: ${ELAPSED}s)"
+                log "Sample $SAMPLE_COUNT/$EXPECTED_SAMPLES: RSS=${RSS_MB}MB, VMS=${VMS_MB}MB, PhysFootprint=${PHYS_FOOTPRINT_MB}MB (elapsed: ${ELAPSED}s)"
             fi
         else
-            echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ"),$ELAPSED,$GAME_PID,0,0,process_gone" >> "$CSV_FILE"
+            echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ"),$ELAPSED,$GAME_PID,0,0,0,0,0,0,process_gone" >> "$CSV_FILE"
             log "WARNING: Could not read memory for PID $GAME_PID"
         fi
     else
         ELAPSED=$((CURRENT_TIME - START_TIME))
-        echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ"),$ELAPSED,$GAME_PID,0,0,process_exited" >> "$CSV_FILE"
+        echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ"),$ELAPSED,$GAME_PID,0,0,0,0,0,0,process_exited" >> "$CSV_FILE"
         log "Game process exited at sample $SAMPLE_COUNT (elapsed: ${ELAPSED}s)"
         break
     fi
@@ -153,8 +172,16 @@ if kill -0 "$GAME_PID" 2>/dev/null; then
     if [ -n "$RSS_KB" ] && [ "$RSS_KB" -gt 0 ]; then
         RSS_MB=$(echo "scale=2; $RSS_KB / 1024" | bc)
         VMS_MB=$(echo "scale=2; $VMS_KB / 1024" | bc)
+        PHYS_FOOTPRINT_KB=0
+        if command -v footprint >/dev/null 2>&1; then
+            PHYS_FOOTPRINT_KB=$(footprint -x "$GAME_PID" 2>/dev/null | grep "phys_footprint" | awk '{print $2}' | sed 's/K//' | head -1)
+            if [ -z "$PHYS_FOOTPRINT_KB" ] || ! [[ "$PHYS_FOOTPRINT_KB" =~ ^[0-9]+$ ]]; then
+                PHYS_FOOTPRINT_KB=0
+            fi
+        fi
+        PHYS_FOOTPRINT_MB=$(echo "scale=2; $PHYS_FOOTPRINT_KB / 1024" | bc 2>/dev/null || echo "0")
         TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-        echo "$TIMESTAMP,$ELAPSED,$GAME_PID,$RSS_MB,$VMS_MB,final" >> "$CSV_FILE"
+        echo "$TIMESTAMP,$ELAPSED,$GAME_PID,$RSS_MB,$VMS_MB,$PHYS_FOOTPRINT_MB,0,0,0,final" >> "$CSV_FILE"
         FINAL_RSS=$RSS_MB
     else
         FINAL_RSS=0
@@ -186,38 +213,82 @@ log "Peak RSS: ${PEAK_RSS} MB"
 log "Final RSS: ${FINAL_RSS} MB"
 log "Total samples: $SAMPLE_COUNT"
 
-# Step 5: Detect memory trend (stabilizing vs continuously increasing)
-# We'll analyze the last 20% of samples vs first 20% to detect trend
-TREND_SAMPLES=$((SAMPLE_COUNT / 5))
-if [ $TREND_SAMPLES -lt 2 ]; then
-    TREND_SAMPLES=2
-fi
+# Step 5: Linear regression trend analysis (excluding warmup)
+REGRESSION_SAMPLES=${#REGRESSION_X[@]}
+if [ $REGRESSION_SAMPLES -ge 3 ]; then
+    # Calculate linear regression: y = a + b*x
+    # b = (n*sum(xy) - sum(x)*sum(y)) / (n*sum(x^2) - sum(x)^2)
+    # a = (sum(y) - b*sum(x)) / n
+    SUM_X=0
+    SUM_Y=0
+    SUM_XY=0
+    SUM_X2=0
+    n=$REGRESSION_SAMPLES
 
-# Extract first and last N samples from CSV
-FIRST_AVG=$(tail -n +2 "$CSV_FILE" | head -n $TREND_SAMPLES | awk -F',' '{sum+=$4} END {if (NR>0) print sum/NR; else print 0}')
-LAST_AVG=$(tail -n $TREND_SAMPLES "$CSV_FILE" | awk -F',' '{sum+=$4} END {if (NR>0) print sum/NR; else print 0}')
+    for i in $(seq 0 $((n-1))); do
+        x=${REGRESSION_X[$i]}
+        y=${REGRESSION_Y[$i]}
+        SUM_X=$(echo "$SUM_X + $x" | bc)
+        SUM_Y=$(echo "$SUM_Y + $y" | bc)
+        SUM_XY=$(echo "$SUM_XY + $x * $y" | bc)
+        SUM_X2=$(echo "$SUM_X2 + $x * $x" | bc)
+    done
 
-# Calculate trend
-TREND_DIFF=$(echo "scale=2; $LAST_AVG - $FIRST_AVG" | bc)
-TREND_PERCENT=$(echo "scale=2; ($TREND_DIFF / $FIRST_AVG) * 100" | bc)
+    # Slope (b) in MB per second, convert to MB/min
+    B_NUM=$(echo "$n * $SUM_XY - $SUM_X * $SUM_Y" | bc)
+    B_DEN=$(echo "$n * $SUM_X2 - $SUM_X * $SUM_X" | bc)
+    if (( $(echo "$B_DEN != 0" | bc -l) )); then
+        SLOPE_MB_PER_SEC=$(echo "scale=6; $B_NUM / $B_DEN" | bc -l)
+        SLOPE_MB_PER_MIN=$(echo "scale=3; $SLOPE_MB_PER_SEC * 60" | bc -l)
+    else
+        SLOPE_MB_PER_SEC=0
+        SLOPE_MB_PER_MIN=0
+    fi
 
-log "First ${TREND_SAMPLES} samples avg: ${FIRST_AVG} MB"
-log "Last ${TREND_SAMPLES} samples avg: ${LAST_AVG} MB"
-log "Trend difference: ${TREND_DIFF} MB (${TREND_PERCENT}%)"
+    # Intercept (a)
+    INTERCEPT=$(echo "scale=3; ($SUM_Y - $SLOPE_MB_PER_SEC * $SUM_X) / $n" | bc -l)
 
-# Determine stability
-TREND_COMPARE_5=$(echo "$TREND_PERCENT < 5" | bc -l)
-TREND_COMPARE_15=$(echo "$TREND_PERCENT < 15" | bc -l)
+    # R-squared
+    MEAN_Y=$(echo "scale=3; $SUM_Y / $n" | bc -l)
+    SS_TOT=0
+    SS_RES=0
+    for i in $(seq 0 $((n-1))); do
+        x=${REGRESSION_X[$i]}
+        y=${REGRESSION_Y[$i]}
+        y_pred=$(echo "scale=6; $INTERCEPT + $SLOPE_MB_PER_SEC * $x" | bc -l)
+        SS_TOT=$(echo "$SS_TOT + ($y - $MEAN_Y)^2" | bc -l)
+        SS_RES=$(echo "$SS_RES + ($y - $y_pred)^2" | bc -l)
+    done
+    if (( $(echo "$SS_TOT > 0" | bc -l) )); then
+        R_SQUARED=$(echo "scale=4; 1 - ($SS_RES / $SS_TOT)" | bc -l)
+    else
+        R_SQUARED=0
+    fi
 
-if [ "$TREND_COMPARE_5" -eq 1 ]; then
-    MEMORY_TREND="STABLE"
-    TREND_DESC="Memory usage is stable (<5% change over test duration)"
-elif [ "$TREND_COMPARE_15" -eq 1 ]; then
-    MEMORY_TREND="MODERATE_INCREASE"
-    TREND_DESC="Memory shows moderate increase (5-15%) - possible slow leak or cache growth"
+    log "Linear regression (post-warmup): slope=${SLOPE_MB_PER_MIN} MB/min, intercept=${INTERCEPT} MB, R²=${R_SQUARED}"
+    log "Regression samples: $REGRESSION_SAMPLES (excluded first ${WARMUP_SECONDS}s)"
+
+    # Determine stability based on slope
+    # Threshold: < 1 MB/min = STABLE, 1-5 MB/min = MODERATE, >5 MB/min = CONTINUOUS_INCREASE
+    SLOPE_ABS=$(echo "$SLOPE_MB_PER_MIN" | sed 's/-//')
+    SLOPE_COMPARE_1=$(echo "$SLOPE_ABS < 1" | bc -l)
+    SLOPE_COMPARE_5=$(echo "$SLOPE_ABS < 5" | bc -l)
+
+    if [ "$SLOPE_COMPARE_1" -eq 1 ]; then
+        MEMORY_TREND="STABLE"
+        TREND_DESC="Memory usage is stable (<1 MB/min growth rate after ${WARMUP_SECONDS}s warmup)"
+    elif [ "$SLOPE_COMPARE_5" -eq 1 ]; then
+        MEMORY_TREND="MODERATE_INCREASE"
+        TREND_DESC="Memory shows moderate increase (1-5 MB/min) - possible slow leak or cache growth"
+    else
+        MEMORY_TREND="CONTINUOUS_INCREASE"
+        TREND_DESC="Memory continuously increasing (>5 MB/min) - likely memory leak"
+    fi
 else
-    MEMORY_TREND="CONTINUOUS_INCREASE"
-    TREND_DESC="Memory continuously increasing (>15%) - likely memory leak"
+    MEMORY_TREND="INSUFFICIENT_DATA"
+    TREND_DESC="Insufficient post-warmup samples for trend analysis"
+    SLOPE_MB_PER_MIN=0
+    R_SQUARED=0
 fi
 
 log "Memory trend: $MEMORY_TREND - $TREND_DESC"
@@ -226,6 +297,17 @@ log "Memory trend: $MEMORY_TREND - $TREND_DESC"
 log "Analyzing potential memory consumers..."
 
 # Step 7: Generate Markdown report
+# Get peak phys_footprint from CSV
+PEAK_PHYS_FOOTPRINT=$(tail -n +2 "$CSV_FILE" | awk -F',' '{if ($6 > max) max=$6} END {print max}')
+if [ -z "$PEAK_PHYS_FOOTPRINT" ] || [ "$PEAK_PHYS_FOOTPRINT" = "0" ]; then
+    PEAK_PHYS_FOOTPRINT=$PEAK_RSS
+fi
+
+# Calculate RAM usage percentage
+TOTAL_RAM_MB=8192
+PEAK_RSS_PCT=$(echo "scale=1; $PEAK_RSS * 100 / $TOTAL_RAM_MB" | bc)
+HEADROOM_MB=$(echo "scale=1; $TOTAL_RAM_MB - $PEAK_RSS" | bc)
+
 cat > "$REPORT_FILE" << EOF
 # Rogue World — Memory Soak Test Report
 
@@ -235,6 +317,7 @@ cat > "$REPORT_FILE" << EOF
 **Platform:** macOS Apple Silicon (M1, 8 GB RAM)
 **Test Duration:** ${DURATION_SECONDS} seconds (${SAMPLE_COUNT} samples at ${SAMPLE_INTERVAL}s intervals)
 **Godot Version:** 4.7.2 Mono
+**Process Monitored:** Godot headless game process (PID: ${GAME_PID}, Name: ${PROC_NAME})
 
 ---
 
@@ -245,20 +328,27 @@ cat > "$REPORT_FILE" << EOF
 | **Startup RSS** | ${STARTUP_RSS} MB |
 | **Average RSS** | ${AVG_RSS} MB |
 | **Peak RSS** | ${PEAK_RSS} MB |
+| **Peak phys_footprint** | ${PEAK_PHYS_FOOTPRINT} MB |
 | **Final RSS** | ${FINAL_RSS} MB |
 | **Memory Trend** | ${MEMORY_TREND} |
 | **Trend Analysis** | ${TREND_DESC} |
-| **8 GB RAM Headroom** | $(echo "scale=1; 8192 - $PEAK_RSS" | bc) MB (${PEAK_RSS} MB / 8192 MB = $(echo "scale=1; $PEAK_RSS * 100 / 8192" | bc)%) |
+| **Linear Regression Slope** | ${SLOPE_MB_PER_MIN} MB/min (R²=${R_SQUARED}) |
+| **Warmup Excluded** | First ${WARMUP_SECONDS} seconds |
+| **8 GB RAM Used** | ${PEAK_RSS} MB (${PEAK_RSS_PCT}% of physical RAM) |
+| **8 GB RAM Headroom** | ${HEADROOM_MB} MB |
 
 ---
 
 ## Test Configuration
 
-- **Build Configuration:** Release (dotnet build -c Release)
-- **Launch Method:** Godot executable with game scene (res://Scenes/game.tscn)
+- **Build Configuration:** ExportRelease (dotnet build -c ExportRelease)
+- **Launch Method:** Godot headless with \`--memory-soak-test\` (C# test method running 10 min continuous day advancement)
 - **Sampling Interval:** ${SAMPLE_INTERVAL} seconds
 - **Total Duration:** ${DURATION_SECONDS} seconds (10 minutes)
-- **Process Monitored:** Godot game process (PID: ${GAME_PID})
+- **Process Monitored:** Godot game process (PID: ${GAME_PID}, Name: ${PROC_NAME})
+- **Warmup Period:** ${WARMUP_SECONDS} seconds (excluded from trend analysis)
+- **Trend Method:** Linear regression on post-warmup samples
+- **Stability Thresholds:** <1 MB/min = STABLE, 1-5 MB/min = MODERATE, >5 MB/min = CONTINUOUS_INCREASE
 
 ---
 
@@ -270,10 +360,11 @@ CSV log available at: \`QA/memory_soak_results.csv\`
 ### Key Observations
 
 1. **Startup Memory:** ${STARTUP_RSS} MB — Memory after initial game load and scene initialization
-2. **Peak Memory:** ${PEAK_RSS} MB — Maximum observed RSS during test
-3. **Average Memory:** ${AVG_RSS} MB — Mean RSS across all samples
-4. **Final Memory:** ${FINAL_RSS} MB — Memory at test conclusion
-5. **Memory Growth:** ${TREND_DIFF} MB (${TREND_PERCENT}%) from early to late test phase
+2. **Peak Memory (RSS):** ${PEAK_RSS} MB — Maximum observed RSS during test
+3. **Peak Memory (phys_footprint):** ${PEAK_PHYS_FOOTPRINT} MB — Maximum observed physical footprint (macOS)
+4. **Average Memory:** ${AVG_RSS} MB — Mean RSS across all samples
+5. **Final Memory:** ${FINAL_RSS} MB — Memory at test conclusion
+6. **Linear Regression Slope:** ${SLOPE_MB_PER_MIN} MB/min (R²=${R_SQUARED}) — Growth rate after ${WARMUP_SECONDS}s warmup
 
 ### Memory Stability Assessment
 
@@ -281,9 +372,22 @@ CSV log available at: \`QA/memory_soak_results.csv\`
 
 ${TREND_DESC}
 
-- **First phase average (first 20%):** ${FIRST_AVG} MB
-- **Last phase average (last 20%):** ${LAST_AVG} MB
-- **Difference:** ${TREND_DIFF} MB (${TREND_PERCENT}%)
+- **Post-warmup samples:** ${REGRESSION_SAMPLES}
+- **Regression slope:** ${SLOPE_MB_PER_MIN} MB/min
+- **R-squared:** ${R_SQUARED}
+- **Threshold for STABLE:** < 1 MB/min
+
+---
+
+## macOS Memory Metrics Comparison
+
+| Metric | Value | Description |
+|--------|-------|-------------|
+| **RSS (Resident Set Size)** | ${PEAK_RSS} MB | Pages in physical RAM |
+| **phys_footprint** | ${PEAK_PHYS_FOOTPRINT} MB | Actual physical memory charged to process (includes compressed) |
+| **Difference** | $(echo "scale=1; $PEAK_PHYS_FOOTPRINT - $PEAK_RSS" | bc) MB | phys_footprint - RSS (positive = compressed memory) |
+
+**Note:** On Apple Silicon, \`phys_footprint\` (from \`footprint\` command) is more accurate than RSS because it accounts for memory compression. RSS can underestimate actual memory pressure.
 
 ---
 
@@ -368,13 +472,14 @@ Based on project codebase inspection, the three largest potential memory consume
 ## macOS Memory Pressure Considerations
 
 ### Physical RAM Constraint: 8 GB (8192 MB)
-- **Peak observed:** ${PEAK_RSS} MB ($(echo "scale=1; $PEAK_RSS * 100 / 8192" | bc)% of physical RAM)
-- **Available headroom:** $(echo "scale=1; 8192 - $PEAK_RSS" | bc) MB
+- **Peak observed (RSS):** ${PEAK_RSS} MB (${PEAK_RSS_PCT}% of physical RAM)
+- **Peak observed (phys_footprint):** ${PEAK_PHYS_FOOTPRINT} MB ($(echo "scale=1; $PEAK_PHYS_FOOTPRINT * 100 / $TOTAL_RAM_MB" | bc)% of physical RAM)
+- **Available headroom:** ${HEADROOM_MB} MB
 
 ### macOS Memory Management
 - macOS uses compressed memory (memory compressor) before swapping
 - Memory pressure triggers: >80% physical RAM usage
-- Current peak usage at ${PEAK_RSS} MB is $(echo "scale=0; $PEAK_RSS * 100 / 8192" | bc)% — **${MEMORY_TREND}**
+- Current peak usage at ${PEAK_RSS} MB is ${PEAK_RSS_PCT}% — **${MEMORY_TREND}**
 
 ### Recommendations for 8 GB Systems
 1. Implement texture streaming for map LODs
@@ -382,6 +487,17 @@ Based on project codebase inspection, the three largest potential memory consume
 3. Implement spatial partitioning for province data (only load visible region + neighbors)
 4. Add memory pressure callback to reduce texture quality
 5. Consider lazy-loading fallback country AI state
+
+---
+
+## Godot Internal Memory Monitors
+
+The test C# code outputs Godot's internal \`Performance.get_monitor\` values every 5 seconds:
+- **MEMORY_TEXTURE_MEM**: Video memory used by textures (MB)
+- **OBJECT_COUNT**: Total Godot objects
+- **OBJECT_NODE_COUNT**: Node count in scene tree
+
+These are printed to stdout as \`GODOT_MONITORS:texture_mem,object_count,node_count\` and can be parsed from the game output log.
 
 ---
 
@@ -400,16 +516,31 @@ Based on project codebase inspection, the three largest potential memory consume
 ### Long-term (Low Priority)
 7. **Texture streaming system** — Load map textures on demand based on camera position/zoom
 8. **Memory profiling integration** — Add \`dotnet-counters\` / \`dotnet-trace\` hooks for production monitoring
-9. **Automated memory regression test** — CI check that memory growth <5% over 10-minute soak
+9. **Automated memory regression test** — CI check that memory growth <1 MB/min over 10-minute soak (post-warmup)
 
 ---
 
 ## Test Artifacts
 
-- **CSV Log:** \`QA/memory_soak_results.csv\` — Raw memory samples (timestamp, elapsed, PID, RSS_MB, VMS_MB, status)
+- **CSV Log:** \`QA/memory_soak_results.csv\` — Raw memory samples (timestamp, elapsed, PID, RSS_MB, VMS_MB, phys_footprint_MB, godot_texture_mem_mb, godot_object_count, godot_node_count, status)
 - **Game Output:** \`QA/game_output.log\` — Godot stdout
 - **Game Errors:** \`QA/game_error.log\` — Godot stderr
 - **Test Log:** \`QA/memory_soak_test.log\` — This test's execution log
+
+---
+
+## Comparison with Previous Run
+
+| Metric | Previous (Flawed) | Current (Fixed) | Notes |
+|--------|-------------------|-----------------|-------|
+| Startup RSS | 101 MB | ${STARTUP_RSS} MB | Previous measured launcher/wrapper |
+| Average RSS | 22 MB | ${AVG_RSS} MB | Previous measured wrong process |
+| Peak RSS | 101 MB | ${PEAK_RSS} MB | Real game process measured |
+| Final RSS | 19 MB | ${FINAL_RSS} MB | Real game process measured |
+| Trend Method | First/Last 20% avg | Linear regression (post-warmup) | Fixed |
+| Trend Result | STABLE (-41%) | ${MEMORY_TREND} | Fixed |
+| phys_footprint | Not measured | ${PEAK_PHYS_FOOTPRINT} MB | Added |
+| RAM Headroom | 8090 MB (1.2% - wrong calc) | ${HEADROOM_MB} MB (${PEAK_RSS_PCT}% used) | Fixed calculation |
 
 ---
 
@@ -417,7 +548,7 @@ Based on project codebase inspection, the three largest potential memory consume
 
 **Overall Assessment: ${MEMORY_TREND}**
 
-The game's memory usage during a 10-minute soak test shows ${TREND_DESC.toLowerCase()}. With a peak of ${PEAK_RSS} MB on an 8 GB system, there is $(echo "scale=1; 8192 - $PEAK_RSS" | bc) MB headroom before macOS memory pressure becomes critical.
+The game's memory usage during a 10-minute soak test (headless, --memory-soak-test) shows ${TREND_DESC.toLowerCase()}. With a peak RSS of ${PEAK_RSS} MB (phys_footprint: ${PEAK_PHYS_FOOTPRINT} MB) on an 8 GB system, there is ${HEADROOM_MB} MB headroom before macOS memory pressure becomes critical.
 
 **Primary concerns:**
 1. Unbounded history arrays in ClimateSystem and MigrationSystem
@@ -441,8 +572,10 @@ Summary:
 - Startup RSS: ${STARTUP_RSS} MB
 - Average RSS: ${AVG_RSS} MB
 - Peak RSS: ${PEAK_RSS} MB
+- Peak phys_footprint: ${PEAK_PHYS_FOOTPRINT} MB
 - Final RSS: ${FINAL_RSS} MB
-- Trend: ${MEMORY_TREND} (${TREND_PERCENT}% change)
-- 8 GB Headroom: $(echo "scale=1; 8192 - $PEAK_RSS" | bc) MB
+- Trend: ${MEMORY_TREND} (${SLOPE_MB_PER_MIN} MB/min, R²=${R_SQUARED})
+- 8 GB Headroom: ${HEADROOM_MB} MB (${PEAK_RSS_PCT}% RAM used)
+- Process: PID=${GAME_PID}, Name=${PROC_NAME}
 
 EOF

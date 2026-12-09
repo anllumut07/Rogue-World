@@ -830,3 +830,7 @@ func _province_info(pid: int) -> String:
 		terr.get(p["terrain"], "?"), " (kıyı)" if p["coastal"] else "",
 		(p["neighbors"] as Array).size(), pid]
 	return line
+
+func _toggle_borders_for_screenshot() -> void:
+	_borders_on = false
+	_apply_mode()

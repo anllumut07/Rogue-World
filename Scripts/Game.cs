@@ -375,7 +375,6 @@ public partial class Game : Control
 			GetTree().Quit(0);
 		};
 	}
-}
 
 	private async void InitializeForScreenshot(string[] args, int shotOutIdx, int shotAfterIdx, int camIdx)
 	{
@@ -384,6 +383,7 @@ public partial class Game : Control
 		string shotOutDir = "/tmp/shots";
 		double shotAfterSeconds = 8.0;
 		Vector3 camTargetLatLonZoom = new Vector3(0, 0, 1);
+		bool shotBordersOn = true;
 
 		if (shotOutIdx >= 0)
 			shotOutDir = args[shotOutIdx].Substring("--shot-out=".Length);
@@ -399,6 +399,13 @@ public partial class Game : Control
 			{
 				camTargetLatLonZoom = new Vector3((float)lat, (float)lon, (float)zoom);
 			}
+		}
+		// Check for borders flag
+		var bordersIdx = System.Array.FindIndex(args, a => a.StartsWith("--shot-borders="));
+		if (bordersIdx >= 0)
+		{
+			var val = args[bordersIdx].Substring("--shot-borders=".Length).ToLower();
+			shotBordersOn = val != "off" && val != "false" && val != "0";
 		}
 
 		// Ensure output directory exists
@@ -419,6 +426,7 @@ public partial class Game : Control
 		_screenshotShotAfterSeconds = shotAfterSeconds;
 		_screenshotShotOutDir = shotOutDir;
 		_screenshotTcs = mapReadyTcs;
+		_screenshotBordersOn = shotBordersOn;
 
 		// Wait for map_ready signal
 		await mapReadyTcs.Task;
@@ -431,6 +439,7 @@ public partial class Game : Control
 	private double _screenshotShotAfterSeconds;
 	private string _screenshotShotOutDir;
 	private System.Threading.Tasks.TaskCompletionSource<bool> _screenshotTcs;
+	private bool _screenshotBordersOn = true;
 
 	private void OnMapReadyForScreenshot()
 	{
@@ -439,9 +448,16 @@ public partial class Game : Control
 		// Position camera at target lat/lon
 		PositionCameraAtLatLon(_worldMap, _screenshotCamTarget.X, _screenshotCamTarget.Y, _screenshotCamTarget.Z);
 
+		// Toggle borders if requested
+		if (!_screenshotBordersOn && _worldMap != null)
+		{
+			_worldMap.Call("_toggle_borders_for_screenshot");
+		}
+
 		// Wait for shot-after delay + frames for rendering
 		GetTree().CreateTimer(_screenshotShotAfterSeconds).Timeout += OnScreenshotTimerTimeout;
 	}
+
 	private void TakeScreenshotAndQuit()
 	{
 		// Take screenshot - in headless mode, we need to render the viewport first

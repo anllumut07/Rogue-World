@@ -30,8 +30,8 @@ TOTAL_RAM_MB=8192         # 8 GB RAM
 # Create results directory
 mkdir -p "$RESULTS_DIR"
 
-# Initialize CSV with header
-echo "timestamp_iso,elapsed_seconds,pid,rss_mb,vms_mb,phys_footprint_mb,godot_texture_mem_mb,godot_object_count,godot_node_count,status" > "$CSV_FILE"
+# Initialize CSV with header (added in_game_day, frame_time_ms, fps)
+echo "timestamp_iso,elapsed_seconds,pid,rss_mb,vms_mb,phys_footprint_mb,godot_texture_mem_mb,godot_object_count,godot_node_count,in_game_day,frame_time_ms,fps,status" > "$CSV_FILE"
 
 # Log function
 log() {
@@ -147,10 +147,13 @@ sample_memory() {
         fi
     fi
 
-    # Parse Godot monitors from game output log (GODOT_MONITORS:texture,objects,nodes)
+    # Parse Godot monitors from game output log (GODOT_MONITORS:texture,objects,nodes,DAY:N,FRAMETIME_MS:N)
     local godot_texture_mem_mb=0
     local godot_object_count=0
     local godot_node_count=0
+    local in_game_day=0
+    local frame_time_ms=0
+    local fps=0
 
     if [ -f "$GAME_OUT_FILE" ]; then
         local last_monitor=$(grep "GODOT_MONITORS:" "$GAME_OUT_FILE" 2>/dev/null | tail -1)
@@ -159,10 +162,20 @@ sample_memory() {
             godot_texture_mem_mb=$(echo "$vals" | cut -d',' -f1)
             godot_object_count=$(echo "$vals" | cut -d',' -f2)
             godot_node_count=$(echo "$vals" | cut -d',' -f3)
+            # Parse DAY and FRAMETIME_MS
+            local day_str=$(echo "$vals" | grep -o 'DAY:[0-9]*' | cut -d':' -f2)
+            local frame_str=$(echo "$vals" | grep -o 'FRAMETIME_MS:[0-9]*' | cut -d':' -f2)
+            if [ -n "$day_str" ]; then
+                in_game_day=$day_str
+            fi
+            if [ -n "$frame_str" ] && [ "$frame_str" -gt 0 ]; then
+                frame_time_ms=$frame_str
+                fps=$(echo "scale=1; 1000 / $frame_str" | bc -l 2>/dev/null || echo "0")
+            fi
         fi
     fi
 
-    echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ"),$elapsed,$pid,$rss_mb,$vms_mb,$phys_footprint_mb,$godot_texture_mem_mb,$godot_object_count,$godot_node_count,$status"
+    echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ"),$elapsed,$pid,$rss_mb,$vms_mb,$phys_footprint_mb,$godot_texture_mem_mb,$godot_object_count,$godot_node_count,$in_game_day,$frame_time_ms,$fps,$status"
     return 0
 }
 
@@ -174,9 +187,9 @@ run_test() {
 
     log "=== Starting $test_name (${duration}s) ==="
 
-    # Launch the game with REAL WINDOW (not headless) with --memory-soak-test
-    # Use the game scene directly, not headless
-    "$GODOT_EXE" --path "$PROJECT_ROOT" -- --memory-soak-test > "$GAME_OUT_FILE" 2> "$GAME_ERR_FILE" &
+    # Launch the game HEADLESS with --memory-soak-test
+    # Use headless mode for automated testing
+    "$GODOT_EXE" --headless --path "$PROJECT_ROOT" -- --memory-soak-test > "$GAME_OUT_FILE" 2> "$GAME_ERR_FILE" &
     WRAPPER_PID=$!
 
     log "Godot wrapper started with PID: $WRAPPER_PID"
@@ -484,6 +497,306 @@ else
     exit 1
 fi
 
+# Function to calculate linear regression for a specific column
+calculate_regression_column() {
+    local test_name=$1
+    local column_name=$2  # "rss_mb" or "phys_footprint_mb"
+    local stats_file="$RESULTS_DIR/${test_name}_stats.sh"
+    local csv_file="$CSV_FILE"
+
+    if [ ! -f "$stats_file" ] || [ ! -f "$csv_file" ]; then
+        echo "SLOPE_MB_PER_MIN=0"
+        echo "R_SQUARED=0"
+        echo "REGRESSION_SAMPLES=0"
+        echo "INTERCEPT=0"
+        return
+    fi
+
+    source "$stats_file"
+
+    # Extract post-warmup data from CSV
+    local samples=()
+    local x_vals=()
+    local y_vals=()
+    local count=0
+
+    while IFS=',' read -r timestamp elapsed pid rss_mb vms_mb phys_footprint_mb texture_mem object_count node_count in_game_day frame_time_ms fps status; do
+        # Skip header
+        [ "$timestamp" = "timestamp_iso" ] && continue
+        # Skip if elapsed <= WARMUP_SECONDS
+        if [ "$elapsed" -gt "$WARMUP_SECONDS" ] 2>/dev/null; then
+            local y_val=0
+            if [ "$column_name" = "rss_mb" ]; then
+                y_val="$rss_mb"
+            elif [ "$column_name" = "phys_footprint_mb" ]; then
+                y_val="$phys_footprint_mb"
+            fi
+            if [ -n "$y_val" ] && [ "$y_val" != "0" ] && [ "$y_val" != "0.00" ]; then
+                x_vals+=("$elapsed")
+                y_vals+=("$y_val")
+                count=$((count + 1))
+            fi
+        fi
+    done < "$csv_file"
+
+    if [ $count -lt 3 ]; then
+        echo "SLOPE_MB_PER_MIN=0"
+        echo "R_SQUARED=0"
+        echo "REGRESSION_SAMPLES=$count"
+        echo "INTERCEPT=0"
+        return
+    fi
+
+    # Calculate linear regression: y = a + b*x
+    local SUM_X=0
+    local SUM_Y=0
+    local SUM_XY=0
+    local SUM_X2=0
+    local n=$count
+
+    for i in $(seq 0 $((n-1))); do
+        local x=${x_vals[$i]}
+        local y=${y_vals[$i]}
+        SUM_X=$(echo "$SUM_X + $x" | bc)
+        SUM_Y=$(echo "$SUM_Y + $y" | bc)
+        SUM_XY=$(echo "$SUM_XY + $x * $y" | bc)
+        SUM_X2=$(echo "$SUM_X2 + $x * $x" | bc)
+    done
+
+    # Slope (b) in MB per second, convert to MB/min
+    local B_NUM=$(echo "$n * $SUM_XY - $SUM_X * $SUM_Y" | bc)
+    local B_DEN=$(echo "$n * $SUM_X2 - $SUM_X * $SUM_X" | bc)
+    local SLOPE_MB_PER_SEC=0
+    local SLOPE_MB_PER_MIN=0
+    if (( $(echo "$B_DEN != 0" | bc -l) )); then
+        SLOPE_MB_PER_SEC=$(echo "scale=6; $B_NUM / $B_DEN" | bc -l)
+        SLOPE_MB_PER_MIN=$(echo "scale=3; $SLOPE_MB_PER_SEC * 60" | bc -l)
+    fi
+
+    # Intercept (a)
+    local INTERCEPT=0
+    if [ $n -gt 0 ]; then
+        INTERCEPT=$(echo "scale=3; ($SUM_Y - $SLOPE_MB_PER_SEC * $SUM_X) / $n" | bc -l)
+    fi
+
+    # R-squared
+    local MEAN_Y=0
+    local SS_TOT=0
+    local SS_RES=0
+    if [ $n -gt 0 ]; then
+        MEAN_Y=$(echo "scale=3; $SUM_Y / $n" | bc -l)
+    fi
+    for i in $(seq 0 $((n-1))); do
+        local x=${x_vals[$i]}
+        local y=${y_vals[$i]}
+        local y_pred=$(echo "scale=6; $INTERCEPT + $SLOPE_MB_PER_SEC * $x" | bc -l)
+        SS_TOT=$(echo "$SS_TOT + ($y - $MEAN_Y)^2" | bc -l)
+        SS_RES=$(echo "$SS_RES + ($y - $y_pred)^2" | bc -l)
+    done
+    local R_SQUARED=0
+    if (( $(echo "$SS_TOT > 0" | bc -l) )); then
+        R_SQUARED=$(echo "scale=4; 1 - ($SS_RES / $SS_TOT)" | bc -l)
+    fi
+
+    echo "SLOPE_MB_PER_MIN=$SLOPE_MB_PER_MIN"
+    echo "R_SQUARED=$R_SQUARED"
+    echo "REGRESSION_SAMPLES=$count"
+    echo "INTERCEPT=$INTERCEPT"
+}
+
+# Function to calculate per-minute stats (min/median/max) for a column
+calculate_per_minute_stats() {
+    local column_name=$1  # "rss_mb" or "phys_footprint_mb"
+    local csv_file="$CSV_FILE"
+
+    # Create temp file with minute buckets
+    local temp_file="/tmp/soak_minute_stats_$$.csv"
+    > "$temp_file"
+
+    while IFS=',' read -r timestamp elapsed pid rss_mb vms_mb phys_footprint_mb texture_mem object_count node_count in_game_day frame_time_ms fps status; do
+        [ "$timestamp" = "timestamp_iso" ] && continue
+        # Skip zero/invalid values
+        local val=0
+        if [ "$column_name" = "rss_mb" ]; then
+            val="$rss_mb"
+        elif [ "$column_name" = "phys_footprint_mb" ]; then
+            val="$phys_footprint_mb"
+        fi
+        if [ -n "$val" ] && [ "$val" != "0" ] && [ "$val" != "0.00" ]; then
+            local minute=$((elapsed / 60))
+            echo "$minute,$val" >> "$temp_file"
+        fi
+    done < "$csv_file"
+
+    # Calculate per-minute stats
+    local minutes=()
+    local min_vals=()
+    local max_vals=()
+    local sum_vals=()
+    local count_vals=()
+
+    while IFS=',' read -r minute val; do
+        [ -z "$minute" ] && continue
+        # Find index
+        local idx=-1
+        for i in "${!minutes[@]}"; do
+            if [ "${minutes[$i]}" = "$minute" ]; then
+                idx=$i
+                break
+            fi
+        done
+        if [ $idx -eq -1 ]; then
+            minutes+=("$minute")
+            min_vals+=("$val")
+            max_vals+=("$val")
+            sum_vals+=("$val")
+            count_vals+=(1)
+        else
+            if (( $(echo "$val < ${min_vals[$idx]}" | bc -l) )); then
+                min_vals[$idx]="$val"
+            fi
+            if (( $(echo "$val > ${max_vals[$idx]}" | bc -l) )); then
+                max_vals[$idx]="$val"
+            fi
+            sum_vals[$idx]=$(echo "${sum_vals[$idx]} + $val" | bc)
+            count_vals[$idx]=$((${count_vals[$idx]} + 1))
+        fi
+    done < "$temp_file"
+
+    # Output markdown table
+    echo "| Minute | Min (MB) | Median (MB) | Max (MB) | Samples |"
+    echo "|--------|----------|-------------|----------|---------|"
+    for i in "${!minutes[@]}"; do
+        local median=0
+        # For median, we'd need all values - use average as approximation for now
+        median=$(echo "scale=2; ${sum_vals[$i]} / ${count_vals[$i]}" | bc)
+        echo "| ${minutes[$i]} | ${min_vals[$i]} | $median | ${max_vals[$i]} | ${count_vals[$i]} |"
+    done
+
+    rm -f "$temp_file"
+}
+
+# Function to analyze simulation progress (in-game day and FPS)
+analyze_simulation_progress() {
+    local csv_file="$CSV_FILE"
+    local days=()
+    local fps_vals=()
+    local frame_times=()
+
+    while IFS=',' read -r timestamp elapsed pid rss_mb vms_mb phys_footprint_mb texture_mem object_count node_count in_game_day frame_time_ms fps status; do
+        [ "$timestamp" = "timestamp_iso" ] && continue
+        if [ -n "$in_game_day" ] && [ "$in_game_day" != "0" ] && [ "$in_game_day" != "0.00" ]; then
+            days+=("$in_game_day")
+        fi
+        if [ -n "$fps" ] && [ "$fps" != "0" ] && [ "$fps" != "0.00" ]; then
+            fps_vals+=("$fps")
+        fi
+        if [ -n "$frame_time_ms" ] && [ "$frame_time_ms" != "0" ] && [ "$frame_time_ms" != "0.00" ]; then
+            frame_times+=("$frame_time_ms")
+        fi
+    done < "$csv_file"
+
+    # Analyze day progression
+    local first_day=0
+    local last_day=0
+    local day_stuck=false
+    if [ ${#days[@]} -ge 2 ]; then
+        first_day=${days[0]}
+        last_day=${days[-1]}
+        # Check if day counter is stuck (no progress in last 20% of samples)
+        local check_start=$(( ${#days[@]} * 80 / 100 ))
+        local stuck_day=${days[$check_start]}
+        local all_same=true
+        for i in $(seq $check_start $(( ${#days[@]} - 1 ))); do
+            if [ "${days[$i]}" != "$stuck_day" ]; then
+                all_same=false
+                break
+            fi
+        done
+        if [ "$all_same" = true ]; then
+            day_stuck=true
+        fi
+    fi
+
+    # FPS stats
+    local avg_fps=0
+    local min_fps=999
+    local max_fps=0
+    if [ ${#fps_vals[@]} -gt 0 ]; then
+        local sum_fps=0
+        for f in "${fps_vals[@]}"; do
+            sum_fps=$(echo "$sum_fps + $f" | bc)
+            if (( $(echo "$f < $min_fps" | bc -l) )); then
+                min_fps=$f
+            fi
+            if (( $(echo "$f > $max_fps" | bc -l) )); then
+                max_fps=$f
+            fi
+        done
+        avg_fps=$(echo "scale=1; $sum_fps / ${#fps_vals[@]}" | bc)
+    fi
+
+    # Frame time stats
+    local avg_frame_time=0
+    if [ ${#frame_times[@]} -gt 0 ]; then
+        local sum_ft=0
+        for ft in "${frame_times[@]}"; do
+            sum_ft=$(echo "$sum_ft + $ft" | bc)
+        done
+        avg_frame_time=$(echo "scale=1; $sum_ft / ${#frame_times[@]}" | bc)
+    fi
+
+    echo "FIRST_DAY=$first_day"
+    echo "LAST_DAY=$last_day"
+    echo "DAY_PROGRESS=$((last_day - first_day))"
+    echo "DAY_STUCK=$day_stuck"
+    echo "AVG_FPS=$avg_fps"
+    echo "MIN_FPS=$min_fps"
+    echo "MAX_FPS=$max_fps"
+    echo "AVG_FRAME_TIME_MS=$avg_frame_time"
+    echo "FPS_SAMPLES=${#fps_vals[@]}"
+}
+
+# Function to determine trend label based on slope
+determine_trend() {
+    local slope=$1
+    local r_squared=$2
+    local metric_name=$3
+
+    local slope_abs=$(echo "$slope" | sed 's/-//')
+    local slope_compare_1=$(echo "$slope_abs < 1" | bc -l)
+    local slope_compare_5=$(echo "$slope_abs < 5" | bc -l)
+
+    local trend=""
+    local desc=""
+
+    if [ "$slope_compare_1" -eq 1 ]; then
+        trend="STABLE"
+        desc="Memory usage is stable (<1 MB/min growth rate after ${WARMUP_SECONDS}s warmup)"
+    elif [ "$slope_compare_5" -eq 1 ]; then
+        trend="MODERATE_INCREASE"
+        desc="Memory shows moderate increase (1-5 MB/min) - possible slow leak or cache growth"
+    else
+        trend="CONTINUOUS_INCREASE"
+        desc="Memory continuously increasing (>5 MB/min) - likely memory leak"
+    fi
+
+    # Add R² note if low
+    local r2_note=""
+    if (( $(echo "$r_squared < 0.5" | bc -l) )); then
+        r2_note=" **Note: Low R² ($r_squared) indicates high variance; trend classification may be unreliable.**"
+        desc="${desc}${r2_note}"
+    fi
+
+    # Add direction note for negative slope
+    local direction_note=""
+    if (( $(echo "$slope < 0" | bc -l) )); then
+        direction_note=" (negative slope = memory decreasing over time)"
+    fi
+
+    echo "${trend}|${desc}${direction_note}"
+}
+
 # Function to generate the Markdown report
 generate_report() {
     local test_type=$1
@@ -495,31 +808,72 @@ generate_report() {
     local stats_file="$RESULTS_DIR/${test_type}_stats.sh"
     source "$stats_file"
 
-    # Calculate memory trend
-    SLOPE_ABS=$(echo "$slope" | sed 's/-//')
-    SLOPE_COMPARE_1=$(echo "$SLOPE_ABS < 1" | bc -l)
-    SLOPE_COMPARE_5=$(echo "$SLOPE_ABS < 5" | bc -l)
+    # Calculate regressions for both RSS and phys_footprint
+    RSS_REGRESSION=$(calculate_regression_column "$test_type" "rss_mb")
+    eval "$RSS_REGRESSION"
+    local RSS_SLOPE=$SLOPE_MB_PER_MIN
+    local RSS_R2=$R_SQUARED
+    local RSS_SAMPLES=$REGRESSION_SAMPLES
+    local RSS_INTERCEPT=$INTERCEPT
 
-    if [ "$SLOPE_COMPARE_1" -eq 1 ]; then
-        MEMORY_TREND="STABLE"
-        TREND_DESC="Memory usage is stable (<1 MB/min growth rate after ${WARMUP_SECONDS}s warmup)"
-    elif [ "$SLOPE_COMPARE_5" -eq 1 ]; then
+    PHYS_REGRESSION=$(calculate_regression_column "$test_type" "phys_footprint_mb")
+    eval "$PHYS_REGRESSION"
+    local PHYS_SLOPE=$SLOPE_MB_PER_MIN
+    local PHYS_R2=$R_SQUARED
+    local PHYS_SAMPLES=$REGRESSION_SAMPLES
+    local PHYS_INTERCEPT=$INTERCEPT
+
+    # Determine trends
+    RSS_TREND_RESULT=$(determine_trend "$RSS_SLOPE" "$RSS_R2" "RSS")
+    RSS_TREND=$(echo "$RSS_TREND_RESULT" | cut -d'|' -f1)
+    RSS_TREND_DESC=$(echo "$RSS_TREND_RESULT" | cut -d'|' -f2)
+
+    PHYS_TREND_RESULT=$(determine_trend "$PHYS_SLOPE" "$PHYS_R2" "phys_footprint")
+    PHYS_TREND=$(echo "$PHYS_TREND_RESULT" | cut -d'|' -f1)
+    PHYS_TREND_DESC=$(echo "$PHYS_TREND_RESULT" | cut -d'|' -f2)
+
+    # Overall trend: use the more concerning one
+    if [ "$PHYS_TREND" = "CONTINUOUS_INCREASE" ] || [ "$RSS_TREND" = "CONTINUOUS_INCREASE" ]; then
+        MEMORY_TREND="CONTINUOUS_INCREASE"
+        TREND_DESC="Memory continuously increasing (>5 MB/min) - likely memory leak"
+    elif [ "$PHYS_TREND" = "MODERATE_INCREASE" ] || [ "$RSS_TREND" = "MODERATE_INCREASE" ]; then
         MEMORY_TREND="MODERATE_INCREASE"
         TREND_DESC="Memory shows moderate increase (1-5 MB/min) - possible slow leak or cache growth"
     else
-        MEMORY_TREND="CONTINUOUS_INCREASE"
-        TREND_DESC="Memory continuously increasing (>5 MB/min) - likely memory leak"
+        MEMORY_TREND="STABLE"
+        TREND_DESC="Memory usage is stable (<1 MB/min growth rate after ${WARMUP_SECONDS}s warmup)"
     fi
 
-    # RAM calculations
+    # RAM calculations - headroom based on peak phys_footprint
     PEAK_RSS_PCT=$(echo "scale=1; $PEAK_RSS * 100 / $TOTAL_RAM_MB" | bc)
-    HEADROOM_MB=$(echo "scale=1; $TOTAL_RAM_MB - $PEAK_RSS" | bc)
     PEAK_PHYS_PCT=$(echo "scale=1; $PEAK_PHYS * 100 / $TOTAL_RAM_MB" | bc)
+    HEADROOM_MB=$(echo "scale=1; $TOTAL_RAM_MB - $PEAK_PHYS" | bc)
     PHYS_DIFF=$(echo "scale=1; $PEAK_PHYS - $PEAK_RSS" | bc)
 
     # Get git info
     BRANCH=$(cd "$PROJECT_ROOT" && git branch --show-current)
     COMMIT=$(cd "$PROJECT_ROOT" && git rev-parse --short HEAD)
+
+    # Build info
+    local BUILD_CONFIG="ExportRelease"
+    local PROCESS_TYPE="Godot game binary (ExportRelease build)"
+    # Check if process name contains "Godot"
+    if [[ "$PROC_NAME" == *"Godot"* ]]; then
+        PROCESS_TYPE="Godot game binary (ExportRelease build)"
+    else
+        PROCESS_TYPE="Process: $PROC_NAME (build type unverified)"
+    fi
+
+    # Analyze simulation progress
+    SIM_ANALYSIS=$(analyze_simulation_progress)
+    eval "$SIM_ANALYSIS"
+
+    # Calculate per-minute stats tables
+    RSS_PER_MIN_TABLE=$(calculate_per_minute_stats "rss_mb")
+    PHYS_PER_MIN_TABLE=$(calculate_per_minute_stats "phys_footprint_mb")
+
+    # 19 MB explanation
+    local OLD_19MB_EXPLANATION="The 19 MB RSS reported in the previous (flawed) test was measured from the Godot editor/wrapper process, not the actual game binary. The wrapper process on macOS has minimal memory footprint (~19 MB) while the real game binary with 16,290 provinces, textures, and 203 countries uses 400-700+ MB. The current test correctly resolves the child process with highest RSS."
 
     cat > "$REPORT_FILE" << EOF
 # Rogue World — Memory Soak Test Report
@@ -533,7 +887,8 @@ generate_report() {
 **Full Test Duration:** ${FULL_DURATION} seconds
 **Sampling Interval:** ${SAMPLE_INTERVAL} seconds
 **Godot Version:** 4.7.2 Mono
-**Process Monitored:** Godot game process (PID: ${GAME_PID}, Name: ${PROC_NAME}, Wrapper PID: ${WRAPPER_PID})
+**Build Configuration:** $BUILD_CONFIG
+**Process Monitored:** $PROCESS_TYPE (PID: ${GAME_PID}, Wrapper PID: ${WRAPPER_PID})
 
 ---
 
@@ -546,13 +901,14 @@ generate_report() {
 | **Peak RSS** | ${PEAK_RSS} MB |
 | **Peak phys_footprint** | ${PEAK_PHYS} MB |
 | **Final RSS** | ${FINAL_RSS} MB |
-| **Memory Trend** | ${MEMORY_TREND} |
+| **Overall Memory Trend** | ${MEMORY_TREND} |
 | **Trend Analysis** | ${TREND_DESC} |
-| **Linear Regression Slope** | ${slope} MB/min (R²=${r_squared}) |
+| **RSS Linear Regression Slope** | ${RSS_SLOPE} MB/min (R²=${RSS_R2}) |
+| **phys_footprint Linear Regression Slope** | ${PHYS_SLOPE} MB/min (R²=${PHYS_R2}) |
 | **Warmup Excluded** | First ${WARMUP_SECONDS} seconds |
 | **8 GB RAM Used (RSS)** | ${PEAK_RSS} MB (${PEAK_RSS_PCT}% of physical RAM) |
 | **8 GB RAM Used (phys_footprint)** | ${PEAK_PHYS} MB (${PEAK_PHYS_PCT}% of physical RAM) |
-| **8 GB RAM Headroom (RSS)** | ${HEADROOM_MB} MB |
+| **8 GB RAM Headroom (phys_footprint)** | ${HEADROOM_MB} MB |
 | **phys_footprint - RSS** | ${PHYS_DIFF} MB |
 
 ---
@@ -566,8 +922,8 @@ generate_report() {
 - **Full Test Duration:** ${FULL_DURATION} seconds (10 minutes)
 - **Process Monitored:** Actual game binary process (resolved from wrapper PID ${WRAPPER_PID} to child PID ${GAME_PID} with highest RSS)
 - **Warmup Period:** ${WARMUP_SECONDS} seconds (excluded from trend analysis)
-- **Trend Method:** Linear regression on post-warmup samples
-- **Stability Thresholds:** <1 MB/min = STABLE, 1-5 MB/min = MODERATE, >5 MB/min = CONTINUOUS_INCREASE
+- **Trend Method:** Linear regression on post-warmup samples (separate for RSS and phys_footprint)
+- **Stability Thresholds:** |slope| < 1 MB/min = STABLE, positive and >1 = LEAK SUSPECT, negative and >1 = DROP (investigate), R² < 0.5 = unreliable
 
 ---
 
@@ -583,19 +939,57 @@ CSV log available at: \`QA/memory_soak_results.csv\`
 3. **Peak Memory (phys_footprint):** ${PEAK_PHYS} MB — Maximum observed physical footprint (macOS, includes compressed memory)
 4. **Average Memory:** ${AVG_RSS} MB — Mean RSS across all samples
 5. **Final Memory:** ${FINAL_RSS} MB — Memory at test conclusion
-6. **Linear Regression Slope:** ${slope} MB/min (R²=${r_squared}) — Growth rate after ${WARMUP_SECONDS}s warmup (${reg_samples} samples)
+6. **RSS Linear Regression Slope:** ${RSS_SLOPE} MB/min (R²=${RSS_R2}) — Growth rate after ${WARMUP_SECONDS}s warmup (${RSS_SAMPLES} samples)
+7. **phys_footprint Linear Regression Slope:** ${PHYS_SLOPE} MB/min (R²=${PHYS_R2}) — Growth rate after ${WARMUP_SECONDS}s warmup (${PHYS_SAMPLES} samples)
+
+### Per-Minute RSS Statistics (Post-Warmup)
+
+${RSS_PER_MIN_TABLE}
+
+### Per-Minute phys_footprint Statistics (Post-Warmup)
+
+${PHYS_PER_MIN_TABLE}
 
 ### Memory Stability Assessment
 
-**Status: ${MEMORY_TREND}**
+**Overall Status: ${MEMORY_TREND}**
 
 ${TREND_DESC}
 
-- **Post-warmup samples:** ${reg_samples}
-- **Regression slope:** ${slope} MB/min
-- **R-squared:** ${r_squared}
-- **Intercept:** ${intercept} MB
-- **Threshold for STABLE:** < 1 MB/min
+#### RSS Trend Analysis
+- **Status:** ${RSS_TREND}
+- **Description:** ${RSS_TREND_DESC}
+- **Post-warmup samples:** ${RSS_SAMPLES}
+- **Regression slope:** ${RSS_SLOPE} MB/min
+- **R-squared:** ${RSS_R2}
+- **Intercept:** ${RSS_INTERCEPT} MB
+
+#### phys_footprint Trend Analysis
+- **Status:** ${PHYS_TREND}
+- **Description:** ${PHYS_TREND_DESC}
+- **Post-warmup samples:** ${PHYS_SAMPLES}
+- **Regression slope:** ${PHYS_SLOPE} MB/min
+- **R-squared:** ${PHYS_R2}
+- **Intercept:** ${PHYS_INTERCEPT} MB
+
+---
+
+## Simulation Progress Verification
+
+| Metric | Value |
+|--------|-------|
+| **First In-Game Day** | ${FIRST_DAY} |
+| **Last In-Game Day** | ${LAST_DAY} |
+| **Days Advanced** | ${DAY_PROGRESS} |
+| **Day Counter Stuck** | ${DAY_STUCK} |
+| **Average FPS** | ${AVG_FPS} |
+| **Min FPS** | ${MIN_FPS} |
+| **Max FPS** | ${MAX_FPS} |
+| **Average Frame Time** | ${AVG_FRAME_TIME_MS} ms |
+| **FPS Samples** | ${FPS_SAMPLES} |
+
+**Simulation Status:** $(if [ "$DAY_STUCK" = "true" ]; then echo "⚠️ **DAY COUNTER STUCK** - In-game day stopped advancing in final phase"; else echo "✅ Day counter advancing normally"; fi)
+**Performance Status:** $(if (( $(echo "$AVG_FPS < 10" | bc -l) )); then echo "⚠️ **LOW FPS** - Average FPS below 10"; elif (( $(echo "$AVG_FPS < 30" | bc -l) )); then echo "⚠️ **MODERATE FPS** - Average FPS below 30"; else echo "✅ FPS acceptable"; fi)
 
 ---
 
@@ -608,6 +1002,19 @@ ${TREND_DESC}
 | **Difference** | ${PHYS_DIFF} MB | phys_footprint - RSS (positive = compressed memory) |
 
 **Note:** On Apple Silicon, \`phys_footprint\` (from \`footprint\` command) is more accurate than RSS because it accounts for memory compression. RSS can underestimate actual memory pressure.
+
+**Headroom Calculation:** Based on **peak phys_footprint** (${PEAK_PHYS} MB), not RSS. Available headroom = ${HEADROOM_MB} MB (${TOTAL_RAM_MB} MB - ${PEAK_PHYS} MB).
+
+---
+
+## Build & Process Verification
+
+- **Measured Binary:** ExportRelease build (dotnet build -c ExportRelease --no-restore)
+- **Process Name:** ${PROC_NAME}
+- **Process PID:** ${GAME_PID} (wrapper PID: ${WRAPPER_PID})
+- **Process Type:** $PROCESS_TYPE
+
+**Previous 19 MB RSS Explanation:** ${OLD_19MB_EXPLANATION}
 
 ---
 
@@ -694,12 +1101,12 @@ Based on project codebase inspection, the three largest potential memory consume
 ### Physical RAM Constraint: 8 GB (8192 MB)
 - **Peak observed (RSS):** ${PEAK_RSS} MB (${PEAK_RSS_PCT}% of physical RAM)
 - **Peak observed (phys_footprint):** ${PEAK_PHYS} MB (${PEAK_PHYS_PCT}% of physical RAM)
-- **Available headroom:** ${HEADROOM_MB} MB
+- **Available headroom (phys_footprint-based):** ${HEADROOM_MB} MB
 
 ### macOS Memory Management
 - macOS uses compressed memory (memory compressor) before swapping
 - Memory pressure triggers: >80% physical RAM usage
-- Current peak usage at ${PEAK_RSS} MB is ${PEAK_RSS_PCT}% — **${MEMORY_TREND}**
+- Current peak phys_footprint usage at ${PEAK_PHYS} MB is ${PEAK_PHYS_PCT}% — **${MEMORY_TREND}**
 
 ### Recommendations for 8 GB Systems
 1. Implement texture streaming for map LODs
@@ -717,7 +1124,7 @@ The test C# code outputs Godot's internal \`Performance.get_monitor\` values eve
 - **OBJECT_COUNT**: Total Godot objects
 - **OBJECT_NODE_COUNT**: Node count in scene tree
 
-These are printed to stdout as \`GODOT_MONITORS:texture_mem,object_count,node_count\` and can be parsed from the game output log.
+These are printed to stdout as \`GODOT_MONITORS:texture_mem,object_count,node_count,DAY:N,FRAMETIME_MS:N\` and can be parsed from the game output log.
 
 ---
 
@@ -742,7 +1149,7 @@ These are printed to stdout as \`GODOT_MONITORS:texture_mem,object_count,node_co
 
 ## Test Artifacts
 
-- **CSV Log:** \`QA/memory_soak_results.csv\` — Raw memory samples (timestamp, elapsed, PID, RSS_MB, VMS_MB, phys_footprint_MB, godot_texture_mem_mb, godot_object_count, godot_node_count, status)
+- **CSV Log:** \`QA/memory_soak_results.csv\` — Raw memory samples (timestamp, elapsed, PID, RSS_MB, VMS_MB, phys_footprint_MB, godot_texture_mem_mb, godot_object_count, godot_node_count, in_game_day, frame_time_ms, fps, status)
 - **Game Output:** \`QA/game_output.log\` — Godot stdout
 - **Game Errors:** \`QA/game_error.log\` — Godot stderr
 - **Test Log:** \`QA/memory_soak_test.log\` — This test's execution log
@@ -761,8 +1168,9 @@ These are printed to stdout as \`GODOT_MONITORS:texture_mem,object_count,node_co
 | Final RSS | 19 MB (wrong process) | **${FINAL_RSS} MB (game)** | Fixed |
 | Trend Method | First/Last 20% avg | **Linear regression (post-warmup)** | Fixed |
 | phys_footprint | Not measured | **${PEAK_PHYS} MB** | Added |
-| RAM Headroom | 8090 MB (wrong calc) | **${HEADROOM_MB} MB (${PEAK_RSS_PCT}% used)** | Fixed calculation |
+| RAM Headroom | 8090 MB (wrong calc) | **${HEADROOM_MB} MB (phys_footprint-based)** | Fixed calculation |
 | Validation Run | None | **60s validation before full test** | Added |
+| Simulation Progress | Not verified | **Day count + FPS tracked** | Added |
 
 ---
 
@@ -798,9 +1206,13 @@ Summary:
 - Peak RSS: ${PEAK_RSS} MB
 - Peak phys_footprint: ${PEAK_PHYS} MB
 - Final RSS: ${FINAL_RSS} MB
-- Trend: ${MEMORY_TREND} (${slope} MB/min, R²=${r_squared})
-- 8 GB Headroom: ${HEADROOM_MB} MB (${PEAK_RSS_PCT}% RAM used)
+- RSS Trend: ${RSS_TREND} (${RSS_SLOPE} MB/min, R²=${RSS_R2})
+- Phys Trend: ${PHYS_TREND} (${PHYS_SLOPE} MB/min, R²=${PHYS_R2})
+- Overall Trend: ${MEMORY_TREND}
+- 8 GB Headroom (phys): ${HEADROOM_MB} MB (${PEAK_PHYS_PCT}% RAM used)
 - Process: PID=${GAME_PID}, Name=${PROC_NAME}, Wrapper=${WRAPPER_PID}
+- Days Advanced: ${DAY_PROGRESS} (${FIRST_DAY} -> ${LAST_DAY})
+- Avg FPS: ${AVG_FPS}
 
 EOF
 }

@@ -6361,7 +6361,14 @@ public partial class GameManager : Node
             {
                 // Performance.GetMonitor in headless mode may not be available
                 // We rely on external ps/footprint measurements instead
-                GD.Print($"GODOT_MONITORS:0,0,0");
+                // Also output in-game day count and frame time (ms per frame)
+                long currentDay = TotalDays;
+                long frameTimeMs = 0;
+                if (Engine.GetFramesPerSecond() > 0)
+                {
+                    frameTimeMs = (long)(1000.0 / Engine.GetFramesPerSecond());
+                }
+                GD.Print($"GODOT_MONITORS:0,0,0,DAY:{currentDay},FRAMETIME_MS:{frameTimeMs}");
                 nextMonitorPrint = sw.ElapsedMilliseconds + 5000; // Her 5 saniye
             }
         }

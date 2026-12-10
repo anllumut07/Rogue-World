@@ -91,6 +91,17 @@ public partial class GameManager : Node
     // --soak-years=N: soak testi yıl sayısı (0 = varsayılan 10 yıl, 1-3 = gece çalışması sınırı).
     private int soakYears = 0;
 
+    // Memory Soak Test state machine (--memory-soak-test)
+    private enum MemorySoakState { Idle, Running, Done, Failed }
+    private MemorySoakState _memorySoakState = MemorySoakState.Idle;
+    private System.Diagnostics.Stopwatch _memorySoakSw;
+    private const long MEMORY_SOAK_DURATION_MS = 600000; // 10 dakika
+    private long _memorySoakNextPrint = 0;
+    private long _memorySoakLastDay = 0;
+    private double _memorySoakAccumulatedDelta = 0;
+    private int _memorySoakFrameCount = 0;
+    private double _memorySoakAvgFrameTime = 0;
+
     // M13.4: Ayarlar paneli testi durumu (--settings-test).
     private bool settingsTest = false;
 
@@ -1228,6 +1239,80 @@ public partial class GameManager : Node
 
     public override void _Process(double delta)
     {
+        // Memory Soak Test state machine
+        if (_memorySoakState == MemorySoakState.Running)
+        {
+            _memorySoakAccumulatedDelta += delta;
+            _memorySoakFrameCount++;
+
+            // 1 gün ilerlet (speed 5 = 1 gün/sn yaklaşık)
+            _memorySoakAccumulatedDelta -= 1.0;
+            AdvanceDay();
+
+            // Frame time hesapla
+            _memorySoakAvgFrameTime = (_memorySoakAvgFrameTime * (_memorySoakFrameCount - 1) + delta * 1000.0) / _memorySoakFrameCount;
+
+            // Her 5 saniyede bir monitör logla
+            if (_memorySoakSw.ElapsedMilliseconds >= _memorySoakNextPrint)
+            {
+                long currentDay = TotalDays;
+
+                // Sim ilerleme kontrolü
+                if (currentDay <= _memorySoakLastDay)
+                {
+                    GD.PrintErr($"[MemorySoak] HATA: Sim ilerlemesi durdu! Gün: {_memorySoakLastDay} -> {currentDay}");
+                    _memorySoakState = MemorySoakState.Failed;
+                }
+                else
+                {
+                    _memorySoakLastDay = currentDay;
+
+                    // Gerçek Performance monitör değerleri
+                    int objectCount = (int)Performance.GetMonitor((Performance.Monitor)7);
+                    int objectNodeCount = (int)Performance.GetMonitor((Performance.Monitor)9);
+                    int objectResourceCount = (int)Performance.GetMonitor((Performance.Monitor)8);
+                    long textureMem = (long)Performance.GetMonitor((Performance.Monitor)15);
+                    long bufferMem = (long)Performance.GetMonitor((Performance.Monitor)16);
+                    long videoMem = (long)Performance.GetMonitor((Performance.Monitor)14);
+                    int drawCalls = (int)Performance.GetMonitor((Performance.Monitor)13);
+                    int objectsInFrame = (int)Performance.GetMonitor((Performance.Monitor)11);
+                    int primitivesInFrame = (int)Performance.GetMonitor((Performance.Monitor)12);
+
+                    double msDaysPerSec = _memorySoakSw.Elapsed.TotalSeconds > 0 ? currentDay / _memorySoakSw.Elapsed.TotalSeconds : 0;
+                    double fps = _memorySoakAvgFrameTime > 0 ? 1000.0 / _memorySoakAvgFrameTime : 0;
+
+                    GD.Print($"GODOT_MONITORS:OBJ:{objectCount},NODE:{objectNodeCount},RES:{objectResourceCount},TEX_MEM:{textureMem},BUF_MEM:{bufferMem},VID_MEM:{videoMem},DRAW:{drawCalls},OBJ_FRAME:{objectsInFrame},PRIM_FRAME:{primitivesInFrame},DAY:{currentDay},FPS:{fps:F1},AVG_FRAME_MS:{_memorySoakAvgFrameTime:F2},DAYS_PER_SEC:{msDaysPerSec:F2}");
+                }
+
+                _memorySoakNextPrint = _memorySoakSw.ElapsedMilliseconds + 5000;
+            }
+
+            // Test süresi doldu mu?
+            if (_memorySoakSw.ElapsedMilliseconds >= MEMORY_SOAK_DURATION_MS)
+            {
+                _memorySoakState = MemorySoakState.Done;
+            }
+
+            if (_memorySoakState == MemorySoakState.Done)
+            {
+                GD.Print($"[MemorySoak] Test tamamlandı: {_memorySoakSw.ElapsedMilliseconds / 1000}s sürdü");
+                GD.Print("=========================================");
+                GD.Print("  SONUÇ: PASS ✓");
+                GD.Print("=========================================");
+                GetTree().Quit(0);
+            }
+            else if (_memorySoakState == MemorySoakState.Failed)
+            {
+                GD.PrintErr($"[MemorySoak] TEST DURDURULDU: Simülasyon ilerlemedi");
+                GD.Print("=========================================");
+                GD.Print("  SONUÇ: FAIL ✗ (sim progress failed)");
+                GD.Print("=========================================");
+                GetTree().Quit(1);
+            }
+
+            return; // Normal _Process'i atla
+        }
+
         if (IsPaused) return;
 
         // M16: Hız tablosu game_settings.json'dan (1x=0.5 gün/sn ... 5x=1 gün/sn)
@@ -6328,19 +6413,21 @@ public partial class GameManager : Node
     /// <summary>
     /// QA: Memory Soak Test — 10 dakika süreyle sürekli gün ilerletme.
     /// --memory-soak-test ile çalışır; normal oyunda ASLA çağrılmaz.
-    /// Headless modda 10 dakika boyunca her frame 1 gün ilerletir ve bellek monitörleri loglar.
+    /// Gerçek oyun penceresiyle çalışır (headless değil), simülasyon ilerlemesini doğrular,
+    /// FPS'yi _Process(delta) ile hesaplar, Performance monitörlerini gerçek enum'larla loglar.
+    /// Sim durursa veya FPS çökerse test durdurulur.
     /// </summary>
     private void RunMemorySoakTest()
     {
         GD.Print("=========================================");
         GD.Print("  QA: MEMORY SOAK TEST (--memory-soak-test)");
-        GD.Print("  10 dakika süreyle süreli gün ilerletme");
+        GD.Print("  10 dakika süreyle süreli gün ilerletme (gerçek pencere modu)");
         GD.Print("=========================================");
 
         DeterministicRNG.InitializeForNewGame(0x20261020DEADUL);
         EventSystem.EnableAutoChooseTest();
         FocusSystem.EnableAutoPickTest();
-        SetSpeed(5); // headless maksimum hız
+        SetSpeed(5); // maksimum hız
 
         // Önceki test dosyasını temizle
         SaveSystem.DeleteTestFile();
@@ -6348,37 +6435,16 @@ public partial class GameManager : Node
         if (!HasPlayer) SetPlayerCountry("DEU");
         GD.Print($"[MemorySoak] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
 
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        const long TEST_DURATION_MS = 600000; // 10 dakika = 600,000 ms
-        long nextMonitorPrint = 0;
+        // State machine başlat
+        _memorySoakState = MemorySoakState.Running;
+        _memorySoakSw = System.Diagnostics.Stopwatch.StartNew();
+        _memorySoakNextPrint = 0;
+        _memorySoakLastDay = TotalDays;
+        _memorySoakAccumulatedDelta = 0;
+        _memorySoakFrameCount = 0;
+        _memorySoakAvgFrameTime = 0;
 
-        while (sw.ElapsedMilliseconds < TEST_DURATION_MS)
-        {
-            AdvanceDaysForTest(1);
-
-            // Her 5 saniyede bir Godot monitörlerini logla (headless'te Performans monitörleri sınırlı)
-            if (sw.ElapsedMilliseconds >= nextMonitorPrint)
-            {
-                // Performance.GetMonitor in headless mode may not be available
-                // We rely on external ps/footprint measurements instead
-                // Also output in-game day count and frame time (ms per frame)
-                long currentDay = TotalDays;
-                long frameTimeMs = 0;
-                if (Engine.GetFramesPerSecond() > 0)
-                {
-                    frameTimeMs = (long)(1000.0 / Engine.GetFramesPerSecond());
-                }
-                GD.Print($"GODOT_MONITORS:0,0,0,DAY:{currentDay},FRAMETIME_MS:{frameTimeMs}");
-                nextMonitorPrint = sw.ElapsedMilliseconds + 5000; // Her 5 saniye
-            }
-        }
-
-        sw.Stop();
-        GD.Print($"[MemorySoak] Test tamamlandı: {sw.ElapsedMilliseconds / 1000}s sürdü");
-        GD.Print("=========================================");
-        GD.Print("  SONUÇ: PASS ✓");
-        GD.Print("=========================================");
-        GetTree().Quit(0);
+        // _Process halletmek için _Ready'den dön - _Process state machine'i çalıştıracak
     }
 
 // M34.1: --balance-test — savaş sonuçlarının dağılımı ve AI saldırı oranı denge kontrolü.

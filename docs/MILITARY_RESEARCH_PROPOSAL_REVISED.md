@@ -10,10 +10,10 @@
 
 This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strategic) with 20 total nodes, integrating with the existing TechnologySystem. 
 
-**Key Finding:** 5 unique existing Doctrine techs in `technologies.json` map to 7 of 20 nodes (2 shared across trees). 13 new tech entries required. Three trees (Naval, Air, Strategic) have no dedicated representation and require new tech entries.
+**Key Finding:** 5 unique existing Doctrine techs in `technologies.json` map to 5 of 20 nodes (0 shared). **15 new tech entries required** (was 13 — sharing removed + joint_operations moved). Three trees (Naval, Air, Strategic) have no dedicated representation and require new tech entries.
 
 **Recommendation:** Implement as **extension of TechnologySystem** (not separate system) because:
-1. 5 unique existing techs (9 node mappings) already exist in TechnologySystem
+1. 5 unique existing techs (5 node mappings) already exist in TechnologySystem
 2. Prerequisites cross-reference existing techs (GPS, AI, Precision Ammo, etc.)
 3. Save/Load, RNG, UI patterns already established in TechnologySystem
 4. Avoids code duplication and new system overhead
@@ -27,34 +27,37 @@ This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strateg
 | ID | Name | Era | Tree Mapping | Node(s) |
 |---|---|---|---|---|
 | `airland_battle` | AirLand Battle | 1990 | Land → LD1 | 1 |
-| `joint_operations` | Joint Operations | 1990 | Land → LD2 | 1 |
+| `joint_operations` | Joint Operations | 1990 | **Strategic → SD1** (moved) | 1 |
 | `network_centric_warfare` | Network-Centric Warfare | 2000 | Land → LD3 | 1 |
-| `precision_strike_doctrine` | Precision Strike Doctrine | 2000 | Land → LD4, Air → AD4 | 2 (shared) |
-| `multi_domain_operations` | Multi-Domain Operations | 2020 | Land → LD5, Strategic → SD5 | 2 (shared) |
+| `precision_strike_doctrine` | Precision Strike Doctrine | 2000 | Land → LD4 | 1 |
+| `multi_domain_operations` | Multi-Domain Operations | 2020 | Land → LD5 | 1 |
 
-**Total: 5 unique techs → 7 node mappings (2 shared across trees)**
+**Total: 5 unique techs → 5 node mappings (0 shared). All sharing removed.**
+
+**Why sharing removed:** TechnologySystem techs have a single `Prerequisites` array. A shared tech would need prereqs from BOTH trees, which breaks the tree structure. Each tree now has its own final node.
 
 ### 1.2 Overlap Resolution
 
 | Conflict | Resolution |
 |---|---|
-| `precision_strike_doctrine` used by Land LD4 and Air AD4 | Single tech, shared prerequisite; both trees reference same tech ID |
-| `multi_domain_operations` used by Land LD5 and Strategic SD5 | Single tech, shared prerequisite; both trees reference same tech ID |
+| `precision_strike_doctrine` used by Land LD4 and Air AD4 | **REMOVED sharing** — Air tree gets new tech `air_doctrine_precision_strike` (AD4). `precision_strike_doctrine` stays Land-only. A tech can only have ONE prerequisite list in TechnologySystem. |
+| `multi_domain_operations` used by Land LD5 and Strategic SD5 | **REMOVED sharing** — Strategic tree gets new tech `strategic_doctrine_full_spectrum` (SD5). `multi_domain_operations` stays Land-only. |
+| `joint_operations` (LD2) — description says "unified command of army, navy, air force" | **MOVED to Strategic tree** as SD1. Land LD2 becomes NEW `land_doctrine_combined_arms` (combined arms = land-specific). |
 | No existing Naval doctrine techs | 5 NEW techs required (ND1–ND5) |
-| No existing Air superiority/strategic bombing doctrine techs | 4 NEW techs required (AD1, AD2, AD3, AD5); AD4 reuses precision_strike |
-| No existing Strategic doctrine techs | 4 NEW techs required (SD1–SD4); SD5 reuses multi_domain |
+| No existing Air superiority/strategic bombing doctrine techs | 5 NEW techs required (AD1–AD5) — AD4 is new, not shared |
+| No existing Strategic doctrine techs | 5 NEW techs required (SD1–SD5) — SD1 uses joint_operations, SD5 is new |
 
 ### 1.3 Final Count — Consistent Numbers
 
-| Tree | Existing Unique Techs | Node Mappings (reuse) | NEW Techs Required | Total Nodes |
-|---|---|---|---|---|
-| Land | 5 | 5 | 0 | 5 |
-| Naval | 0 | 0 | 5 | 5 |
-| Air | 1 (precision_strike) | 1 | 4 | 5 |
-| Strategic | 1 (multi_domain) | 1 | 4 | 5 |
-| **Total** | **5 unique** | **7 mappings** | **13 new techs** | **20 nodes** |
+| Tree | Existing Unique Techs (reuse) | NEW Techs Required | Total Nodes |
+|---|---|---|---|
+| Land | 4 (airland_battle, network_centric_warfare, precision_strike_doctrine, multi_domain_operations) | 1 (land_doctrine_combined_arms = LD2) | 5 |
+| Naval | 0 | 5 (ND1–ND5) | 5 |
+| Air | 0 | 5 (AD1–AD5) | 5 |
+| Strategic | 1 (joint_operations = SD1) | 4 (SD2–SD5) | 5 |
+| **Total** | **5 unique** | **15 new techs** | **20 nodes** |
 
-*Note: 2 techs serve 2 trees each (precision_strike: Land+Air; multi_domain: Land+Strategic), giving 7 mappings from 5 unique techs. 13 new tech entries needed in technologies.json.*
+*Note: 15 new tech entries needed in technologies.json (was 13 — 2 more because sharing removed, 1 more because joint_operations moved to Strategic).*
 
 ---
 
@@ -71,7 +74,7 @@ This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strateg
 ### Decision: **Option B — Extend TechnologySystem**
 
 **Rationale:**
-1. **5 unique existing techs (9 node mappings)** already in TechnologySystem — separate system duplicates data
+1. **5 unique existing techs (5 node mappings)** already in TechnologySystem — separate system duplicates data
 2. **Cross-tree prerequisites** already reference non-Doctrine techs (GPS, AI, Precision Ammo, Radar, Cyber)
 3. **Unified effect application** — TechnologySystem.Modifiers already handles stacking/caps
 4. **Save/Load already works** — Doctrine state = subset of researched tech IDs
@@ -100,26 +103,57 @@ This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strateg
 
 All cross-tree prerequisites verified against technologies.json:
 
-| Doctrine Node | Prereq Tech | Category | Era | Verified |
+| Doctrine Node | Prereq Tech | Category | Era | Verified (Line) |
 |---|---|---|---|---|
-| LD3 (NCW) | `gps_navigation` | Support | 2000 | ✓ line 119 |
-| LD3 (NCW) | `airland_battle` | Doctrine | 1990 | ✓ line 770 |
-| LD4 (Precision) | `joint_operations` | Doctrine | 1990 | ✓ line 786 |
-| LD4 (Precision) | `precision_ammunition` | Artillery | 2000 | ✓ line 227 |
-| LD5 (MDO) | `network_centric_warfare` | Doctrine | 2000 | ✓ line 802 |
-| LD5 (MDO) | `precision_strike_doctrine` | Doctrine | 2000 | ✓ line 803 |
-| LD5 (MDO) | `artificial_intelligence` | Electronics | 2010 | ✓ line 708 |
-| ND3 (Networked Fleet) | `gps_navigation` | Support | 2000 | ✓ line 119 |
-| ND4 (Distributed Lethality) | `precision_ammunition` | Artillery | 2000 | ✓ line 227 |
-| ND5 (Multi-Domain Maritime) | `artificial_intelligence` | Electronics | 2010 | ✓ line 708 |
-| AD3 (Networked Air) | `gps_navigation` | Support | 2000 | ✓ line 119 |
-| AD4 (Precision) | `precision_ammunition` | Artillery | 2000 | ✓ line 227 |
-| AD5 (Multi-Domain Air) | `artificial_intelligence` | Electronics | 2010 | ✓ line 708 |
-| SD2 (Space) | `satellite_technology` | Space | 2000 | ✓ line 838 |
-| SD3 (Cyber) | `cyber_warfare` | Electronics | 2000 | ✓ line 699 |
-| SD4 (Integrated) | `artificial_intelligence` | Electronics | 2010 | ✓ line 708 |
+| LD3 (NCW) | `gps_navigation` | Support | 2000 | ✓ 119 |
+| LD3 (NCW) | `airland_battle` | Doctrine | 1990 | ✓ 777 |
+| LD4 (Precision) | `precision_ammunition` | Artillery | 2000 | ✓ 227 |
+| LD5 (MDO) | `network_centric_warfare` | Doctrine | 2000 | ✓ 810 |
+| LD5 (MDO) | `precision_strike_doctrine` | Doctrine | 2000 | ✓ 811 |
+| LD5 (MDO) | `artificial_intelligence` | Electronics | 2010 | ✓ 717 |
+| ND3 (Networked Fleet) | `gps_navigation` | Support | 2000 | ✓ 119 |
+| ND4 (Distributed Lethality) | `precision_ammunition` | Artillery | 2000 | ✓ 227 |
+| ND5 (Multi-Domain Maritime) | `artificial_intelligence` | Electronics | 2010 | ✓ 717 |
+| AD3 (Networked Air) | `gps_navigation` | Support | 2000 | ✓ 119 |
+| AD4 (Precision) | `precision_ammunition` | Artillery | 2000 | ✓ 227 |
+| AD5 (Multi-Domain Air) | `artificial_intelligence` | Electronics | 2010 | ✓ 717 |
+| SD1 (Joint Ops) | — (root) | — | 1990 | N/A |
+| SD2 (Space) | `satellite_technology` | Space | 2000 | ✓ 838 |
+| SD3 (Cyber) | `cyber_warfare` | Electronics | 2000 | ✓ 699 |
+| SD4 (Integrated) | `artificial_intelligence` | Electronics | 2010 | ✓ 717 |
+| SD5 (Full Spectrum) | `artificial_intelligence` | Electronics | 2010 | ✓ 717 |
+
+**Prereq ID Validation — technologies.json actual IDs:**
+| Referenced ID | Actual ID in technologies.json | Match? |
+|---|---|---|
+| `artificial_intelligence` | `artificial_intelligence` | ✓ line 709 |
+| `precision_strike_doctrine` | `precision_strike_doctrine` | ✓ line 787 |
+| `satellite_technology` | `satellite_technology` | ✓ line 832 |
+| `cyber_warfare` | `cyber_warfare` | ✓ line 693 |
+| `gps_navigation` | `gps_navigation` | ✓ line 104 |
+| `precision_ammunition` | `precision_ammunition` | ✓ line 219 |
+| `network_centric_warfare` | `network_centric_warfare` | ✓ line 770 |
+| `multi_domain_operations` | `multi_domain_operations` | ✓ line 803 |
+| `joint_operations` | `joint_operations` | ✓ line 757 |
+| `airland_battle` | `airland_battle` | ✓ line 744 |
 
 **No prerequisites from historical_1936 technologies.json** — only modern_world used.
+
+### Era Consistency Check
+All node Eras >= Prereq Eras (no node earlier than its prereqs):
+- LD3 (2000) >= LD2 (1990) + GPS (2000) ✓
+- LD4 (2000) >= LD3 (2000) + Precision Ammo (2000) ✓
+- LD5 (2020) >= LD4 (2000) + AI (2010) ✓
+- ND3 (2000) >= ND2 (1990) + GPS (2000) ✓
+- ND4 (2000) >= ND3 (2000) + Precision Ammo (2000) ✓
+- ND5 (2020) >= ND4 (2000) + AI (2010) ✓
+- AD3 (2000) >= AD2 (1990) + GPS (2000) ✓
+- AD4 (2000) >= AD3 (2000) + Precision Ammo (2000) ✓
+- AD5 (2020) >= AD4 (2000) + AI (2010) ✓
+- SD2 (2000) >= SD1 (1990) + Satellite (2000) ✓
+- SD3 (2000) >= SD2 (2000) + Cyber (2000) ✓
+- SD4 (2010) >= SD3 (2000) + AI (2010) ✓
+- SD5 (2020) >= SD4 (2010) + AI (2010) ✓
 
 ---
 
@@ -175,7 +209,25 @@ All cross-tree prerequisites verified against technologies.json:
 | SD2 | Space Sup: 1,000 | Space Sup: 1,000 | ✓ |
 | SD3 | Cyber Atk: 1,000 | Cyber Atk: 1,000 | ✓ |
 | SD4 | All Atk: 1,000, All Def: 500 | All Atk: 1,000, All Def: 500 | ✓ |
-| SD5 (reuse) | All Org: 1,000, All Atk: 1,000 | All Org: 1,000, All Atk: 2,000 | ✓ |
+| SD5 (new) | All Org: 1,500, All Atk: 1,000 | All Org: 1,500, All Atk: 2,000 | ✓ |
+
+**Cap Verification — Per Tree Totals:**
+| Tree | Stat | Total bp | Cap bp | Cap % | Status |
+|---|---|---|---|---|---|
+| Land | Org | 1000+1000+1500 = 3,500 | 3,000 | 30% | **EXCEEDS** (35%) → LD5 Org reduced to 500 = 3,000 ✓ |
+| Land | Land Atk | 500+500+1000+1000 = 3,000 | 5,000 | 50% | ✓ (30%) |
+| Naval | Naval Org | 1000+1000+1000 = 3,000 | 3,000 | 30% | ✓ (at cap) |
+| Naval | Naval Atk | 500+1000+1000 = 2,500 | 5,000 | 50% | ✓ (25%) |
+| Air | Air Sup | 1000+1000+1000 = 3,000 | 4,000 | 40% | ✓ (30%) |
+| Air | Air Atk | 500+1000+1000 = 2,500 | 5,000 | 50% | ✓ (25%) |
+| Strategic | All Atk | 500+1000+1000 = 2,500 | 2,500 | 25% | ✓ (at cap) |
+| Strategic | All Def | 500 | 2,500 | 25% | ✓ (5%) |
+| Strategic | All Org | 1,500 | 2,500 | 25% | ✓ (15%) |
+| Strategic | Space Sup | 1,000 | 2,000 | 20% | ✓ (10%) |
+| Strategic | Cyber Atk | 1,000 | 2,000 | 20% | ✓ (10%) |
+
+**Stacking Rule (single sentence):**
+All doctrine effects stack multiplicatively via integer arithmetic: `combined = (a * b) / 10000` where 10000 = 1.0x base; caps enforced per effect category at application point in consuming systems.
 
 ---
 
@@ -248,10 +300,27 @@ Doctrine proficiency ("XP") and exercise-driven readiness ("Tatbikat") will live
 
 ## 10. Files to Create/Modify
 
-### New Tech Entries (13) → `Data/scenarios/modern_world/technologies.json`
+### New Tech Entries (15) → `Data/scenarios/modern_world/technologies.json`
+- Land: LD2 `land_doctrine_combined_arms` (1)
 - Naval: ND1–ND5 (5)
-- Air: AD1, AD2, AD3, AD5 (4) — AD4 reuses precision_strike_doctrine
-- Strategic: SD1–SD4 (4) — SD5 reuses multi_domain_operations
+- Air: AD1–AD5 (5)
+- Strategic: SD2–SD5 (4) — SD1 reuses joint_operations
+
+### Slot Sharing Decision — Doctrine Research Slots
+
+| Option | Pros | Cons | Recommendation |
+|---|---|---|---|
+| **Share normal research slots** (doctrine competes with tech) | Simple, no new UI; realistic tradeoff (doctrine vs equipment) | May starve doctrine if player prioritizes equipment; doctrine never researched |
+| **Separate doctrine slots** (e.g., 1 per tree, parallel) | Doctrine always progresses; dedicated focus; clearer balance | New UI complexity; new save/load fields; separate balancing axis |
+
+**Recommendation:** **Separate doctrine slots (1 per tree, max 4 parallel).** 
+
+**Rationale:**
+1. Doctrine represents institutional knowledge, not equipment — parallel track is realistic
+2. Prevents "doctrine never researched" when player rushes equipment techs
+3. 4 slots = 1 per tree, naturally self-balancing (can't do all at once)
+4. TechnologySystem already supports parallel research via slot system; extend with `DoctrineSlots = 4`
+5. Cleaner balance: doctrine pace = fixed, equipment pace = player choice
 
 ### TechnologySystem.cs Modifications
 - Add `GetDoctrineTechs()` filter

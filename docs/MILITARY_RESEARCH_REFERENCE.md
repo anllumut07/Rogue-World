@@ -1,7 +1,7 @@
 # Military Research System — Reference Documentation
 
-**Version:** 1.0  
-**Date:** 2026-12-10  
+**Version:** 1.1 (Corrected)  
+**Date:** 2026-12-11  
 **Scenario:** modern_world (start date: 2026-10-15)  
 **Tech Era Range:** 1990–2050
 
@@ -11,17 +11,19 @@
 
 | ID | Name | Era | Cost | Prerequisites | Effects | Modifiers |
 |---|---|---|---|---|---|---|
-| `airland_battle` | AirLand Battle | 1990 | 150 | — | +10% Organization | — |
-| `joint_operations` | Joint Operations | 1990 | 150 | — | +5% Attack | — |
-| `network_centric_warfare` | Network-Centric Warfare | 2000 | 220 | airland_battle, gps_navigation | +10% Organization, +5% Attack | — |
-| `precision_strike_doctrine` | Precision Strike Doctrine | 2000 | 210 | joint_operations, precision_ammunition | +10% Attack | — |
-| `multi_domain_operations` | Multi-Domain Operations | 2020 | 300 | network_centric_warfare, precision_strike_doctrine, artificial_intelligence | +15% Organization, +10% Attack | — |
+| `airland_battle` | AirLand Battle | 1990 | 150 | -- | +10% Organization | -- |
+| `joint_operations` | Joint Operations | 1990 | 150 | -- | +5% Attack | -- |
+| `network_centric_warfare` | Network-Centric Warfare | 2000 | 220 | airland_battle, gps_navigation | +10% Organization, +5% Attack | -- |
+| `precision_strike_doctrine` | Precision Strike Doctrine | 2000 | 210 | joint_operations, precision_ammunition | +10% Attack | -- |
+| `multi_domain_operations` | Multi-Domain Operations | 2020 | 300 | network_centric_warfare, precision_strike_doctrine, artificial_intelligence | +15% Organization, +10% Attack | -- |
 
 **Total existing Doctrine techs:** 5
 
+**Mapping Note:** `joint_operations` moved to Strategic tree (SD1) per its description "unified command of army, navy and air force". `precision_strike_doctrine` and `multi_domain_operations` are Land-only (sharing removed -- single Prerequisites array per tech). Air and Strategic get their own terminal nodes.
+
 ---
 
-## 2. Four Doctrine Trees — 20 Nodes Total
+## 2. Four Doctrine Trees -- 20 Nodes Total
 
 ### 2.1 Land Doctrine (5 nodes)
 | Node | Proposed ID | Era | Cost (bp) | Maps to Existing | Prerequisites | Effect (bp = 100bp = 1.0x) |
@@ -199,7 +201,22 @@
 | SD4 | All Atk: 1000, All Def: 500 | 1500 | ✓ |
 | SD5 | All Org: 1500, All Atk: 1000 | 2500 | ✓ |
 
-*LD5 Org total = 1000+500+1000+0+1500 = 4000 bp = 40% → EXCEEDS 30% cap. Adjust: LD5 Org reduced to 500 bp (total 3000 = 30% cap).
+**Cap Verification — Per Tree Totals:**
+| Tree | Stat | Total bp | Cap bp | Cap % | Status |
+|---|---|---|---|---|---|
+| Land | Org | 1000+1000+500 = 2,500 | 3,000 | 30% | ✓ (25%) |
+| Land | Land Atk | 500+500+1000+1000 = 3,000 | 5,000 | 50% | ✓ (30%) |
+| Naval | Naval Org | 1000+1000+1000 = 3,000 | 3,000 | 30% | ✓ (at cap) |
+| Naval | Naval Atk | 500+1000+1000 = 2,500 | 5,000 | 50% | ✓ (25%) |
+| Air | Air Sup | 1000+1000+1500 = 3,500 | 4,000 | 40% | ✓ (35%) |
+| Air | Air Atk | 500+1000+1000 = 2,500 | 5,000 | 50% | ✓ (25%) |
+| Strategic | All Atk | 500+1000+1000 = 2,500 | 2,500 | 25% | ✓ (at cap) |
+| Strategic | All Def | 500 | 2,500 | 25% | ✓ (5%) |
+| Strategic | All Org | 1,500 | 2,500 | 25% | ✓ (15%) |
+| Strategic | Space Sup | 1,000 | 2,000 | 20% | ✓ (10%) |
+| Strategic | Cyber Atk | 1,000 | 2,000 | 20% | ✓ (10%) |
+
+**Stacking Rule:** All doctrine effects stack multiplicatively via integer arithmetic: `combined = (a * b) / 10000` where 10000 = 1.0x base; caps enforced per effect category at application point in consuming systems.
 
 ---
 
@@ -249,13 +266,18 @@
 
 ## 10. Implementation Checklist
 
-- [ ] Add 13 new doctrine tech entries to `technologies.json`
-- [ ] Create `DoctrineSystem.cs` with 4 tree state management
-- [ ] Add doctrine tree UI panel (`DoctrinePanel.cs`)
-- [ ] Implement effect stacking with caps
+- [ ] Add 15 new doctrine tech entries to `technologies.json`
+- [ ] Extend `TechnologySystem.cs` with doctrine support (NOT separate DoctrineSystem)
+  - [ ] Add `GetDoctrineTechs()` filter
+  - [ ] Add `GetDoctrineTreeProgress(treeId)` helper
+  - [ ] Add `DoctrineXP` field to SaveData DTO
+  - [ ] Ensure Modifiers caps enforced per category
+  - [ ] Add 4 parallel doctrine research slots (`DoctrineSlots = 4`)
+- [ ] Create `ExerciseSystem.cs` — schedules exercises via TimeTempo agenda, grants DoctrineXP
+- [ ] Add doctrine tree UI panel (`DoctrinePanel.cs`) — 4-tree layout, reads from TechnologySystem
+- [ ] Implement effect stacking with caps (multiplicative, integer arithmetic)
 - [ ] Add prerequisites validation
-- [ ] Add Save/Load DTOs for doctrine state
-- [ ] Implement `--doctrine-test` hook
+- [ ] Implement `--doctrine-test` hook in GameManager
 - [ ] Verify Save/Load A==B determinism
 - [ ] Update `SaveLoadTest.BuildSummaryCore()` with doctrine hash
 

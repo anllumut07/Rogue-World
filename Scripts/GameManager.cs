@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -102,8 +103,19 @@ public partial class GameManager : Node
     private int _memorySoakFrameCount = 0;
     private double _memorySoakAvgFrameTime = 0;
 
+    // DailyTick Profiling (--profile-dailytick): sistem bazlı Stopwatch ölçümü
+    private const int DAILYTICK_SYSTEM_COUNT = 25; // approximate system count
+    private System.Diagnostics.Stopwatch _dailyTickSystemSw = new System.Diagnostics.Stopwatch();
+    private Dictionary<string, List<double>> _dailyTickSystemTimes = new Dictionary<string, List<double>>();
+    private string _currentDailyTickSystem = "";
+    private long _dailyTickTotalMs = 0;
+    private int _dailyTickSampleCount = 0;
+
     // M13.4: Ayarlar paneli testi durumu (--settings-test).
     private bool settingsTest = false;
+
+    // DailyTick profil bayrağı (--profile-dailytick)
+    private bool profileDailyTick = false;
 
     public override void _Ready()
     {
@@ -238,6 +250,7 @@ public partial class GameManager : Node
         bool characterLegacyTest = false;    // M63.4: karakter/halef paneli testi (--character-legacy-test)
         bool warPoliticsTest = false;      // M64: savaş yorgunluğu/arabuluculuk testi (--war-politics-test)
         bool inputTest = false;            // Harita ülke tıklama testi (--input-test)
+        bool fpsTest = false;              // FPS ölçüm testi (60 sn pencereli 1x — --fps-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--input-test")
@@ -478,6 +491,10 @@ public partial class GameManager : Node
                 characterLegacyTest = true;
             else if (arg == "--war-politics-test")
                 warPoliticsTest = true;
+            else if (arg == "--fps-test")
+                fpsTest = true;
+            else if (arg == "--profile-dailytick")
+                profileDailyTick = true;
             else if (arg.StartsWith("--load-slot=") && int.TryParse(arg.Substring(12), out var ls))
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
@@ -1166,6 +1183,10 @@ public partial class GameManager : Node
         if (warPoliticsTest)
             RunWarPoliticsTest();
 
+        // FPS ölçüm testi: 60 sn pencereli 1x — ortalama FPS, frame time, DailyTick p95 (--fps-test)
+        if (fpsTest)
+            RunFPSTest();
+
         // --input-test: Harita ülke tıklama testi — sahneyi yükle, bir ülke koordinatı hesapla,
         // Input.parse_input_event ile InputEventMouseButton (sol tık, pressed + released) gönder,
         // sonra seçili ülkenin değiştiğini assert et. Gerçek UI ağacıyla (GameHud, CountryMiniCard, CountryInfoPanel dahil) çalışsın.
@@ -1366,6 +1387,23 @@ public partial class GameManager : Node
         EmitSignal(SignalName.DateChanged, GetDateText());
     }
 
+    // DailyTick profil helper: --profile-dailytick ile sistem bazlı ölçüm
+    private void ProfileDailyTickSystem(string systemName, Action action)
+    {
+        if (!profileDailyTick)
+        {
+            action();
+            return;
+        }
+        _dailyTickSystemSw.Restart();
+        action();
+        _dailyTickSystemSw.Stop();
+        double ms = _dailyTickSystemSw.Elapsed.TotalMilliseconds;
+        if (!_dailyTickSystemTimes.ContainsKey(systemName))
+            _dailyTickSystemTimes[systemName] = new List<double>();
+        _dailyTickSystemTimes[systemName].Add(ms);
+    }
+
     private void DailyTick()
     {
         // M25.6: Karakter henüz ülke yönetmiyorsa, doğum ülkesindeki seçimi denetle;
@@ -1408,206 +1446,206 @@ public partial class GameManager : Node
         // M43.3: Deniz çatışması — savaştaki filolar bölgelerde çarpışır ve
         // yıpranır. Ekonomi tick'inden ÖNCE çalışır: o günkü konvoy baskını
         // (M43.2) çatışma SONRASI hakimiyeti görür.
-        NavalCombatSystem.DailyTick();
+        ProfileDailyTickSystem("NavalCombat", () => NavalCombatSystem.DailyTick());
 
         // M4: Ekonomi günlük tick'i (inşaat, kaynaklar, ticaret)
-        EconomySystem.DailyTick();
+        ProfileDailyTickSystem("Economy", () => EconomySystem.DailyTick());
 
         // M5: Teknoloji araştırması günlük ilerleme
-        TechnologySystem.DailyTick();
+        ProfileDailyTickSystem("Technology", () => TechnologySystem.DailyTick());
 
         // M6: Üretim hatları günlük ilerleme
-        EquipmentSystem.DailyTick();
+        ProfileDailyTickSystem("Equipment", () => EquipmentSystem.DailyTick());
 
         // M7: Ordu ve savaş sistemleri
-        ArmySystem.DailyTick();
-        WarSystem.DailyTick();
+        ProfileDailyTickSystem("Army", () => ArmySystem.DailyTick());
+        ProfileDailyTickSystem("War", () => WarSystem.DailyTick());
         // M39.1: İkmal günlük tick'i (ordular için ikmal seviyesi güncellenir).
-        SupplySystem.DailyTick();
+        ProfileDailyTickSystem("Supply", () => SupplySystem.DailyTick());
         // M39.2: Deniz invazyonu günlük ilerlemesi (denizden indirme / karşıdan karşıya indirme).
-        NavalInvasionSystem.DailyTick();
+        ProfileDailyTickSystem("NavalInvasion", () => NavalInvasionSystem.DailyTick());
         // M39.3: Ordu morali günlük tick'i (varsayılan değere doğru toparlanma).
-        MoraleSystem.DailyTick();
+        ProfileDailyTickSystem("Morale", () => MoraleSystem.DailyTick());
         // M39.4: Hava üstünlüğü günlük drift'i (varsayılan değere doğru toparlanma).
-        AirSuperioritySystem.DailyTick();
+        ProfileDailyTickSystem("AirSuperiority", () => AirSuperioritySystem.DailyTick());
 
         // M8: Diplomasi sistemi
-        DiplomacySystem.DailyTick();
+        ProfileDailyTickSystem("Diplomacy", () => DiplomacySystem.DailyTick());
 
         // M17A: Casus belli — gerekçe inşaatı / ültimatom / ateşkes sayaçları
-        CasusBelliSystem.DailyTick();
+        ProfileDailyTickSystem("CasusBelli", () => CasusBelliSystem.DailyTick());
 
         // M9: Ulusal odak ilerlemesi (tamamlanınca efektler uygulanır + loglanır)
-        FocusSystem.DailyTick();
+        ProfileDailyTickSystem("Focus", () => FocusSystem.DailyTick());
 
         // M10: Olay ve karar sistemleri
-        EventSystem.DailyTick();
-        DecisionSystem.DailyTick();
+        ProfileDailyTickSystem("Event", () => EventSystem.DailyTick());
+        ProfileDailyTickSystem("Decision", () => DecisionSystem.DailyTick());
 
         // M11: AI ülkeleri (oyuncu DIŞI) — hafif güncellemeler + karar dilimi
-        CountryAI.DailyTick();
+        ProfileDailyTickSystem("AI", () => CountryAI.DailyTick());
 
         // M48.1: Bekleyen ulus kuruluşları bir gün ilerler (oyuncu + AI).
         // AI kararından SONRA çağrılır: o gün başlatılan kuruluş da sayılmaya
         // bugün başlasın (sıfırdan değil). Complete() yeni ülkeyi yaratır ve
         // il devirlerini tetikler; o yüzden M23.3 seçim denetiminden önce olmalı.
-        FormableSystem.AdvanceAll();
+        ProfileDailyTickSystem("Formable", () => FormableSystem.AdvanceAll());
 
         // M20.1: İstatistik göstergelerinin günlük dalgalanması
-        StatisticsSystem.DailyTick();
+        ProfileDailyTickSystem("Statistics", () => StatisticsSystem.DailyTick());
 
         // M26.1: Afet günlük tick'i — bölgeye özel olasılık/şiddet, gösterge şokları.
-        DisasterSystem.DailyTick();
+        ProfileDailyTickSystem("Disaster", () => DisasterSystem.DailyTick());
 
         // M26.3: Müdahale günlük tick'i — acil yardım / yeniden inşa / tahliye / uluslararası yardım;
         // gösterge etkileri expires olur, memnuniyet artışları seçime akar.
-        InterventionSystem.DailyTick();
+        ProfileDailyTickSystem("Intervention", () => InterventionSystem.DailyTick());
 
         // M26.4: Beklenmedik olay günlük tick'i — finansal kriz, terör, siber saldırı, enerji krizi,
         // sanayi kazası, cinayet girişi, sızdırma skandalı; gösterge şokları, istikrar ve savaş
         // desteği etkileri uygulanır, aktif olaylar süresi azaltılır.
-        UnexpectedEventSystem.DailyTick();
+        ProfileDailyTickSystem("UnexpectedEvent", () => UnexpectedEventSystem.DailyTick());
 
         // M20.2: Bütçe günlük tick'i (gelir/harcama/açık/borç/faiz + göstergelere yansıma)
-        BudgetSystem.DailyTick();
+        ProfileDailyTickSystem("Budget", () => BudgetSystem.DailyTick());
 
         // M20.4: Göstergeler arası bağlantılar (enflasyon↔işsizlik↔memnuniyet vb.)
-        FormulaSystem.ApplyLinks();
+        ProfileDailyTickSystem("FormulaLinks", () => FormulaSystem.ApplyLinks());
 
         // M20.3: Halk memnuniyeti günlük tick'i (grubun göstergelere/harcamalara tepkisi)
-        PublicSatisfactionSystem.DailyTick();
+        ProfileDailyTickSystem("PublicSatisfaction", () => PublicSatisfactionSystem.DailyTick());
 
         // M21.3: atanan bakanların nitelikleri ilgili göstergeleri etkiler (son söz, deterministik)
-        if (HasPlayer) CabinetSystem.ApplyMinisterEffects(PlayerCountryId);
+        if (HasPlayer) ProfileDailyTickSystem("CabinetEffects", () => CabinetSystem.ApplyMinisterEffects(PlayerCountryId));
 
         // M24.2: oyuncu karakterinin 7 niteliği ilgili göstergeleri etkiler (düşük, deterministik)
-        if (HasPlayer) ApplyCharacterEffects();
+        if (HasPlayer) ProfileDailyTickSystem("CharacterEffects", () => ApplyCharacterEffects());
 
         // M21.4: skandal, istifa, koalisyon baskısı, başarısızlık uyarısı denetimi
-        if (HasPlayer) CabinetSystem.CheckCabinetEvents(PlayerCountryId);
+        if (HasPlayer) ProfileDailyTickSystem("CabinetEvents", () => CabinetSystem.CheckCabinetEvents(PlayerCountryId));
 
         // M22.4: Otoriter sistem günlük darbe riski değerlendirmesi (tek parti rejimler için).
-        if (HasPlayer) AutoritarianSystem.DailyTick(PlayerCountryId);
+        if (HasPlayer) ProfileDailyTickSystem("Autoritarian", () => AutoritarianSystem.DailyTick(PlayerCountryId));
 
         // M25.1: Kariyer sistemi günlük ilerleme (eğitim/kariyer aşaması).
-        if (HasPlayer) CareerSystem.DailyTick(TotalDays, PlayerCharacter);
+        if (HasPlayer) ProfileDailyTickSystem("Career", () => CareerSystem.DailyTick(TotalDays, PlayerCharacter));
 
         // M25.2: Asker kariyeri günlük ilerleme (rütbe, deneyim, darbe riski).
-        if (HasPlayer) MilitaryCareerSystem.DailyTick(TotalDays, PlayerCharacter);
+        if (HasPlayer) ProfileDailyTickSystem("MilitaryCareer", () => MilitaryCareerSystem.DailyTick(TotalDays, PlayerCharacter));
 
         // M25.3: Eğitim modülü günlük ilerleme (süre, başarı/başarısızlık çözümü).
-        if (HasPlayer) EducationSystem.DailyTick(TotalDays, PlayerCharacter);
+        if (HasPlayer) ProfileDailyTickSystem("Education", () => EducationSystem.DailyTick(TotalDays, PlayerCharacter));
 
         // M29.4: Casus eğitim kursu günlük ilerleme (süre, bitince nitelik artışı).
-        if (HasPlayer) EspionageSystem.DailyTick(TotalDays);
+        if (HasPlayer) ProfileDailyTickSystem("Espionage", () => EspionageSystem.DailyTick(TotalDays));
 
         // M30.1: Uzay programı günlük ilerleme — süreli görevlerin tamamlanması ve ödüller.
-        if (HasPlayer) SpaceSystem.DailyTick(TotalDays);
+        if (HasPlayer) ProfileDailyTickSystem("Space", () => SpaceSystem.DailyTick(TotalDays));
 
         // M31.2: Nükleer program günlük ilerleme — süresi dolan aşamaların tamamlanması.
-        if (HasPlayer) NuclearProgramSystem.DailyTick(TotalDays);
+        if (HasPlayer) ProfileDailyTickSystem("Nuclear", () => NuclearProgramSystem.DailyTick(TotalDays));
 
         // M25.5: Kariyer olayları günlük denetimi (skandal, fırsat, mentor kaybı, hastalık).
         if (HasPlayer)
-            data.PoliticalPower = CareerEventSystem.DailyTick(TotalDays, PlayerCharacter, data.PoliticalPower);
+            ProfileDailyTickSystem("CareerEvent", () => data.PoliticalPower = CareerEventSystem.DailyTick(TotalDays, PlayerCharacter, data.PoliticalPower));
 
         // M16: Zaman ve Tempo — ajanda ilerlemesi, hafta reset, aylık rapor
-        TimeTempoSystem.DailyTick(this);
+        ProfileDailyTickSystem("TimeTempo", () => TimeTempoSystem.DailyTick(this));
 
         // M41.2: Zafer koşulları — oyuncu her gün, AI 30 günde bir (performans kuralı)
-        if (HasPlayer) VictorySystem.DailyTick(TotalDays);
+        if (HasPlayer) ProfileDailyTickSystem("Victory", () => VictorySystem.DailyTick(TotalDays));
 
         // M37: Uluslararası örgütler — yıllık zirve / aylık bakanlar toplantısı denetimi.
-        OrganizationSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("Organization", () => OrganizationSystem.DailyTick(TotalDays));
 
         // M55: İklim, Çevre ve Enerji Geçişi — emisyon, ısınma, politika, anlaşma.
-        ClimateSystem.DailyTick();
+        ProfileDailyTickSystem("Climate", () => ClimateSystem.DailyTick());
 
         // M56: Göç ve Mülteci Krizleri — kriz güncellemesi, mülteci nüfusu, akışlar.
-        MigrationSystem.DailyTick();
+        ProfileDailyTickSystem("Migration", () => MigrationSystem.DailyTick());
 
         // M60.1: Seçim vaatleri ve güvenilirlik — günlük ilerleme kontrolü.
-        PromiseSystem.DailyTick(this);
+        ProfileDailyTickSystem("Promise", () => PromiseSystem.DailyTick(this));
 
         // M53: Danışman ekibi — günlük cooldown azaltma.
-        AdvisorSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("Advisor", () => AdvisorSystem.DailyTick(TotalDays));
 
         // M23.3: Seçim günü — oyuncu ülkesinde seçim sonucu çözümlenir (kazanma/kaybetme, lider değişikliği, yeni kabine)
-        if (HasPlayer) ElectionSystem.ResolveElection(PlayerCountryId, TotalDays);
+        if (HasPlayer) ProfileDailyTickSystem("Election", () => ElectionSystem.ResolveElection(PlayerCountryId, TotalDays));
 
         // M23.4: Halk refahı — protesto, grev, güven oylaması, erken seçim, darbe girişimi (oyuncu ülkesinde).
-        if (HasPlayer) PoliticalUnrestSystem.DailyTick(PlayerCountryId, TotalDays);
+        if (HasPlayer) ProfileDailyTickSystem("PoliticalUnrest", () => PoliticalUnrestSystem.DailyTick(PlayerCountryId, TotalDays));
 
         // M60.3: Koalisyon pazarlıkları — müzakere, vaat takibi, kırmızı çizgi kontrolü.
-        CoalitionSystem.DailyTick(this);
+        ProfileDailyTickSystem("Coalition", () => CoalitionSystem.DailyTick(this));
 
         // M60.4: Muhalefet modu — muhalefet aksiyonları, destek, otoriter riskler.
-        OppositionSystem.DailyTick(this);
+        ProfileDailyTickSystem("Opposition", () => OppositionSystem.DailyTick(this));
 
         // M61.1: Stratejik Emtia Piyasası — arz/talep fiyat güncellemesi, şok çürümesi.
-        CommodityMarketSystem.DailyTick(this);
+        ProfileDailyTickSystem("CommodityMarket", () => CommodityMarketSystem.DailyTick(this));
 
         // M61.2: İkili Ticaret Anlaşmaları, Gümrük Tarifeleri & Ambargolar — ambargo süreleri, uyuşmazlık çözümü, anlaşma yenileme.
-        BilateralTradeSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("BilateralTrade", () => BilateralTradeSystem.DailyTick(TotalDays));
 
         // M61.3: Ticaret Koridorları ve SeaZone Entegrasyonu — koridor güvenliği, verimlilik, olay işleme.
-        TradeRouteSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("TradeRoute", () => TradeRouteSystem.DailyTick(TotalDays));
 
         // M61.4: Merkez Bankası ve IMF — faiz politikası, rezerv yönetimi, IMF programları.
-        CentralBankSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("CentralBank", () => CentralBankSystem.DailyTick(TotalDays));
 
         // M62.1: Çok Maddeli Pazarlık Masası — aktif müzakereleri ilerlet.
-        NegotiationSystem.DailyTick();
+        ProfileDailyTickSystem("Negotiation", () => NegotiationSystem.DailyTick());
 
         // M62.3: Uluslararası Zirveler — planlı zirveleri başlat/bitir, yan görüşmeler.
-        SummitSystem.DailyTick();
+        ProfileDailyTickSystem("Summit", () => SummitSystem.DailyTick());
 
         // M63.1: Kampanya Bağışçıları — bekentiler, medya baskısı, skandal kontrolü.
-        DonorSystem.DailyTick();
+        ProfileDailyTickSystem("Donor", () => DonorSystem.DailyTick());
 
         // M63.2: Karakter Yaşlanması, Sağlık & Enerji — yaşlanma, sağlık olayları, enerji/stres.
-        CharacterAgingSystem.DailyTick();
+        ProfileDailyTickSystem("CharacterAging", () => CharacterAgingSystem.DailyTick());
 
         // M63.3: Halef Yetiştirme (Succession) — aday seçimi, eğitim, devir.
-        SuccessionSystem.DailyTick();
+        ProfileDailyTickSystem("Succession", () => SuccessionSystem.DailyTick());
 
         // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk — savaş yorgunluğu, arabuluculuk, vekâlet desteği.
-        WarPoliticsSystem.DailyTick();
+        ProfileDailyTickSystem("WarPolitics", () => WarPoliticsSystem.DailyTick());
 
         // M45.2: Bağımlı ülkelerde özerklik kayması (deterministik, RNG yok) ve
         // özerk bağımlıların overlord stabilitesine günlük baskısı.
-        AutonomySystem.DailyTick(TotalDays);
-        ApplyAutonomyStabilityPressure();
+        ProfileDailyTickSystem("Autonomy", () => AutonomySystem.DailyTick(TotalDays));
+        ProfileDailyTickSystem("AutonomyPressure", () => ApplyAutonomyStabilityPressure());
 
         // M45.3: İl bazlı direniş — kültür uyumsuzluğu ve düşük özerklik biriken
         // baskıyı büyütür; eşik aşılınca deterministik partizan eylemi patlar.
-        ResistanceSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("Resistance", () => ResistanceSystem.DailyTick(TotalDays));
 
         // M48.2: Serbest bırakma talebi — özerklik + direniş taze olduktan SONRA
         // koşul değerlendirilir. Aynı gün artan direniş talebi hemen açar.
-        ReleasableSystem.AdvanceAllDays(TotalDays);
+        ProfileDailyTickSystem("Releasable", () => ReleasableSystem.AdvanceAllDays(TotalDays));
 
         // M57.1: Yargı Sistemi — dava süreçleri, hakim emekliliği/atamaları, presedens sönümü
-        JudiciarySystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("Judiciary", () => JudiciarySystem.DailyTick(TotalDays));
 
         // M58.1: Ordu Morali ve İkmal Hatları Sistemi — morale, veteränlık, ikmal hatları, özel kuvvetler, psikolojik savaş.
-        ArmyMoraleSystem.DailyTick(TotalDays);
+        ProfileDailyTickSystem("ArmyMorale", () => ArmyMoraleSystem.DailyTick(TotalDays));
 
         // M48.3: Yeni doğan ülkelerin tanınması — talepten SONRA çağrılır çünkü
         // o gün bağımsızlaşan ülke de aynı gün tanınma değerlendirmesine girsin.
         // Talep bir ülkeyi bırakmışsa yeni doğan ülke diğerleri tarafından
         // bugünden itibaren değerlendirilir.
-        RecognitionSystem.AdvanceAllDays(TotalDays);
+        ProfileDailyTickSystem("Recognition", () => RecognitionSystem.AdvanceAllDays(TotalDays));
 
         // M50.1: İç çatışma — çöküş puanı eşiği aşan ülkede isyan patlar.
         // Tüm ülkeler için koşulur (AI dahil): imparatorluğun dağılabilir olması
         // gereken taraf bu. Puan zaman içinde çalışır, çünkü isyan bir kez
         // patladı mı geri dönülmez bir olaydır — bekleme süresi kaydı tutar.
-        EvaluateCivilWars();
+        ProfileDailyTickSystem("CivilWar", () => EvaluateCivilWars());
 
         // M49.1: Savaş il seviyesine insin — cephe ilerlesin, iller el değiştirsin.
         // Savaş sistemi soyut aşınmayı yönetir; bu adım haritadaki sonucu yazar.
-        OccupationSystem.AdvanceAll();
+        ProfileDailyTickSystem("Occupation", () => OccupationSystem.AdvanceAll());
 
         // M12: Ocak 1'de otomatik kayıt (yeni yılın ilk günü)
         if (CurrentDate.Month == 1 && CurrentDate.Day == 1)
@@ -3747,7 +3785,7 @@ public partial class GameManager : Node
 
         for (int day = 0; day < testDays; day++)
         {
-            ClimateSystem.DailyTick();
+            ProfileDailyTickSystem("Climate", () => ClimateSystem.DailyTick());
 
             // Yıllık log
             if ((day + 1) % 365 == 0)
@@ -3873,7 +3911,7 @@ public partial class GameManager : Node
 
         for (int day = 0; day < testDays; day++)
         {
-            MigrationSystem.DailyTick();
+            ProfileDailyTickSystem("Migration", () => MigrationSystem.DailyTick());
 
             if ((day + 1) % 365 == 0)
             {
@@ -5782,7 +5820,7 @@ public partial class GameManager : Node
         // çalıştırılır (AdvanceDaysForTest değil), böylece Statistics/Formula vb. sistemlerin
         // günlük dalgalanması müdahale etkisini karıştırmaz.
         for (int i = 0; i < def.DurationDays; i++)
-            InterventionSystem.DailyTick();
+            ProfileDailyTickSystem("Intervention", () => InterventionSystem.DailyTick());
         int activeAfterFade = InterventionSystem.ActiveInterventions.Count;
         double healthAfterFade = StatisticsSystem.GetValue(countryId, "health");
         bool faded = Math.Abs((healthAfter - healthAfterFade) - expectedDelta) < 0.001;
@@ -11970,7 +12008,7 @@ private void RunBalanceTest()
         // ---- 4) Baskı birikir, iller el değiştirir ----
         const int AttackDays = 15;
         var beforeAttack = SnapshotOwners();
-        for (int d = 0; d < AttackDays; d++) OccupationSystem.AdvanceAll();
+        for (int d = 0; d < AttackDays; d++) ProfileDailyTickSystem("Occupation", () => OccupationSystem.AdvanceAll());
 
         var captured = OwnersChangedSince(beforeAttack);
         float ratio = OccupationSystem.OccupationRatio(war);
@@ -12007,7 +12045,7 @@ private void RunBalanceTest()
         // ---- 5) Savunan güçlenince toprağını geri kazanır ----
         enemy.CivFactories += 600; // saha gücü 1200/gün → savunan da hamle yapar
         var beforeLiberation = SnapshotOwners();
-        for (int d = 0; d < 10; d++) OccupationSystem.AdvanceAll();
+        for (int d = 0; d < 10; d++) ProfileDailyTickSystem("Occupation", () => OccupationSystem.AdvanceAll());
 
         var liberationChanges = OwnersChangedSince(beforeLiberation);
         var returned = liberationChanges
@@ -12042,7 +12080,7 @@ private void RunBalanceTest()
 
         // Referans: kayıt düşmeden bir gün ilerle.
         var refBefore = SnapshotOwners();
-        OccupationSystem.AdvanceAll();
+        ProfileDailyTickSystem("Occupation", () => OccupationSystem.AdvanceAll());
         var refCaptured = OccupationSystem.OccupiedBy(playerId);
         var refChanged = OwnersChangedSince(refBefore);
 
@@ -12061,7 +12099,7 @@ private void RunBalanceTest()
         if (!restoredOk) ok = false;
 
         var loadBefore = SnapshotOwners();
-        OccupationSystem.AdvanceAll();
+        ProfileDailyTickSystem("Occupation", () => OccupationSystem.AdvanceAll());
         var loadCaptured = OccupationSystem.OccupiedBy(playerId);
         var loadChanged = OwnersChangedSince(loadBefore);
 
@@ -12560,7 +12598,7 @@ private void RunBalanceTest()
         // 2. İlk odak başlatıldığı ve tamamlandığını kontrol et (70 gün ilerlet)
         // AutoPickTest modunda ilk uygun odak zaten seçilmiş olmalı
         int dayBefore = TotalDays;
-        FocusSystem.DailyTick(); // Gün tick'i
+        ProfileDailyTickSystem("Focus", () => FocusSystem.DailyTick()); // Gün tick'i
         AdvanceDaysForTest(70); // 70 gün = bir odak süresi
         int dayAfter = TotalDays;
         bool advanced = dayAfter > dayBefore;
@@ -15153,7 +15191,7 @@ private void RunBalanceTest()
         else GD.Print($"[AutonomyTest]    Stabilite baskısı: {actualPressure:F4}/gün");
 
         overlord.StabilityPercent = 50.0;
-        ApplyAutonomyStabilityPressure();
+        ProfileDailyTickSystem("AutonomyPressure", () => ApplyAutonomyStabilityPressure());
         double stabilityAfter = overlord.StabilityPercent;
         if (Math.Abs(stabilityAfter - (50.0 - expectedPressure)) > 1e-6)
         {
@@ -16962,7 +17000,7 @@ private void RunBalanceTest()
         }
 
         // SuccessionSystem'i de manuel tetikle (lider yaşı 65+ olduğu için)
-        SuccessionSystem.DailyTick(); // Bu planlamayı başlatır
+        ProfileDailyTickSystem("Succession", () => SuccessionSystem.DailyTick()); // Bu planlamayı başlatır
 
         // Durumları kontrol et
         hs = CharacterAgingSystem.GetHealthState(playerId);
@@ -17131,6 +17169,230 @@ private void RunBalanceTest()
         GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
         GD.Print("=========================================");
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// FPS ölçüm testi (--fps-test): 60 sn pencereli 1x hızda — ortalama FPS, frame time (ortalama/p95/p99),
+    /// hitch sayısı (frame > 50 ms), DailyTick süresi (ortalama/p95 ms) ve sistem bazında kırılım.
+    /// 203 ülke etkisi doğrulama için ölçümlü veri üretir.
+    /// Sonuçlar: QA/PERF_FPS_NOTES.md'ye yazılır.
+    /// </summary>
+    private async void RunFPSTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  FPS ÖLÇÜM TESTİ (--fps-test): 60 sn 1x pencereli");
+        GD.Print("=========================================");
+
+        if (!HasPlayer)
+            SetPlayerCountry("USA");
+        if (Speed != 1)
+            SetSpeed(1);
+
+        GD.Print($"[FPSTest] Başlangıç: {GetDateText()} | Hız: {Speed} (1x = 0.5 gün/sn) | Ülke: {PlayerCountryId}");
+
+        // Test ayarları
+        const double TEST_DURATION_SEC = 60.0; // 60 saniye
+        const int SAMPLE_INTERVAL_FRAMES = 60; // ~1 saniyede bir örnek (60 FPS varsayımı)
+
+        // Ölçüm listeleri
+        var frameTimes = new List<double>();
+        var dailyTickTimes = new List<double>();
+
+        var swTotal = System.Diagnostics.Stopwatch.StartNew();
+        var swFrame = System.Diagnostics.Stopwatch.StartNew();
+
+        int frameCount = 0;
+        int hitchCount = 0; // frame > 50 ms
+        const double HITCH_THRESHOLD_MS = 50.0;
+
+        // Profil verisi topla (--profile-dailyttick bayrağıyla doldurulur)
+        profileDailyTick = true;
+        _dailyTickSystemTimes.Clear();
+        _dailyTickTotalMs = 0;
+        _dailyTickSampleCount = 0;
+
+        // Test süresi boyunca frame ölçümü
+        while (swTotal.Elapsed.TotalSeconds < TEST_DURATION_SEC)
+        {
+            await ToSignal(GetTree(), "process_frame");
+
+            double frameTimeMs = swFrame.Elapsed.TotalMilliseconds;
+            frameTimes.Add(frameTimeMs);
+
+            if (frameTimeMs > HITCH_THRESHOLD_MS)
+                hitchCount++;
+
+            swFrame.Restart();
+            frameCount++;
+
+            // Her ~1 saniyede bir ilerleme logla
+            if (frameCount % SAMPLE_INTERVAL_FRAMES == 0)
+            {
+                double elapsed = swTotal.Elapsed.TotalSeconds;
+                double currentFps = frameTimes.Count > 0 ? 1000.0 / frameTimes.Average() : 0;
+                GD.Print($"[FPSTest] {elapsed:F1}s: Frames={frameCount}, Avg FPS={currentFps:F1}, FrameTime={frameTimeMs:F2}ms, Hitches={hitchCount}");
+            }
+        }
+
+        swTotal.Stop();
+
+        // Sonuçları hesapla
+        double avgFps = frameTimes.Count > 0 ? 1000.0 / frameTimes.Average() : 0;
+        double avgFrameTime = frameTimes.Count > 0 ? frameTimes.Average() : 0;
+
+        // P95 frame time
+        var sortedFrameTimes = frameTimes.OrderBy(x => x).ToList();
+        double p95FrameTime = sortedFrameTimes.Count > 0 ? sortedFrameTimes[(int)(sortedFrameTimes.Count * 0.95)] : 0;
+        double p99FrameTime = sortedFrameTimes.Count > 0 ? sortedFrameTimes[(int)(sortedFrameTimes.Count * 0.99)] : 0;
+        double maxFrameTime = sortedFrameTimes.Count > 0 ? sortedFrameTimes.Max() : 0;
+
+        // Game speed info (1x = 0.5 days/sec from game_settings.json)
+        double daysPerSecond = TimeTempoSystem.GetDaysPerSecond(1);
+        if (daysPerSecond < 0) daysPerSecond = 1.0 / 2.0; // fallback: 0.5 gün/sn
+
+        GD.Print("=========================================");
+        GD.Print("  FPS TEST SONUÇLARI");
+        GD.Print("=========================================");
+        GD.Print($"  Test Süresi: {swTotal.Elapsed.TotalSeconds:F1} saniye");
+        GD.Print($"  Toplam Frame: {frameCount}");
+        GD.Print($"  Oyun Hızı: 1x ({daysPerSecond:F2} gün/sn)");
+        GD.Print($"  Ortalama FPS: {avgFps:F1}");
+        GD.Print($"  Ortalama Frame Time: {avgFrameTime:F2} ms");
+        GD.Print($"  P95 Frame Time: {p95FrameTime:F2} ms");
+        GD.Print($"  P99 Frame Time: {p99FrameTime:F2} ms");
+        GD.Print($"  Max Frame Time: {maxFrameTime:F2} ms");
+        GD.Print($"  Hitch Sayısı (> {HITCH_THRESHOLD_MS} ms): {hitchCount}");
+        GD.Print($"  Simüle Edilen Gün: ~{swTotal.Elapsed.TotalSeconds * daysPerSecond:F1} gün");
+        GD.Print("");
+
+        // DailyTick ölçümü için ayrı bir döngü (100 gün ilerlet, tick sürelerini ölç)
+        GD.Print("[FPSTest] DailyTick sistem ölçümü başlıyor (100 gün)...");
+        var dailyTickSw = System.Diagnostics.Stopwatch.StartNew();
+
+        for (int day = 0; day < 100; day++)
+        {
+            // Toplam DailyTick
+            dailyTickSw.Restart();
+            AdvanceDay(); // Bu DailyTick'i çağırır
+            dailyTickTimes.Add(dailyTickSw.Elapsed.TotalMilliseconds);
+        }
+        dailyTickSw.Stop();
+
+        double avgDailyTickMs = dailyTickTimes.Count > 0 ? dailyTickTimes.Average() : 0;
+        var sortedDailyTicks = dailyTickTimes.OrderBy(x => x).ToList();
+        double p95DailyTickMs = sortedDailyTicks.Count > 0 ? sortedDailyTicks[(int)(sortedDailyTicks.Count * 0.95)] : 0;
+
+        GD.Print("");
+        GD.Print("  DAILYTICK ÖLÇÜMLERİ (100 gün)");
+        GD.Print("  ---------------------------------");
+        GD.Print($"  Ortalama: {avgDailyTickMs:F2} ms");
+        GD.Print($"  P95: {p95DailyTickMs:F2} ms");
+        GD.Print($"  Min: {dailyTickTimes.Min():F2} ms");
+        GD.Print($"  Max: {dailyTickTimes.Max():F2} ms");
+        GD.Print("");
+
+        // Sistem bazlı kırılım (profil verisinden)
+        GD.Print("  SİSTEM BAZLI DAILYTICK KIRILIMI (100 gün, --profile-dailytick)");
+        GD.Print("  ----------------------------------------------------------------");
+        string reportPath = "res://QA/PERF_FPS_NOTES.md";
+        var report = new System.Text.StringBuilder();
+        report.AppendLine("# FPS Ölçüm Raporu (--fps-test)");
+        report.AppendLine($"**Tarih:** {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        report.AppendLine($"**Test Süresi:** {TEST_DURATION_SEC} saniye (pencereli, 1x)");
+        report.AppendLine($"**Oyun Hızı:** 1x = {daysPerSecond:F2} gün/sn (game_settings.json)");
+        report.AppendLine($"**Ülke Sayısı:** {CountryDatabase.All().Count()}");
+        report.AppendLine("");
+        report.AppendLine("## Frame Metrikleri");
+        report.AppendLine($"- **Ortalama FPS:** {avgFps:F1}");
+        report.AppendLine($"- **Ortalama Frame Time:** {avgFrameTime:F2} ms");
+        report.AppendLine($"- **P95 Frame Time:** {p95FrameTime:F2} ms");
+        report.AppendLine($"- **P99 Frame Time:** {p99FrameTime:F2} ms");
+        report.AppendLine($"- **Max Frame Time:** {maxFrameTime:F2} ms");
+        report.AppendLine($"- **Hitch Sayısı (> {HITCH_THRESHOLD_MS} ms):** {hitchCount}");
+        report.AppendLine($"- **Toplam Frame:** {frameCount}");
+        report.AppendLine($"- **Simüle Edilen Gün:** ~{swTotal.Elapsed.TotalSeconds * daysPerSecond:F1}");
+        report.AppendLine("");
+        report.AppendLine("## DailyTick Metrikleri (100 gün ilerletme)");
+        report.AppendLine($"- **Ortalama:** {avgDailyTickMs:F2} ms");
+        report.AppendLine($"- **P95:** {p95DailyTickMs:F2} ms");
+        report.AppendLine($"- **Min:** {dailyTickTimes.Min():F2} ms");
+        report.AppendLine($"- **Max:** {dailyTickTimes.Max():F2} ms");
+        report.AppendLine("");
+        report.AppendLine("## Sistem Bazlı DailyTick Kırılımı (100 gün)");
+        report.AppendLine("| Sistem | Ortalama (ms) | P95 (ms) | Pay (%) | Not |");
+        report.AppendLine("|--------|---------------|----------|---------|-----|");
+
+        // Profil verilerini hesapla ve rapora ekle
+        double totalSystemMs = 0;
+        foreach (var kvp in _dailyTickSystemTimes.OrderByDescending(x => x.Value.Average()))
+        {
+            var times = kvp.Value;
+            double sysAvg = times.Average();
+            var sorted = times.OrderBy(x => x).ToList();
+            double sysP95 = sorted.Count > 0 ? sorted[(int)(sorted.Count * 0.95)] : 0;
+            double share = avgDailyTickMs > 0 ? (sysAvg / avgDailyTickMs) * 100.0 : 0;
+            totalSystemMs += sysAvg;
+
+            string note = "";
+            if (kvp.Key == "Economy" || kvp.Key == "AI" || kvp.Key == "Diplomacy" || kvp.Key == "Climate" ||
+                kvp.Key == "Migration" || kvp.Key == "War" || kvp.Key == "Supply")
+                note = "temel sistem";
+
+            GD.Print($"  {kvp.Key,-20} Ort={sysAvg:F2}  P95={sysP95:F2}  Pay={share:F1}%  {note}");
+            report.AppendLine($"| {kvp.Key} | {sysAvg:F2} | {sysP95:F2} | {share:F1}% | {note} |");
+        }
+
+        // Toplam pay kontrolü
+        double totalShare = avgDailyTickMs > 0 ? (totalSystemMs / avgDailyTickMs) * 100.0 : 0;
+        GD.Print($"  Toplam sistem süresi: {totalSystemMs:F2} ms (DailyTick'in %{totalShare:F1}'i)");
+
+        // "203 ülke" yorumu doğrulama
+        GD.Print("");
+        GD.Print("  203 ÜLKE ETKİSİ DOĞRULAMASI");
+        GD.Print("  ---------------------------");
+        int countryCount = CountryDatabase.All().Count();
+        GD.Print($"  Veritabanındaki ülke sayısı: {countryCount}");
+        string countryNote = "";
+        if (countryCount >= 200)
+        {
+            GD.Print("  Yorum: '203 ülke yüzünden ağır' claim'i ölçüme dayanmıyor — DOĞRULANMADI");
+            GD.Print("  Gerçek FPS/DailyTick verileri yukarıdadır; ülke sayısı korelasyonu belirlenmedi.");
+            countryNote = "- **Sonuç:** '203 ülke yüzünden ağır' claim'i **DOĞRULANMADI** — ölçüme dayanmıyor.\n- Gerçek FPS/DailyTick verileri yukarıdadır; ülke sayısı ile performans korelasyonu bu testle belirlenmedi.";
+        }
+        else
+        {
+            GD.Print("  Ülke sayısı 200'in altında; claim test edilemedi.");
+            countryNote = "- Ülke sayısı 200'in altında; claim test edilemedi.";
+        }
+        GD.Print("");
+
+        report.AppendLine("");
+        report.AppendLine("## 203 Ülke Etkisi Doğrulaması");
+        report.AppendLine($"- Veritabanı ülke sayısı: {countryCount}");
+        report.AppendLine(countryNote);
+        report.AppendLine("");
+        report.AppendLine("---");
+        report.AppendLine("*Rapor otomatik üretilmiştir (--fps-test).*");
+
+        // Dosyaya yaz
+        try
+        {
+            using var file = Godot.FileAccess.Open(reportPath, Godot.FileAccess.ModeFlags.Write);
+            file.StoreString(report.ToString());
+            GD.Print($"[FPSTest] Rapor yazıldı: {reportPath}");
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"[FPSTest] Rapor yazılamadı: {e.Message}");
+        }
+
+        // Profil bayrağını kapat
+        profileDailyTick = false;
+
+        GD.Print("=========================================");
+        GD.Print("  SONUÇ: PASS ✓ (ölçüm tamamlandı, rapor yazıldı)");
+        GD.Print("=========================================");
+        GetTree().Quit(0);
     }
 
     /// <summary>

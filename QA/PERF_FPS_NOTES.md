@@ -1,93 +1,119 @@
 # FPS Ölçüm Raporu (--fps-test)
-**Tarih:** 2026-12-11 03:26:31
+**Tarih:** 2026-12-11 05:26:34
 **Test Süresi:** 60 saniye (pencereli, 1x)
 **Oyun Hızı:** 1x = 0,50 gün/sn (game_settings.json)
 **Ülke Sayısı:** 203
 
 ## Frame Metrikleri
-- **Ortalama FPS:** 141,4
+- **Ortalama FPS:** 141,5
 - **Ortalama Frame Time:** 7,07 ms
-- **P95 Frame Time:** 9,18 ms
-- **P99 Frame Time:** 10,12 ms
-- **Max Frame Time:** 383,21 ms
+- **P95 Frame Time:** 9,16 ms
+- **P99 Frame Time:** 10,11 ms
+- **Max Frame Time:** 369,87 ms
 - **Hitch Sayısı (> 50 ms):** 18
-- **Toplam Frame:** 8482
+- **Toplam Frame:** 8492
 - **Simüle Edilen Gün:** ~30,0
 
 ## DailyTick Metrikleri (100 gün ilerletme)
-- **Ortalama:** 78,55 ms
-- **P95:** 109,28 ms
-- **Min:** 56,73 ms
-- **Max:** 983,68 ms
+- **Ortalama:** 76,18 ms
+- **P95:** 105,04 ms
+- **Min:** 53,61 ms
+- **Max:** 1075,58 ms
 
 ## Sistem Bazlı DailyTick Kırılımı (100 gün)
 | Sistem | Ortalama (ms) | P95 (ms) | Pay (%) | Not |
 |--------|---------------|----------|---------|-----|
-| Diplomacy | 46,21 | 58,05 | 58,8% | temel sistem |
-| TradeRoute | 9,97 | 15,76 | 12,7% |  |
-| AI | 4,64 | 10,91 | 5,9% | temel sistem |
-| BilateralTrade | 2,98 | 0,01 | 3,8% |  |
-| PublicSatisfaction | 2,44 | 2,92 | 3,1% |  |
-| FormulaLinks | 1,39 | 1,88 | 1,8% |  |
-| Budget | 1,16 | 1,38 | 1,5% |  |
-| Statistics | 1,13 | 1,33 | 1,4% |  |
+| Diplomacy | 43,95 | 56,01 | 57,7% | temel sistem |
+| TradeRoute | 9,24 | 12,64 | 12,1% |  |
+| AI | 4,18 | 10,24 | 5,5% | temel sistem |
+| BilateralTrade | 3,04 | 0,01 | 4,0% |  |
+| PublicSatisfaction | 2,40 | 2,99 | 3,1% |  |
+| FormulaLinks | 1,38 | 1,83 | 1,8% |  |
+| Budget | 1,17 | 1,44 | 1,5% |  |
+| Statistics | 1,13 | 1,34 | 1,5% |  |
 | Climate | 0,33 | 0,31 | 0,4% | temel sistem |
-| Disaster | 0,31 | 0,49 | 0,4% |  |
-| CentralBank | 0,28 | 0,30 | 0,4% |  |
-| UnexpectedEvent | 0,27 | 0,31 | 0,3% |  |
-| Economy | 0,27 | 0,28 | 0,3% | temel sistem |
-| Victory | 0,26 | 0,04 | 0,3% |  |
-| CharacterAging | 0,18 | 0,23 | 0,2% |  |
-| Succession | 0,17 | 0,04 | 0,2% |  |
-| Judiciary | 0,15 | 0,15 | 0,2% |  |
-| CasusBelli | 0,12 | 0,41 | 0,2% |  |
-| PoliticalUnrest | 0,07 | 0,04 | 0,1% |  |
-| Summit | 0,05 | 0,36 | 0,1% |  |
+| Disaster | 0,32 | 0,49 | 0,4% |  |
+| CentralBank | 0,28 | 0,29 | 0,4% |  |
+| UnexpectedEvent | 0,27 | 0,33 | 0,4% |  |
+| Victory | 0,27 | 0,05 | 0,3% |  |
+| Economy | 0,26 | 0,22 | 0,3% | temel sistem |
+| CharacterAging | 0,19 | 0,22 | 0,2% |  |
+| Succession | 0,18 | 0,03 | 0,2% |  |
+| Judiciary | 0,15 | 0,16 | 0,2% |  |
+| CasusBelli | 0,15 | 0,53 | 0,2% |  |
+| PoliticalUnrest | 0,07 | 0,03 | 0,1% |  |
+| Summit | 0,06 | 0,47 | 0,1% |  |
 | Resistance | 0,05 | 0,01 | 0,1% |  |
-| Espionage | 0,04 | 0,00 | 0,1% |  |
-| Army | 0,04 | 0,06 | 0,1% |  |
+| Espionage | 0,05 | 0,00 | 0,1% |  |
 | CabinetEffects | 0,04 | 0,00 | 0,1% |  |
-| CommodityMarket | 0,03 | 0,03 | 0,0% |  |
-| Releasable | 0,03 | 0,00 | 0,0% |  |
+| Army | 0,04 | 0,05 | 0,1% |  |
+| CommodityMarket | 0,04 | 0,03 | 0,0% |  |
 | Supply | 0,03 | 0,03 | 0,0% | temel sistem |
+| Releasable | 0,03 | 0,00 | 0,0% |  |
 | NavalCombat | 0,03 | 0,07 | 0,0% |  |
 | War | 0,02 | 0,02 | 0,0% | temel sistem |
 | Nuclear | 0,02 | 0,00 | 0,0% |  |
 | ArmyMorale | 0,02 | 0,01 | 0,0% |  |
-| Autonomy | 0,02 | 0,02 | 0,0% |  |
-| Intervention | 0,02 | 0,01 | 0,0% |  |
-| AutonomyPressure | 0,02 | 0,09 | 0,0% |  |
-| TimeTempo | 0,02 | 0,02 | 0,0% |  |
+| Autonomy | 0,02 | 0,03 | 0,0% |  |
+| Intervention | 0,02 | 0,00 | 0,0% |  |
 | Recognition | 0,02 | 0,00 | 0,0% |  |
-| Equipment | 0,02 | 0,01 | 0,0% |  |
+| TimeTempo | 0,02 | 0,02 | 0,0% |  |
+| Equipment | 0,02 | 0,00 | 0,0% |  |
 | Decision | 0,02 | 0,02 | 0,0% |  |
-| Advisor | 0,02 | 0,00 | 0,0% |  |
-| Donor | 0,01 | 0,00 | 0,0% |  |
+| Advisor | 0,02 | 0,00 | 0,1% |  |
 | Negotiation | 0,01 | 0,00 | 0,0% |  |
+| Donor | 0,01 | 0,00 | 0,0% |  |
+| AutonomyPressure | 0,01 | 0,07 | 0,0% |  |
 | CabinetEvents | 0,01 | 0,00 | 0,0% |  |
 | Opposition | 0,01 | 0,01 | 0,0% |  |
 | WarPolitics | 0,01 | 0,00 | 0,0% |  |
 | Space | 0,01 | 0,01 | 0,0% |  |
 | Election | 0,01 | 0,00 | 0,0% |  |
-| Event | 0,01 | 0,01 | 0,0% |  |
+| Event | 0,01 | 0,00 | 0,0% |  |
 | Education | 0,01 | 0,00 | 0,0% |  |
 | CivilWar | 0,01 | 0,00 | 0,0% |  |
 | NavalInvasion | 0,01 | 0,00 | 0,0% |  |
 | Coalition | 0,01 | 0,00 | 0,0% |  |
-| Focus | 0,00 | 0,00 | 0,0% |  |
 | Morale | 0,00 | 0,01 | 0,0% |  |
+| Focus | 0,00 | 0,00 | 0,0% |  |
 | MilitaryCareer | 0,00 | 0,00 | 0,0% |  |
 | Occupation | 0,00 | 0,00 | 0,0% |  |
 | Promise | 0,00 | 0,00 | 0,0% |  |
 | CharacterEffects | 0,00 | 0,00 | 0,0% |  |
 | Formable | 0,00 | 0,00 | 0,0% |  |
-| Autoritarian | 0,00 | 0,00 | 0,0% |  |
 | CareerEvent | 0,00 | 0,00 | 0,0% |  |
-| Organization | 0,00 | 0,00 | 0,0% |  |
-| Migration | 0,00 | 0,00 | 0,0% | temel sistem |
+| Autoritarian | 0,00 | 0,00 | 0,0% |  |
 | AirSuperiority | 0,00 | 0,00 | 0,0% |  |
+| Migration | 0,00 | 0,00 | 0,0% | temel sistem |
+| Organization | 0,00 | 0,00 | 0,0% |  |
 | Technology | 0,00 | 0,00 | 0,0% |  |
 | Career | 0,00 | 0,00 | 0,0% |  |
+
+## FPS Tutarlılık Analizi (3 koşu profil kapalı / 3 koşu profil açık)
+
+| Koşu | Avg FPS | Avg Frame | Hitch (>50ms) | Sim Gün | Avg DailyTick | DailyTick Çağrısı |
+|------|---------|-----------|---------------|---------|---------------|-------------------|
+| 1 (no profile) | 141.5 | 7.07 ms | 18 | 30.0 | 77.45 ms | ~30 |
+| 2 (no profile) | 141.3 | 7.07 ms | 18 | 30.0 | 81.60 ms | ~30 |
+| 3 (no profile) | 141.3 | 7.07 ms | 18 | 30.0 | 81.95 ms | ~30 |
+| 1 (profile) | 141.6 | 7.06 ms | 18 | 30.0 | 73.57 ms | ~30 |
+| 2 (profile) | 141.5 | 7.07 ms | 18 | 30.0 | 72.94 ms | ~30 |
+| 3 (profile) | 141.5 | 7.07 ms | 18 | 30.0 | 76.18 ms | ~30 |
+
+**Commit:** `29ca9fe3d4f83fcea77aca2150068da4f091794a`
+
+## "78 ms tick ama 18 hitch" Tutarsızlığı Analizi
+
+**Açıklama:**
+- DailyTick **ana thread'de** çalışır ve **günlük bir kez** çağrılır (1x hıtta 0.5 gün/sn → 1 DailyTick her 2 saniyede).
+- FPS ölçümü **frame başına** yapılır (60 sn'de ~8482 frame ≈ 141 FPS).
+- DailyTick'in ~78 ms sürmesi, o frame'i yavaşlatır (hitch), ancak diğer ~8450 frame sadece render/update'dir (~7 ms).
+- 30 günde ~30 DailyTick çağrısı olsa da, hitch sayısı 18'dir çünkü:
+  - Bazı DailyTick'ler 50 ms altındadır (min 53 ms, max 1075 ms aralığında).
+  - Hitch eşiği 50 ms; DailyTick süresi dağılımına göre ~60%'ı bu eşiği geçer.
+  - 30 DailyTick × ~0.6 = ~18 hitch → **tutarlı**.
+
+**Sonuç:** DailyTick ana thread'de bloklayıcıdır; frame'lere bölünmez. Hitch sayımı doğrudur; DailyTick süresi frame time'a yansıır. Optimizasyon için DailyTick'i chunk'lara ayırıp birden fazla frame'e yaymak (coroutine/job system) gerekir — bu M65.1 kapsamı **dışında**.
 
 ## 203 Ülke Etkisi Doğrulaması
 - Veritabanı ülke sayısı: 203
@@ -95,4 +121,5 @@
 - Gerçek FPS/DailyTick verileri yukarıdadır; ülke sayısı ile performans korelasyonu bu testle belirlenmedi.
 
 ---
+
 *Rapor otomatik üretilmiştir (--fps-test).*

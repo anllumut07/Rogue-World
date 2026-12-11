@@ -44,6 +44,7 @@ public static class TechnologySystem
     private static readonly HashSet<string> _researched = new();
     private static readonly List<ActiveResearch> _active = new();
     private static readonly Dictionary<string, float> _modifiers = new(); // toplanmış modifikatörler
+    private static readonly HashSet<string> _skippedTechs = new(); // M65.1: yapısal hatalı tech'ler
     private static bool _loaded;
     private static bool _initialized;
     private static bool _strictValidation = false; // M65.1: --strict-tech-validation bayrağı
@@ -95,7 +96,8 @@ public static class TechnologySystem
     // M65.1: Teknoloji verisi doğrulama
     private static void ValidateTechnologyData()
     {
-        var errors = new List<string>();
+        var structuralErrors = new Dictionary<string, List<string>>(); // techId -> errors
+        var capErrors = new List<string>();
 
         // 1. Tüm prereq ID'leri çözülüyor mu?
         foreach (var tech in _all.Values)
@@ -104,7 +106,9 @@ public static class TechnologySystem
             {
                 if (!_all.ContainsKey(prereqId))
                 {
-                    errors.Add($"[{tech.Id}] Önkoşul bulunamadı: {prereqId}");
+                    if (!structuralErrors.ContainsKey(tech.Id))
+                        structuralErrors[tech.Id] = new List<string>();
+                    structuralErrors[tech.Id].Add($"Önkoşul bulunamadı: {prereqId}");
                 }
             }
         }
@@ -140,7 +144,9 @@ public static class TechnologySystem
             {
                 if (HasCycle(tech.Id))
                 {
-                    errors.Add($"Döngü tespit edildi: {tech.Id} zincirinde");
+                    if (!structuralErrors.ContainsKey(tech.Id))
+                        structuralErrors[tech.Id] = new List<string>();
+                    structuralErrors[tech.Id].Add("Döngü tespit edildi");
                     break;
                 }
             }
@@ -155,36 +161,87 @@ public static class TechnologySystem
                 {
                     if (tech.Era < prereq.Era)
                     {
-                        errors.Add($"[{tech.Id}] Era ({tech.Era}) önkoşul {prereqId} era'sından ({prereq.Era}) önce — geçersiz sıralama");
+                        if (!structuralErrors.ContainsKey(tech.Id))
+                            structuralErrors[tech.Id] = new List<string>();
+                        structuralErrors[tech.Id].Add($"Era ({tech.Era}) önkoşul {prereqId} era'sından ({prereq.Era}) önce — geçersiz sıralama");
                     }
                 }
             }
         }
 
         // 4. Cap kontrolü: doktrin etkileri cap'i aşıyor mu? (Category == "Doctrine" için)
-        // Cap'ler MILITARY_RESEARCH_PROPOSAL_REVISED.md tablosuna göre uygulanır.
-        // Cap overflow = validation error (strict modda exception, normalde logla ve atla).
-        CheckDoctrineCapOverflow(errors);
+        // Cap overflow = sadece uyarı (strict modda exception). Tech atlanmaz.
+        CheckDoctrineCapOverflow(capErrors);
 
-        if (errors.Count > 0)
+        // 4b. Ağaçlar arası cap kontrolü: aynı stat anahtarının (all_* dahil) tüm doktrin tech'lerindeki toplamı cap'i aşıyor mu?
+        CheckCrossTreeCapOverflow(capErrors);
+
+        // Yapısal hatalı tech'leri atla ve bağımlılarını uyar
+        if (structuralErrors.Count > 0)
         {
-            foreach (var err in errors)
-                GD.PrintErr($"[TechValidation] {err}");
+            foreach (var kv in structuralErrors)
+            {
+                string techId = kv.Key;
+                _skippedTechs.Add(techId);
+                // _all'dan kaldırma YOK — sadece atla işaretleyip uyarı ver; yükleme hata vermeksizin devam eder
+                foreach (var err in kv.Value)
+                {
+                    GD.PrintErr($"[TechValidation] YAPISAL HATA [{techId}]: {err} — tech atlanacak, bağımlılar zincirleme uyarı alacak");
+                }
+            }
+
+            // Zincirleme uyarı: atlanan tech'e bağımlı olan diğer tech'ler
+            var dependents = new Dictionary<string, List<string>>(); // techId -> list of dependents
+            foreach (var tech in _all.Values)
+            {
+                foreach (var prereqId in tech.Prerequisites)
+                {
+                    if (_skippedTechs.Contains(prereqId))
+                    {
+                        if (!dependents.ContainsKey(prereqId))
+                            dependents[prereqId] = new List<string>();
+                        dependents[prereqId].Add(tech.Id);
+                    }
+                }
+            }
+
+            foreach (var kv in dependents)
+            {
+                string skippedId = kv.Key;
+                foreach (var dependentId in kv.Value)
+                {
+                    GD.PrintErr($"[TechValidation] ZİNCİRLEME UYARI: [{dependentId}] atlanan tech [{skippedId}]'e bağımlı — bu tech de etkisiz/atlanabilir");
+                }
+            }
+        }
+
+        // Cap hatalarını logla (strict modda exception)
+        if (capErrors.Count > 0)
+        {
+            foreach (var err in capErrors)
+                GD.PrintErr($"[TechValidation] CAP UYARI: {err}");
 
             if (_strictValidation)
             {
-                throw new System.InvalidOperationException($"Teknoloji doğrulama başarısız: {errors.Count} hata (strict mode)");
+                throw new System.InvalidOperationException($"Teknoloji cap doğrulama başarısız: {capErrors.Count} hata (strict mode)");
             }
-            else
-            {
-                GD.Print($"[TechValidation] UYARI: {errors.Count} doğrulama hatası bulundu, strict mode kapalı olduğu için atlanıyor. --strict-tech-validation ile exception fırlatılır.");
-            }
+        }
+
+        // Özet log
+        int totalStructural = structuralErrors.Count;
+        int totalCap = capErrors.Count;
+        if (totalStructural > 0 || totalCap > 0)
+        {
+            GD.Print($"[TechValidation] ÖZET: Yapısal hata (tech atlandı)={totalStructural}, Cap uyarısı (tech atlanmadı)={totalCap}. Strict mode={_strictValidation}");
         }
         else
         {
-            GD.Print("[TechValidation] Tüm kontroller başarılı — prereq çözünürlüğü, döngü yok, era sıralaması doğru, cap kontrolü geçti");
+            GD.Print("[TechValidation] Tüm kontroller başarılı — prereq çözünürlüğü, döngü yok, era sıralaması doğru, cap kontrolü (içerik + ağaçlar arası) geçti");
         }
     }
+
+    // M65.1: Atlanmış tech kontrolü (yapısal hata)
+    public static bool IsSkipped(string techId) => _skippedTechs.Contains(techId);
 
     // M65.1: Doktrin cap overflow kontrolü
     private static void CheckDoctrineCapOverflow(List<string> errors)
@@ -228,7 +285,7 @@ public static class TechnologySystem
             }
         }
 
-        // Cap kontrolü
+        // Cap kontrolü (ağaç içi)
         foreach (var treeEntry in treeBps)
         {
             string tree = treeEntry.Key;
@@ -246,6 +303,59 @@ public static class TechnologySystem
         }
     }
 
+    // M65.1: Ağaçlar arası cap kontrolü — aynı stat anahtarının (all_* dahil) tüm doktrin tech'lerindeki toplamı cap'i aşıyor mu?
+    private static void CheckCrossTreeCapOverflow(List<string> errors)
+    {
+        // Cap tanımı: stat -> cap_bp (aynı tablo)
+        var caps = new Dictionary<string, int>
+        {
+            // Organization caps (per tree + cross-tree)
+            ["organization"] = 3000,
+            ["naval_organization"] = 3000,
+            ["all_organization"] = 2500,
+            // Attack caps
+            ["land_attack"] = 5000,
+            ["naval_attack"] = 5000,
+            ["air_attack"] = 5000,
+            ["strategic_attack"] = 3000,
+            ["all_attack"] = 2500,
+            // Defense caps
+            ["land_defense"] = 5000,
+            ["naval_defense"] = 5000,
+            ["air_defense"] = 5000,
+            ["all_defense"] = 2500,
+            // Other caps
+            ["air_superiority"] = 4000,
+            ["space_superiority"] = 2000,
+            ["cyber_attack"] = 2000,
+        };
+
+        // Tüm doktrin tech'lerdeki stat toplamları (ağaçlar arası)
+        var totalBps = new Dictionary<string, int>();
+        foreach (var tech in _all.Values)
+        {
+            if (tech.Category != "Doctrine") continue;
+            foreach (var kv in tech.Modifiers)
+            {
+                if (!caps.ContainsKey(kv.Key)) continue;
+                int bp = (int)Math.Round(kv.Value * 10000);
+                totalBps[kv.Key] = totalBps.GetValueOrDefault(kv.Key) + bp;
+            }
+        }
+
+        foreach (var kv in totalBps)
+        {
+            string stat = kv.Key;
+            int totalBp = kv.Value;
+            if (caps.TryGetValue(stat, out int capBp) && totalBp > capBp)
+            {
+                double totalPct = totalBp / 100.0;
+                double capPct = capBp / 100.0;
+                errors.Add($"[CrossTreeCapOverflow] Stat={stat} Total={totalBp}bp ({totalPct:F1}%) > Cap={capBp}bp ({capPct:F1}%)");
+            }
+        }
+    }
+
     // M17.1: Senaryo değişince cache'i temizle
     public static void ResetForScenario()
     {
@@ -253,6 +363,7 @@ public static class TechnologySystem
         _researched.Clear();
         _active.Clear();
         _modifiers.Clear();
+        _skippedTechs.Clear();
         _loaded = false;
         _initialized = false;
     }
@@ -274,6 +385,7 @@ public static class TechnologySystem
         // M17.4: Başlangıç teknolojileri — teknoloji seviyesine göre (modern senaryo).
         // Era <= eşiğe sahip tüm teknolojiler araştırılmış sayılır; modifikatörleri toplanır.
         // 1936 senaryosunda eşik 0 → davranış değişmez.
+        // M65.1: Yapısal hatalı (atlanan) tech'ler başlangıçta da atlanır
         int startEra = CountryDatabase.GetStartingTechEra(Player);
         int granted = 0;
         if (startEra > 0)
@@ -281,6 +393,11 @@ public static class TechnologySystem
             foreach (var t in _all.Values)
             {
                 if (t.Era > startEra) continue;
+                if (IsSkipped(t.Id))
+                {
+                    GD.Print($"[Tech] ATLANIYOR (başlangıç, yapısal hata): {t.Name}");
+                    continue;
+                }
                 _researched.Add(t.Id);
                 foreach (var kv in t.Modifiers)
                     _modifiers[kv.Key] = _modifiers.GetValueOrDefault(kv.Key) + kv.Value;
@@ -355,6 +472,13 @@ public static class TechnologySystem
     {
         EnsureLoaded();
         if (!_all.TryGetValue(techId, out var t)) return false;
+
+        // M65.1: Yapısal hatalı tech atlanmasın
+        if (IsSkipped(techId))
+        {
+            GD.Print($"[Tech] ATLANIYOR (yapısal hata): {t.Name} — araştırma başlatılamaz");
+            return false;
+        }
 
         if (GetStatus(techId) != ResearchStatus.Available)
         {

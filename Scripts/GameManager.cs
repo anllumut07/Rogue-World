@@ -502,6 +502,13 @@ public partial class GameManager : Node
                 loadSlot = Mathf.Clamp(ls, 0, SaveSystem.MaxSlots);
         }
 
+        // M65.1: --strict-tech-validation bayrağı ile strict mode aktif (ilk SetActive/EnsureLoaded'tan ÖNCE)
+        if (strictTechValidation)
+        {
+            TechnologySystem.StrictValidation = true;
+            GD.Print("[GameManager] Strict tech validation AKTIF (cap overflow = exception)");
+        }
+
         // M26.1: --disaster-test verilmişse afet test modunu etkinleştirir (olasılık artırılır).
         // --save-load-test'te etkinleştirilmez: doğrulama testi 120 sn sınırında bitmeli ve
         // DeterministikRNG tohumu ile A==B determinismi zaten korunur. (Dedicated --disaster-test
@@ -980,13 +987,6 @@ public partial class GameManager : Node
 
         if (techTest)
             RunTechTest();
-
-        // M65.1: --strict-tech-validation bayrağı ile strict mode aktif
-        if (strictTechValidation)
-        {
-            TechnologySystem.StrictValidation = true;
-            GD.Print("[GameManager] Strict tech validation AKTIF (cap overflow = exception)");
-        }
 
         if (nuclearTest)
             RunNuclearTest();

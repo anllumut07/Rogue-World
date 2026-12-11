@@ -100,3 +100,9 @@ After every completed task:
   - Mevcut harita render, kamera, UV, katman sırası ve harita verisi yükleme kodları.
 - Yeni bir oyun mekaniği harita verisi okuyacaksa yalnızca mevcut public API/sinyalleri kullan; harita kodunu değiştirme.
 - HoI4'ün telifli dosyalarını kullanma; kullanılan her dış asset için `CREDITS.md`'ye kaynak ve lisans yaz.
+
+## Process Safety Rules (M65.2a+)
+
+- **godot-mcp ve godot-agent-kit** are Claude Code's MCP servers. **NEVER stop them with pkill/kill**.
+- When starting tests, **record the PID**; during cleanup, **only stop PIDs you started yourself**. Do NOT use `pkill -f` patterns.
+- List running Godot processes before starting tests (for reporting, not killing). Check if godot-mcp and godot-agent-kit are running; if not, only report — do NOT attempt to restart them.

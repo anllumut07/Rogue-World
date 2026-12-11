@@ -1267,21 +1267,32 @@ public partial class GameManager : Node
                 {
                     _memorySoakLastDay = currentDay;
 
-                    // Gerçek Performance monitör değerleri
-                    int objectCount = (int)Performance.GetMonitor((Performance.Monitor)7);
-                    int objectNodeCount = (int)Performance.GetMonitor((Performance.Monitor)9);
-                    int objectResourceCount = (int)Performance.GetMonitor((Performance.Monitor)8);
-                    long textureMem = (long)Performance.GetMonitor((Performance.Monitor)15);
-                    long bufferMem = (long)Performance.GetMonitor((Performance.Monitor)16);
-                    long videoMem = (long)Performance.GetMonitor((Performance.Monitor)14);
-                    int drawCalls = (int)Performance.GetMonitor((Performance.Monitor)13);
-                    int objectsInFrame = (int)Performance.GetMonitor((Performance.Monitor)11);
-                    int primitivesInFrame = (int)Performance.GetMonitor((Performance.Monitor)12);
+                    // Gerçek Performance monitör değerleri (Godot 4.7.2 Monitor enum değerleri)
+                    // Monitor enum (Godot 4): ObjectCount=7, ObjectNodeCount=9, ObjectResourceCount=8,
+                    // TextureMemUsed=14, VideoMemUsed=13, RenderDrawCallsInFrame=12,
+                    // RenderObjectsInFrame=10, RenderPrimitivesInFrame=11
+                    int objectCount = (int)Performance.GetMonitor((Performance.Monitor)7);      // ObjectCount
+                    int objectNodeCount = (int)Performance.GetMonitor((Performance.Monitor)9);  // ObjectNodeCount
+                    int objectResourceCount = (int)Performance.GetMonitor((Performance.Monitor)8); // ObjectResourceCount
+                    long textureMemBytes = (long)Performance.GetMonitor((Performance.Monitor)14);  // TextureMemUsed
+                    long videoMemBytes = (long)Performance.GetMonitor((Performance.Monitor)13);  // VideoMemUsed
+                    int drawCalls = (int)Performance.GetMonitor((Performance.Monitor)12);       // RenderDrawCallsInFrame
+                    int objectsInFrame = (int)Performance.GetMonitor((Performance.Monitor)10);   // RenderObjectsInFrame
+                    int primitivesInFrame = (int)Performance.GetMonitor((Performance.Monitor)11); // RenderPrimitivesInFrame
+
+                    // Managed heap ve GC memory
+                    long managedHeapBytes = GC.GetTotalMemory(false);
+                    long gcTotalBytes = GC.GetTotalMemory(true);
 
                     double msDaysPerSec = _memorySoakSw.Elapsed.TotalSeconds > 0 ? currentDay / _memorySoakSw.Elapsed.TotalSeconds : 0;
                     double fps = _memorySoakAvgFrameTime > 0 ? 1000.0 / _memorySoakAvgFrameTime : 0;
 
-                    GD.Print($"GODOT_MONITORS:OBJ:{objectCount},NODE:{objectNodeCount},RES:{objectResourceCount},TEX_MEM:{textureMem},BUF_MEM:{bufferMem},VID_MEM:{videoMem},DRAW:{drawCalls},OBJ_FRAME:{objectsInFrame},PRIM_FRAME:{primitivesInFrame},DAY:{currentDay},FPS:{fps:F1},AVG_FRAME_MS:{_memorySoakAvgFrameTime:F2},DAYS_PER_SEC:{msDaysPerSec:F2}");
+                    // Format: GODOT_MONITORS:texture_mem_mb,object_count,node_count,DAY:N,FRAMETIME_MS:N,HEAP_MB:N,GC_MB:N
+                    long textureMemMB = textureMemBytes / (1024 * 1024);
+                    long managedHeapMB = managedHeapBytes / (1024 * 1024);
+                    long gcTotalMB = gcTotalBytes / (1024 * 1024);
+
+                    GD.Print($"GODOT_MONITORS:{textureMemMB},{objectCount},{objectNodeCount},DAY:{currentDay},FRAMETIME_MS:{_memorySoakAvgFrameTime:F0},HEAP_MB:{managedHeapMB},GC_MB:{gcTotalMB}");
                 }
 
                 _memorySoakNextPrint = _memorySoakSw.ElapsedMilliseconds + 5000;

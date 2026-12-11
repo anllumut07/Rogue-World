@@ -40,6 +40,11 @@ public static class AirSuperioritySystem
     public static void Initialize(CountryData data)
     {
         if (!_initialized) ResetForNewGame();
+
+        // M65.2a: AirSuperioritySystem'in tükettiği modifier anahtarlarını kaydet
+        TechnologySystem.RegisterEffect("air_superiority");
+        TechnologySystem.RegisterEffect("air_attack");
+
         GD.Print($"[AirSuperioritySystem] Hava üstünlüğü sistemi hazır — takip edilen ordu={_armyAirSuperiority.Count}");
     }
 
@@ -62,14 +67,29 @@ public static class AirSuperioritySystem
     }
 
     /// <summary>Hava üstünlüğüne dayalı savaş gücü çarpanı (varsayılan = 1.00).</summary>
+    /// M65.2a: air_superiority ve air_attack teknoloji modifikatörlerini de uygular.
+    /// armyId'nin ülkesini bulmak için ArmySystem kullanılır.
     public static float GetAirSuperiorityMultiplier(string armyId)
     {
         int a = GetAirSuperiority(armyId);
-        if (a <= LowAirSuperiorityThreshold) return LowAirSuperiorityMultiplier;
-        if (a >= FullAirSuperiorityThreshold) return FullAirSuperiorityMultiplier;
-        // 1..99 → 0.90 .. 1.10 lineer (50 = 1.00)
-        return Mathf.Clamp(LowAirSuperiorityMultiplier + (a - LowAirSuperiorityThreshold) * (FullAirSuperiorityMultiplier - LowAirSuperiorityMultiplier) /
-                                     (FullAirSuperiorityThreshold - LowAirSuperiorityThreshold), LowAirSuperiorityMultiplier, FullAirSuperiorityMultiplier);
+        float baseMult;
+        if (a <= LowAirSuperiorityThreshold) baseMult = LowAirSuperiorityMultiplier;
+        else if (a >= FullAirSuperiorityThreshold) baseMult = FullAirSuperiorityMultiplier;
+        else
+            baseMult = Mathf.Clamp(LowAirSuperiorityMultiplier + (a - LowAirSuperiorityThreshold) * (FullAirSuperiorityMultiplier - LowAirSuperiorityMultiplier) /
+                                             (FullAirSuperiorityThreshold - LowAirSuperiorityThreshold), LowAirSuperiorityMultiplier, FullAirSuperiorityMultiplier);
+
+        // M65.2a: Teknoloji modifikatörleri
+        // air_superiority: hava üstünlüğü çarpanını doğrudan çarpar (ör. +10% -> 1.10)
+        // air_attack: hava üstünlüğü çarpanını çarpar (aynı etki alanı)
+        // Not: BuildingSystem'in air_attack etkisi de TechnologySystem.GetCountryModifier ile dahil edilir
+        var army = ArmySystem.GetArmy(armyId);
+        CountryData country = army != null ? CountryDatabase.Get(army.CountryId) : null;
+
+        float airSupMod = 1f + TechnologySystem.GetCountryModifier(country, "air_superiority");
+        float airAtkMod = 1f + TechnologySystem.GetCountryModifier(country, "air_attack");
+
+        return baseMult * airSupMod * airAtkMod;
     }
 
     public static void DailyTick()

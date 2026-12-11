@@ -464,6 +464,28 @@ public static class BuildingSystem
         return counts;
     }
 
+    /// <summary>
+    /// M65.2a: Get aggregated tech modifiers from all buildings owned by a country.
+    /// Building effects scale with level.
+    /// </summary>
+    public static Dictionary<string, float> GetCountryTechModifiers(int countryId)
+    {
+        var mods = new Dictionary<string, float>();
+        foreach (var b in _allBuildings)
+        {
+            if (b.OwnerCountryId != countryId || !b.IsActive) continue;
+            if (!_buildingTypes.TryGetValue(b.Type, out var btype)) continue;
+
+            float levelMult = b.Level;
+            foreach (var kvp in btype.Effects)
+            {
+                float value = kvp.Value * levelMult;
+                mods[kvp.Key] = mods.GetValueOrDefault(kvp.Key) + value;
+            }
+        }
+        return mods;
+    }
+
     // JSON deserialization helper
     private class JsonBuilding
     {

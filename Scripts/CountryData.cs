@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 // HOI4 tarzı ülke verisi: 1936 başlangıç değerleri.
 public class CountryData
@@ -48,6 +49,10 @@ public class CountryData
 
     // M17.2: Teknoloji seviyesi (1-4) — kişi başı GSYİH ve savunma bütçesinden türetilir
     public int TechLevel = 1;
+
+    // M65.2a: Ülke-bazlı teknoloji modifikatörleri (teknoloji araştırma + bina etkileri + örgüt bonusları toplanır)
+    public Dictionary<string, float> TechModifiers = new();
+
     public int IntelligenceLevel = 50;    // istihbarat yeteneği (0-100)
     public int CyberLevel = 30;           // siber yeteneği (0-100)
     public int CyberDefense = 40;         // siber savunma (0-100)

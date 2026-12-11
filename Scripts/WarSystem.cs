@@ -85,6 +85,16 @@ public static class WarSystem
         _wars.Clear();
         _warGoalReductions.Clear();
         _initialized = data != null;
+
+        // M65.2a: WarSystem'in tükettiği modifier anahtarlarını kaydet
+        TechnologySystem.RegisterEffect("land_attack");
+        TechnologySystem.RegisterEffect("land_defense");
+        TechnologySystem.RegisterEffect("all_attack");
+        TechnologySystem.RegisterEffect("all_defense");
+        TechnologySystem.RegisterEffect("all_organization");
+        TechnologySystem.RegisterEffect("organization");
+        TechnologySystem.RegisterEffect("strategic_attack");
+
         GD.Print($"WarSystem: {(data?.Id ?? "—")} için hazır — aktif savaş=0");
     }
 
@@ -381,60 +391,112 @@ public static class WarSystem
     {
         var playerDivisions = ArmySystem.Divisions.Where(d => d.IsDeployed).ToList();
 
-        // --- Oyuncu gücü (ORG ağırlıklı) ---
+        // --- Hangi taraf oyuncu, hangi taraf AI? ---
+        bool playerIsAttacker = war.AttackerId == GM.PlayerCountryId;
+        bool playerIsDefender = war.DefenderId == GM.PlayerCountryId;
+        string attackerId = war.AttackerId;
+        string defenderId = war.DefenderId;
+
+        CountryData attackerCountry = CountryDatabase.Get(attackerId);
+        CountryData defenderCountry = CountryDatabase.Get(defenderId);
+
+        // --- Saldırgan gücü (ORG ağırlıklı) ---
         float attP = 0, defP = 0;
-        foreach (var div in playerDivisions)
+        if (playerIsAttacker)
         {
-            var tpl = ArmySystem.GetTemplate(div.TemplateId);
-            if (tpl == null) continue;
-            float orgFrac = div.OrgPercent;
-            // M39.1: İkmal cezası — ikmalsız ordular daha zayıf saldırır/savunulur.
-            float supMult = SupplySystem.GetCombatMultiplier(div.ArmyId);
-            float morMult = MoraleSystem.GetCombatMoraleMultiplier(div.ArmyId);
-            float airMult = AirSuperioritySystem.GetAirSuperiorityMultiplier(div.ArmyId);
-            attP += tpl.Attack * orgFrac * supMult * morMult * airMult;
-            defP += tpl.Defense * orgFrac * supMult * morMult * airMult;
+            // Oyuncu saldıran
+            foreach (var div in playerDivisions)
+            {
+                var tpl = ArmySystem.GetTemplate(div.TemplateId);
+                if (tpl == null) continue;
+                float orgFrac = div.OrgPercent;
+                float supMult = SupplySystem.GetCombatMultiplier(div.ArmyId);
+                float morMult = MoraleSystem.GetCombatMoraleMultiplier(div.ArmyId);
+                float airMult = AirSuperioritySystem.GetAirSuperiorityMultiplier(div.ArmyId);
+                attP += tpl.Attack * orgFrac * supMult * morMult * airMult;
+                defP += tpl.Defense * orgFrac * supMult * morMult * airMult;
+            }
         }
-        // General becerisi: +%5/skill
-        float skill = GetAverageGeneralSkill();
-        attP *= 1f + skill * 0.05f;
-        defP *= 1f + skill * 0.05f;
+        else if (playerIsDefender)
+        {
+            // Oyuncu savunan
+            foreach (var div in playerDivisions)
+            {
+                var tpl = ArmySystem.GetTemplate(div.TemplateId);
+                if (tpl == null) continue;
+                float orgFrac = div.OrgPercent;
+                float supMult = SupplySystem.GetCombatMultiplier(div.ArmyId);
+                float morMult = MoraleSystem.GetCombatMoraleMultiplier(div.ArmyId);
+                float airMult = AirSuperioritySystem.GetAirSuperiorityMultiplier(div.ArmyId);
+                // Savunmacı olarak, attack/defense rolü değişir
+                defP += tpl.Defense * orgFrac * supMult * morMult * airMult;
+                attP += tpl.Attack * orgFrac * supMult * morMult * airMult;
+            }
+        }
+        else
+        {
+            // AI vs AI — basit güç hesaplaması (M11)
+            // (bu fonksiyon AI-vs-AI savaşı için çağrılmaz, ResolveAiVsAiCombat kullanılır)
+        }
+
+        // General becerisi: +%5/skill (her iki taraf için kendi general'ları)
+        float attSkill = playerIsAttacker ? GetAverageGeneralSkill() : 0f;
+        float defSkill = playerIsDefender ? GetAverageGeneralSkill() : 0f;
+        attP *= 1f + attSkill * 0.05f;
+        defP *= 1f + defSkill * 0.05f;
 
         // M32.4: Terrain combat modifiers (HoI4 style)
-        // Apply terrain modifiers based on the frontline province
         float terrainAttMod = 1f, terrainDefMod = 1f;
-        if (war.InvolvesPlayer && !string.IsNullOrEmpty(war.DefenderId))
+        if (!string.IsNullOrEmpty(defenderId))
         {
-            // Find frontline province - for simplicity, use a province in defender's territory
-            // that borders attacker. In a more detailed system, this would be the specific frontline.
-            var defenderData = CountryDatabase.Get(war.DefenderId);
-            if (defenderData != null)
+            var provs = WorldMap.Instance?.GetProvincesForCountry(defenderId);
+            if (provs != null && provs.Count > 0)
             {
-                // Get a sample province in defender's territory
-                var provs = WorldMap.Instance?.GetProvincesForCountry(war.DefenderId);
-                if (provs != null && provs.Count > 0)
-                {
-                    var sampleProv = provs[0];
-                    var terrainDef = TerrainSystem.Get(sampleProv.Terrain);
-                    terrainAttMod = 1f + terrainDef.AttackModifier;
-                    terrainDefMod = 1f + terrainDef.DefenceModifier;
-                }
+                var sampleProv = provs[0];
+                var terrainDef = TerrainSystem.Get(sampleProv.Terrain);
+                terrainAttMod = 1f + terrainDef.AttackModifier;
+                terrainDefMod = 1f + terrainDef.DefenceModifier;
             }
         }
         attP *= terrainAttMod;
         defP *= terrainDefMod;
 
-        // M31.1: Teknoloji modifikatörleri — yeni silahlar savaş istatistiklerini değiştirir.
-        // Araştırılan saldırı/savunma teknolojileri direkt olarak gun gücünü etkiler.
-        attP *= 1f + TechnologySystem.GetModifier("land_attack");
-        defP *= 1f + TechnologySystem.GetModifier("land_defense");
+        // M31.1 + M65.2a: Teknoloji modifikatörleri — her taraf kendi ülkesinin modifier'larını kullanır
+        // land_attack / land_defense (mevcut)
+        // all_attack / all_defense / all_organization / organization (yeni doktrin tech'leri)
+        // M65.2a: Runtime cap/clamp - cap değerleri MILITARY_RESEARCH_REFERENCE.md ile aynı
+        float attLandAtkMod = 1f + TechnologySystem.GetCountryModifier(attackerCountry, "land_attack");
+        float defLandDefMod = 1f + TechnologySystem.GetCountryModifier(defenderCountry, "land_defense");
+        float attAllAtkRaw = TechnologySystem.GetCountryModifier(attackerCountry, "all_attack");
+        float defAllDefRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_defense");
+        float attAllOrgRaw = TechnologySystem.GetCountryModifier(attackerCountry, "all_organization");
+        float defAllOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_organization");
+        float attOrgRaw = TechnologySystem.GetCountryModifier(attackerCountry, "organization");
+        float defOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "organization");
 
-        // M37.3: Uluslararası örgüt askeri verimlilik çarpanı (ör. NATO üyesi %10).
-        float milMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(GM.PlayerCountryId);
-        attP *= milMult;
-        defP *= milMult;
+        // Cap'leri uygula (raw modifier değerleri için: 0.25 = 25%)
+        float allAtkCap = 0.25f;      // 2500 bp
+        float allDefCap = 0.25f;      // 2500 bp
+        float allOrgCap = 0.25f;      // 2500 bp
+        float orgCap = 0.30f;         // 3000 bp
 
-        // --- Düşman gücü ---
+        float attAllAtkMod = 1f + Math.Min(attAllAtkRaw, allAtkCap);
+        float defAllDefMod = 1f + Math.Min(defAllDefRaw, allDefCap);
+        float attAllOrgMod = 1f + Math.Min(attAllOrgRaw, allOrgCap);
+        float defAllOrgMod = 1f + Math.Min(defAllOrgRaw, allOrgCap);
+        float attOrgMod = 1f + Math.Min(attOrgRaw, orgCap);
+        float defOrgMod = 1f + Math.Min(defOrgRaw, orgCap);
+
+        attP *= attLandAtkMod * attAllAtkMod;
+        defP *= defLandDefMod * defAllDefMod;
+
+        // M37.3: Uluslararası örgüt askeri verimlilik çarpanı (her taraf kendi ülkesine)
+        float attMilMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+        float defMilMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+        attP *= attMilMult;
+        defP *= defMilMult;
+
+        // --- Düşman gücü (AI tarafı — CountryAI modeli) ---
         float enemyOrgFrac = war.EnemyDivisions > 0 ? Mathf.Clamp(war.EnemyOrgPool / (war.EnemyDivisions * EnemyDivisionOrg), 0f, 1f) : 0f;
         float attE = war.EnemyDivisions * EnemyAttackPerDivision * enemyOrgFrac;
         float defE = war.EnemyDivisions * EnemyDefensePerDivision;
@@ -452,15 +514,42 @@ public static class WarSystem
         float rollA = 0.9f + (float)DeterministicRNG.NextDouble() * 0.2f; // ±%10 zar
         float rollB = 0.9f + (float)DeterministicRNG.NextDouble() * 0.2f;
 
-        // Oyuncunun düşmana verdiği ORG hasarı
-        float dealtToEnemy = attP > 0 && defE + attP > 0
+        // Saldırganın savunan'a verdiği ORG hasarı
+        float dealtToDefender = attP > 0 && defE + attP > 0
             ? attP * (attP / (attP + defE)) * intensity * rollA : 0;
 
-        // Düşmanın oyuncuya verdiği ORG hasarı
-        float dealtToPlayer = attE > 0 && defP + attE > 0
+        // Savunanın saldırgana verdiği ORG hasarı
+        float dealtToAttacker = attE > 0 && defP + attE > 0
             ? attE * (attE / (attE + defP)) * intensity * rollB : 0;
 
-        // --- Düşman ORG havuzuna uygula → tümen kaybı ---
+        // --- M65.2a: Organization modifikatörü — alınan ORG hasarını azaltır (1/(1+bonus))
+        // Saldırganın organization bonusu -> savunduğu zaman (dealtToAttacker) hasarı azaltır
+        // Savunanın organization bonusu -> saldırması (dealtToDefender) için değil, savunduğunda hasarı azaltır
+        float attOrgReduction = 1f / (1f + (attOrgMod - 1f) + (attAllOrgMod - 1f)); // all_organization da dahil
+        float defOrgReduction = 1f / (1f + (defOrgMod - 1f) + (defAllOrgMod - 1f));
+        dealtToAttacker *= attOrgReduction;
+        dealtToDefender *= defOrgReduction;
+
+        // --- Oyuncu ve AI taraflarına hasar dağıt ---
+        float dealtToPlayer = 0f;
+        float dealtToEnemy = 0f;
+
+        if (playerIsAttacker)
+        {
+            dealtToEnemy = dealtToDefender;     // AI savunan
+            dealtToPlayer = dealtToAttacker;    // Oyuncu saldıran
+        }
+        else if (playerIsDefender)
+        {
+            dealtToEnemy = dealtToAttacker;     // AI saldıran
+            dealtToPlayer = dealtToDefender;    // Oyuncu savunan
+        }
+        else
+        {
+            // AI vs AI — bu fonksiyonda yok
+        }
+
+        // --- Düşman (AI) ORG havuzuna uygula → tümen kaybı ---
         if (dealtToEnemy > 0)
         {
             war.EnemyOrgPool -= dealtToEnemy;
@@ -480,9 +569,10 @@ public static class WarSystem
             DistributeDamageToPlayer(war, playerDivisions, dealtToPlayer);
 
         // --- Savaş ilerlemesi (ofansif/cephe) ---
-        if (war.OffensiveActive && attP + defE > 0)
+        // progress sadece oyuncu saldıranken (OffensiveActive) artar
+        if (war.OffensiveActive && playerIsAttacker && attP + defE > 0)
             war.WarProgress = Math.Min(100, war.WarProgress + ProgressPerDayBase * attP / (attP + defE));
-        else if (war.FrontlineStance)
+        else if (war.FrontlineStance && playerIsDefender)
             war.WarProgress = Math.Min(100, war.WarProgress + 0.2f);
 
         // --- M42.1: Günlük çatışma kazanımı (savaş puanı) ---

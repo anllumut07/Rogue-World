@@ -45,6 +45,7 @@ public static class TechnologySystem
     private static readonly List<ActiveResearch> _active = new();
     private static readonly Dictionary<string, float> _modifiers = new(); // toplanmış modifikatörler
     private static readonly HashSet<string> _skippedTechs = new(); // M65.1: yapısal hatalı tech'ler
+    private static readonly HashSet<string> _implementedEffects = new(); // M65.2a: hangi modifier anahtarları tüketici sistemlerde gerçekten bağlanmış
     private static bool _loaded;
     private static bool _initialized;
     private static bool _strictValidation = false; // M65.1: --strict-tech-validation bayrağı
@@ -242,6 +243,28 @@ public static class TechnologySystem
 
     // M65.1: Atlanmış tech kontrolü (yapısal hata)
     public static bool IsSkipped(string techId) => _skippedTechs.Contains(techId);
+
+    // M65.2a: Tüketici sistemler tarafından gerçekten bağlanan modifier anahtarlarını kaydet
+    public static void RegisterEffect(string key)
+    {
+        if (!string.IsNullOrEmpty(key))
+            _implementedEffects.Add(key);
+    }
+
+    // M65.2a: Bir modifier anahtarının tüketici sistemde gerçekten uygulanıp uygulanmadığını kontrol et
+    public static bool IsEffectImplemented(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return false;
+        return _implementedEffects.Contains(key);
+    }
+
+    // M65.2a: Ülke-bazlı modifikatör al — önce ülke TechModifiers'a bak, yoksa global _modifiers
+    public static float GetCountryModifier(CountryData country, string key)
+    {
+        if (country != null && country.TechModifiers != null && country.TechModifiers.TryGetValue(key, out float val))
+            return val;
+        return GetModifier(key);
+    }
 
     // M65.1: Doktrin cap overflow kontrolü
     private static void CheckDoctrineCapOverflow(List<string> errors)
@@ -444,6 +467,59 @@ public static class TechnologySystem
                  $"toplam {t.Effects.Count} etki");
 
         // Ekonomi modifikatörleri EconomySystem'e sinyalsiz yansır (getter'lar buradan okur)
+        // Tüm ülkelerin modifikatörlerini yeniden hesapla (teknoloji değişikliği etkileyebilir)
+        RecalculateAllCountryTechModifiers();
+    }
+
+    // M65.2a: Tüm ülkelerin TechModifiers sözlüğünü yeniden hesapla
+    // Çağrılır: araştırma tamamlandığında, bina değiştiğinde, örgüt üyelikleri değiştiğinde
+    public static void RecalculateAllCountryTechModifiers()
+    {
+        foreach (var country in CountryDatabase.All())
+        {
+            if (country == null) continue;
+            RecalculateCountryTechModifiers(country);
+        }
+    }
+
+    // M65.2a: Tek bir ülkenin TechModifiers sözlüğünü yeniden hesapla
+    // Birleştirir: araştırılan tech modifikatörleri + bina etkileri + örgüt askerî verimliliği
+    public static void RecalculateCountryTechModifiers(CountryData country)
+    {
+        if (country == null) return;
+
+        var mods = new Dictionary<string, float>();
+
+        // 1. Araştırılan teknoloji modifikatörleri (global)
+        foreach (var kv in _modifiers)
+            mods[kv.Key] = kv.Value;
+
+        // 2. Bina etkileri (BuildingSystem'den)
+        try
+        {
+            // CountryData.Id is string (ISO), BuildingSystem uses int (GetHashCode)
+            int countryIntId = country.Id.GetHashCode();
+            var buildingMods = BuildingSystem.GetCountryTechModifiers(countryIntId);
+            foreach (var kv in buildingMods)
+                mods[kv.Key] = mods.GetValueOrDefault(kv.Key) + kv.Value;
+        }
+        catch { /* BuildingSystem henüz hazır değilse görmezden gel */ }
+
+        // 3. Örgüt askerî verimliliği -> "organization" modifikatörüne ekle
+        try
+        {
+            float orgMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(country.Id);
+            if (orgMult > 1f)
+            {
+                // organization bonusu = mult - 1 (ör. 1.10 -> 0.10 = 10%)
+                // _modifiers ve TechModifiers raw float formatında saklanır (0.10 = 10%)
+                float orgBonus = orgMult - 1f;
+                mods["organization"] = mods.GetValueOrDefault("organization") + orgBonus;
+            }
+        }
+        catch { /* OrganizationSystem henüz hazır değilse görmezden gel */ }
+
+        country.TechModifiers = mods;
     }
 
     // ===== Araştırma API (UI'dan) =====

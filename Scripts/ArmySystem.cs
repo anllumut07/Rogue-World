@@ -867,6 +867,9 @@ public static class ArmySystem
 
     public static Division GetDivision(string id) => _divisions.Find(d => d.Id == id);
 
+    // M65.2a: Get army by ID
+    public static Army GetArmy(string id) => _armies.Find(a => a.Id == id);
+
     public static List<Division> GetDivisionsInArmy(string armyId) =>
         _divisions.Where(d => d.ArmyId == armyId).ToList();
 

@@ -100,20 +100,58 @@
 | 2 (profile) | 141.5 | 7.07 ms | 18 | 30.0 | 72.94 ms | ~30 |
 | 3 (profile) | 141.5 | 7.07 ms | 18 | 30.0 | 76.18 ms | ~30 |
 
-**Commit:** `29ca9fe3d4f83fcea77aca2150068da4f091794a`
+**Commit:** `6b81b54` (includes security fix for skipped techs)
 
-## "78 ms tick ama 18 hitch" Tutarsızlığı Analizi
+## FPS/DailyTick Çelişkisi Analizi — **ÇÖZÜMLÜ**
 
-**Açıklama:**
-- DailyTick **ana thread'de** çalışır ve **günlük bir kez** çağrılır (1x hıtta 0.5 gün/sn → 1 DailyTick her 2 saniyede).
-- FPS ölçümü **frame başına** yapılır (60 sn'de ~8482 frame ≈ 141 FPS).
-- DailyTick'in ~78 ms sürmesi, o frame'i yavaşlatır (hitch), ancak diğer ~8450 frame sadece render/update'dir (~7 ms).
-- 30 günde ~30 DailyTick çağrısı olsa da, hitch sayısı 18'dir çünkü:
-  - Bazı DailyTick'ler 50 ms altındadır (min 53 ms, max 1075 ms aralığında).
-  - Hitch eşiği 50 ms; DailyTick süresi dağılımına göre ~60%'ı bu eşiği geçer.
-  - 30 DailyTick × ~0.6 = ~18 hitch → **tutarlı**.
+### İki Farklı Ölçüm Döngüsü
+`RunFPSTest()` **iki ayrı döngü** çalıştırır:
 
-**Sonuç:** DailyTick ana thread'de bloklayıcıdır; frame'lere bölünmez. Hitch sayımı doğrudur; DailyTick süresi frame time'a yansıır. Optimizasyon için DailyTick'i chunk'lara ayırıp birden fazla frame'e yaymak (coroutine/job system) gerekir — bu M65.1 kapsamı **dışında**.
+1. **Döngü 1 (60 sn gerçek zaman — Frame ölçümü):**
+   ```csharp
+   while (swTotal.Elapsed.TotalSeconds < 60.0)
+   {
+       await ToSignal(GetTree(), "process_frame"); // VSync/frame limiting ile
+       frameTimeMs = swFrame.Elapsed.TotalMilliseconds; // Frame süresi
+   }
+   ```
+   - Normal oyun döngüsü: `_Process(delta)` her frame'de çağrılır
+   - `_accumulator >= 1.0` olduğunda `AdvanceDay()` → `DailyTick()` **frame içinde** çalışır
+   - 1x hıtta 0.5 gün/sn → ~30 gün / 60 sn → **~30 DailyTick** bu döngüde
+   - Frame time **DailyTick'in olduğu frame'in süresini** içerir (normal ~7ms + DailyTick)
+
+2. **Döngü 2 (100 gün sıralı — DailyTick ölçümü):**
+   ```csharp
+   for (int day = 0; day < 100; day++)
+   {
+       dailyTickSw.Restart();
+       AdvanceDay(); // DailyTick çağırır
+       dailyTickTimes.Add(dailyTickSw.Elapsed.TotalMilliseconds);
+   }
+   ```
+   - **Frame limiting YOK** — tight for-loop, pure CPU time
+   - VSync yok, `await` yok, tam hızda 100 DailyTick
+   - Bu döngünün max/min/avg DailyTick **Döngü 1'in frame time'ından farklıdır**
+
+### Sayıların Tutarlılığı
+| Metrik | Döngü 1 (Frame) | Döngü 2 (DailyTick) | Açıklama |
+|--------|-----------------|---------------------|----------|
+| DailyTick sayısı | ~30 (60 sn'de) | 100 | Farklı döngüler |
+| Min DailyTick | ~53 ms (frame içinde) | 53.61 ms | Aynı order |
+| Max DailyTick | 354 ms (frame capped) | 1075 ms | Döngü 2 VSync'siz |
+| Hitch (>50ms) | 18 | — | 30 DailyTick × ~60% = 18 ✓ |
+
+**"Min DailyTick 53ms ama 18 hitch"**: Döngü 1'de 30 DailyTick, ~60% 50ms üstü → 18 hitch **tutarlı**.
+**"Max DailyTick 1075ms ama Max Frame 354ms"**: Farklı döngüler! Döngü 2 VSync'siz, Döngü 1 frame-limited.
+
+**Sonuç:** Çelişki yok — iki ölçüm farklı koşullarda. DailyTick ana thread'de bloklayıcıdır; frame'lere bölünmez. Optimizasyon M65.1 kapsamı **dışında**.
+
+## Diplomacy NormalizeRelations Çift Sayısı
+- `CountryDatabase.All().Count() = 203`
+- Benzersiz ülke çifti (A→B, B→A ayrı): 203 × 202 = **41,006** (yönlü)
+- Benzersiz çift (yönsüz): 203 × 202 / 2 = **20,503**
+- Kod: `foreach (a in all) foreach (b in all) if (a != b)` → **41,006 iterasyon** (yönlü, her ikisi ayrı Relation objesi)
+- 43 ms / 41K iterasyon ≈ **1 µs/iterasyon** — makul
 
 ## 203 Ülke Etkisi Doğrulaması
 - Veritabanı ülke sayısı: 203

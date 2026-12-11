@@ -454,6 +454,8 @@ public static class TechnologySystem
     public static ResearchStatus GetStatus(string techId)
     {
         EnsureLoaded();
+        // M65.1: Atlanmış tech'ler Available olamaz
+        if (IsSkipped(techId)) return ResearchStatus.MissingPrereq;
         if (_researched.Contains(techId)) return ResearchStatus.Researched;
         if (_active.Exists(a => a.Tech.Id == techId)) return ResearchStatus.InProgress;
         if (!PrereqsMet(techId)) return ResearchStatus.MissingPrereq;
@@ -464,7 +466,8 @@ public static class TechnologySystem
     {
         if (!_all.TryGetValue(techId, out var t)) return false;
         foreach (var p in t.Prerequisites)
-            if (!_researched.Contains(p)) return false;
+            // M65.1: Atlanmış önkoşul da sağlanmamış sayılır
+            if (!_researched.Contains(p) || IsSkipped(p)) return false;
         return true;
     }
 
@@ -515,6 +518,17 @@ public static class TechnologySystem
     {
         get { EnsureLoaded(); return _all; }
     }
+
+    // M65.1: Yapısal hatasız (atlanmamış) tech'ler — UI için güvenli liste
+    public static IReadOnlyDictionary<string, Technology> AllValid
+    {
+        get
+        {
+            EnsureLoaded();
+            return _all.Where(kvp => !IsSkipped(kvp.Key)).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+        }
+    }
+
     public static IReadOnlyCollection<string> ResearchedIds => _researched;
     public static IReadOnlyList<ActiveResearch> ActiveResearchList => _active;
     public static int ResearchSlots => Player?.ResearchSlots ?? 2;
@@ -531,12 +545,13 @@ public static class TechnologySystem
         _modifiers[key] = _modifiers.GetValueOrDefault(key) + value;
     }
 
-    // Kategori listesi (UI filtresi için; JSON'daki benzersiz kategoriler)
+    // Kategori listesi (UI filtresi için; JSON'daki benzersiz kategoriler, atlanmışlar hariç)
     public static List<string> GetCategories()
     {
         EnsureLoaded();
         var set = new SortedSet<string>();
-        foreach (var t in _all.Values) set.Add(t.Category);
+        foreach (var t in _all.Values)
+            if (!IsSkipped(t.Id)) set.Add(t.Category);
         return new List<string>(set);
     }
 
@@ -592,7 +607,8 @@ public static class TechnologySystem
             // Oyuncu ülkesine hırsızlık: henüz araştırılmamış, önkoşulları sağlanan techler
             foreach (var tech in _all.Values)
             {
-                if (!_researched.Contains(tech.Id) && !_active.Exists(a => a.Tech.Id == tech.Id) && PrereqsMet(tech.Id))
+                // M65.1: Atlanmış tech'leri filtrele
+                if (!_researched.Contains(tech.Id) && !_active.Exists(a => a.Tech.Id == tech.Id) && PrereqsMet(tech.Id) && !IsSkipped(tech.Id))
                     result.Add(tech.Id);
             }
         }
@@ -615,9 +631,10 @@ public static class TechnologySystem
     public static void AddResearchCredit(string countryId, string techId, int creditDays)
     {
         EnsureLoaded();
-        if (!_all.ContainsKey(techId))
+        // M65.1: Atlanmış tech'e kredi eklenemez
+        if (!_all.ContainsKey(techId) || IsSkipped(techId))
         {
-            GD.PrintErr($"[TechnologySystem] Bilinmeyen tech: {techId}");
+            GD.PrintErr($"[TechnologySystem] Bilinmeyen veya atlanmış tech: {techId}");
             return;
         }
 

@@ -486,6 +486,41 @@ public static class BuildingSystem
         return mods;
     }
 
+    // Test helpers for balance testing
+    private static List<Building> _testBackupBuildings = null;
+
+    public static List<Building> GetAllBuildingsForTest()
+    {
+        return new List<Building>(_allBuildings);
+    }
+
+    public static void ClearAllBuildingsForTest()
+    {
+        _testBackupBuildings = new List<Building>(_allBuildings);
+        _allBuildings.Clear();
+        _provinceBuildings.Clear();
+    }
+
+    public static void RestoreBuildingsForTest(List<Building> backup)
+    {
+        if (backup != null)
+        {
+            _allBuildings.Clear();
+            _provinceBuildings.Clear();
+            foreach (var b in backup)
+            {
+                _allBuildings.Add(b);
+                if (!_provinceBuildings.TryGetValue(b.ProvinceId, out var list))
+                {
+                    list = new List<Building>();
+                    _provinceBuildings[b.ProvinceId] = list;
+                }
+                list.Add(b);
+            }
+        }
+        _testBackupBuildings = null;
+    }
+
     // JSON deserialization helper
     private class JsonBuilding
     {

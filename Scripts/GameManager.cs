@@ -142,6 +142,16 @@ public partial class GameManager : Node
         // --focus-test=XXX (M9: ülkeyi seç + AI odak seçim mantığı otomatik odak seçsin)
         var cmdArgs = OS.GetCmdlineUserArgs();
         GD.Print($"[DEBUG] Cmdline args: {string.Join(", ", cmdArgs)}");
+
+        // M65.2a: Set TechnologySystem flags IMMEDIATELY after parsing args, before any system initialization
+        bool earlyBalanceDoctrineTest = cmdArgs.Contains("--balance-doctrine-test");
+        GD.Print($"[DEBUG] earlyBalanceDoctrineTest = {earlyBalanceDoctrineTest}, cmdArgs = [{string.Join(", ", cmdArgs)}]");
+        if (earlyBalanceDoctrineTest)
+        {
+            TechnologySystem.SkipDoctrineInitialization = true;
+            GD.Print("[GameManager] Early flag: TechnologySystem.SkipDoctrineInitialization = true");
+        }
+
         string testCountry = null;
         bool prodTest = false;
         string warTestTarget = null;
@@ -204,6 +214,11 @@ public partial class GameManager : Node
         bool soakTest = false;              // M33: uzun koşu ve kararlılık testi (--soak-test)
         bool memorySoakTest = false;
         bool balanceTest = false;           // M34.1: denge testi — savaş dağılımı + AI saldırı oranı (--balance-test)
+        bool balanceDoctrineTest = false;     // M65.2a: denge testi doktrin tech VERMEDEN (--balance-doctrine-test)
+        bool balanceNoBuildingsTest = false;  // M65.2a: denge testi bina katkısı KAPALI (--balance-no-buildings-test)
+        bool balanceAttackOnlyTest = false;   // M65.2a: sadece attack bonusları (--balance-attack-only-test)
+        bool balanceDefenseOnlyTest = false;  // M65.2a: sadece defense bonusları (--balance-defense-only-test)
+        bool balanceOrgOnlyTest = false;      // M65.2a: sadece organization bonusları (--balance-org-only-test)
         bool victoryTest = false;           // M41.2: zafer koşulları değerlendirme testi (--victory-test)
         bool scoreTest = false;             // M41.3: ulusal skor + sıralama testi (--score-test)
         bool gameOverTest = false;          // M41.4: oyun sonu paneli testi (--gameover-test)
@@ -397,6 +412,16 @@ public partial class GameManager : Node
                 memorySoakTest = true;
             else if (arg == "--balance-test")
                 balanceTest = true;
+            else if (arg == "--balance-doctrine-test")
+                balanceDoctrineTest = true;
+            else if (arg == "--balance-no-buildings-test")
+                balanceNoBuildingsTest = true;
+            else if (arg == "--balance-attack-only-test")
+                balanceAttackOnlyTest = true;
+            else if (arg == "--balance-defense-only-test")
+                balanceDefenseOnlyTest = true;
+            else if (arg == "--balance-org-only-test")
+                balanceOrgOnlyTest = true;
             else if (arg == "--victory-test")
                 victoryTest = true;
             else if (arg == "--score-test")
@@ -599,7 +624,9 @@ public partial class GameManager : Node
             DeterministicRNG.InitializeForNewGame(rngSeed);
 
         // Test ülkesini seç (diğer sistemler Initialize içinde çağrılır)
-        if (!string.IsNullOrEmpty(testCountry))
+        // BalanceDoctrineTest needs TechnologySystem initialized WITHOUT doctrine techs,
+        // so skip SetPlayerCountry here — the test will call it after setting the flag.
+        if (!string.IsNullOrEmpty(testCountry) && !balanceDoctrineTest)
             SetPlayerCountry(testCountry);
 
         // M-Flags: bayrak raporu — PNG bulunan / yedek kullanan ülkeler (bir kez)
@@ -1023,6 +1050,26 @@ public partial class GameManager : Node
         // M34.1: Denge testi — savaş dağılımı ve AI saldırı oranı (%5-%30).
         if (balanceTest)
             RunBalanceTest();
+
+        // M65.2a: Denge testi doktrin tech VERMEDEN — harness testi
+        if (balanceDoctrineTest)
+            RunBalanceDoctrineTest();
+
+        // M65.2a: Denge testi bina katkısı KAPALI
+        if (balanceNoBuildingsTest)
+            RunBalanceNoBuildingsTest();
+
+        // M65.2a: Sadece attack bonusları
+        if (balanceAttackOnlyTest)
+            RunBalanceAttackOnlyTest();
+
+        // M65.2a: Sadece defense bonusları
+        if (balanceDefenseOnlyTest)
+            RunBalanceDefenseOnlyTest();
+
+        // M65.2a: Sadece organization bonusları
+        if (balanceOrgOnlyTest)
+            RunBalanceOrgOnlyTest();
 
         // M41.2: Zafer koşulları testi — koşul seti yüklenir, ilerleme ve bildirim doğrulanır.
         if (victoryTest)
@@ -6868,8 +6915,596 @@ private void RunBalanceTest()
     GetTree().Quit(ok ? 0 : 1);
 }
 
-    /// <summary>
-    /// M41.2: Zafer koşulları testi — --victory-test kancası.
+/// <summary>
+/// M65.2a: Denge testi doktrin tech VERMEDEN (--balance-doctrine-test).
+/// Aynı akış ama TechnologySystem.Initialize() DOKTRİN TECH'LERİ YÜKLEMEDEN çağrılır.
+/// Eğer sonuç %10.2 ise harness masum; değilse harness oranı değiştiriyor.
+/// </summary>
+private void RunBalanceDoctrineTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M65.2a: DENGE TESTİ DOKTRİN YOK (--balance-doctrine-test)");
+    GD.Print("  Savaş dağılımı + AI saldırı oranı (%5-%30) — DOKTRİN TECH YOK");
+    GD.Print("=========================================");
+
+    DeterministicRNG.InitializeForNewGame(0x20261021DEADBEEFUL);
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SetSpeed(5);
+    SaveSystem.DeleteTestFile();
+
+    // KEY DIFFERENCE: Set flag BEFORE SetPlayerCountry which calls TechnologySystem.Initialize()
+    TechnologySystem.SkipDoctrineInitialization = true;
+
+    if (!HasPlayer) SetPlayerCountry("DEU");
+    GD.Print($"[BalanceDoc] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+
+    const int Days = 300;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+
+    int startDay = TotalDays;
+
+    // Capture initial AI country count BEFORE simulation
+    var initialAiCountries = CountryDatabase.All()
+        .Where(c => c != null && CountryAI.IsAiCountry(c.Id) && !c.IsAnnexed)
+        .ToList();
+
+    var detailedAiCountries = initialAiCountries
+        .Where(c => c.IsDetailed)
+        .ToList();
+
+    int initialAiCountryCount = initialAiCountries.Count;
+    int detailedAiCountryCount = detailedAiCountries.Count;
+    GD.Print($"[BalanceDoc] Initial AI countries: {initialAiCountryCount} (detailed: {detailedAiCountryCount})");
+
+    AdvanceDaysForTest(Days);
+    int elapsedDays = TotalDays - startDay;
+
+    var allWars = WarSystem.Wars.ToList();
+    int totalWars = allWars.Count;
+    int endedWars = allWars.Count(w => w.IsEnded);
+    int activeWars = totalWars - endedWars;
+
+    int attackerWins = 0, defenderWins = 0, undecided = 0;
+    foreach (var w in allWars.Where(w => w.IsEnded))
+    {
+        if (w.WarProgress >= 100f) attackerWins++;
+        else if (w.WarProgress <= 0f) defenderWins++;
+        else undecided++;
+    }
+
+    int aiCountryCount = Math.Max(1, detailedAiCountryCount);
+    GD.Print($"[BalanceDoc] Detailed AI countries: {string.Join(", ", detailedAiCountries.Select(c => c.Id))}");
+
+    int aiAttackers = allWars
+        .Where(w => detailedAiCountries.Any(c => c.Id == w.AttackerId))
+        .Select(w => w.AttackerId)
+        .Distinct()
+        .Count();
+    double aiAttackRate = aiCountryCount > 0 ? (double)aiAttackers / aiCountryCount * 100.0 : 0.0;
+
+    string playerId = PlayerCountryId;
+    int playerAttackerWars = allWars.Count(w => w.AttackerId == playerId);
+    int playerDefenderWars = allWars.Count(w => w.DefenderId == playerId);
+
+    // Ekonomi invariantleri
+    bool economyOk = true;
+    foreach (var c in CountryDatabase.All())
+    {
+        if (c == null || c.IsAnnexed) continue;
+        string id = c.Id;
+        double gdp = StatisticsSystem.GetValue(id, "gdp");
+        double inflation = StatisticsSystem.GetValue(id, "inflation");
+        if (!double.IsFinite(gdp) || gdp < 0.0)
+        {
+            GD.PrintErr($"[BalanceDoc] NEGATIF/GEÇERSİZ GDP: {id}={gdp:F2}");
+            economyOk = false;
+        }
+        if (!double.IsFinite(inflation))
+        {
+            GD.PrintErr($"[BalanceDoc] SONSUZ/GEÇERSİZ ENFLASYON: {id}={inflation:F2}");
+            economyOk = false;
+        }
+    }
+    var satSave = PublicSatisfactionSystem.GetSaveData();
+    if (satSave?.Countries != null)
+    {
+        foreach (var sc in satSave.Countries)
+        {
+            foreach (var v in sc.Satisfaction?.Values ?? Enumerable.Empty<double>())
+            {
+                if (v > 100.0)
+                {
+                    GD.PrintErr($"[BalanceDoc] %100+ MEMNUNIYET: {sc.CountryId}={v:F1}");
+                    economyOk = false;
+                }
+            }
+        }
+    }
+    if (economyOk)
+        GD.Print($"[BalanceDoc] Ekonomi invariantleri: TÜM GÖSTERGELER [Min,Max] içinde.");
+
+    GD.Print($"[BalanceDoc] Süre: {elapsedDays} oyun günü ({sw.Elapsed.TotalSeconds:F1} sn)");
+    GD.Print($"[BalanceDoc] Toplam savaş: {totalWars} (bitmiş={endedWars}, aktif={activeWars})");
+    GD.Print($"[BalanceDoc] Sona eren: attacker_kazandı={attackerWins}, defender_kazandı={defenderWins}, karar_verilemedi={undecided}");
+
+    GD.Print($"[BalanceDoc] Initial AI countries: {string.Join(", ", initialAiCountries.Select(c => c.Id))}");
+
+    foreach (var w in allWars)
+    {
+        bool inAiCountries = initialAiCountries.Any(c => c.Id == w.AttackerId);
+        GD.Print($"[BalanceDoc] War: {w.AttackerId} -> {w.DefenderId} (AttackerInAI={inAiCountries})");
+    }
+
+    GD.Print($"[BalanceDoc] AI saldırgan ülke: {aiAttackers}/{aiCountryCount} = %{aiAttackRate:F1}");
+    GD.Print($"[BalanceDoc] Oyuncu saldırgan={playerAttackerWars}, savunucu={playerDefenderWars}");
+
+    bool ok = true;
+
+    int totalNonAnnexed = CountryDatabase.All().Count(c => c != null && !c.IsAnnexed);
+    int playerIsNonAnnexed = (playerId != null && CountryDatabase.All().Any(c => c != null && c.Id == playerId && !c.IsAnnexed)) ? 1 : 0;
+    int expectedAi = totalNonAnnexed - playerIsNonAnnexed;
+    int aiCoveredNonPlayer = CountryDatabase.All()
+        .Count(c => c != null && !c.IsAnnexed && c.Id != playerId && CountryAI.IsAiCountry(c.Id));
+    bool aiCoverageOk = aiCoveredNonPlayer == expectedAi;
+    GD.Print($"[BalanceDoc] AI kapsami: {aiCoveredNonPlayer}/{expectedAi} ilahlı non-player ulke AI'de");
+    if (!aiCoverageOk)
+    {
+        GD.PrintErr("[BalanceDoc] AI kapsami EKSIK.");
+        ok = false;
+    }
+
+    if (totalWars == 0)
+    {
+        GD.PrintErr("[BalanceDoc] Hiç savaş başlamadı.");
+        ok = false;
+    }
+
+    if (aiAttackRate < 5.0 || aiAttackRate > 30.0)
+    {
+        GD.PrintErr($"[BalanceDoc] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı %5-%30 dışında.");
+        ok = false;
+    }
+    else
+    {
+        GD.Print($"[BalanceDoc] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı (%5-%30) içinde.");
+    }
+
+    if (!economyOk)
+    {
+        GD.PrintErr("[BalanceDoc] Ekonomi invariantleri BOZULDU.");
+        ok = false;
+    }
+
+    SetSpeed(5);
+    SaveSystem.SaveTestFile();
+    string summaryA = SaveLoadTest.GetSummaryCore();
+    bool loaded = SaveSystem.LoadTestFile();
+    if (!loaded)
+    {
+        GD.PrintErr("[BalanceDoc] Yükleme başarısız.");
+        ok = false;
+    }
+    else
+    {
+        SetSpeed(5);
+        string summaryB = SaveLoadTest.GetSummaryCore();
+        bool slOk = summaryA == summaryB;
+        GD.Print($"[BalanceDoc] save_load_a_b={slOk}");
+        if (!slOk)
+        {
+            GD.PrintErr("[BalanceDoc] Save/Load determinizm BOZULDU (A != B).");
+            SaveLoadTest.FindDiff(summaryA, summaryB);
+            ok = false;
+        }
+    }
+
+    GD.Print("=========================================");
+    GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+    GD.Print("=========================================");
+    TechnologySystem.SkipDoctrineInitialization = false; // Reset for other tests
+    SaveSystem.DeleteTestFile();
+    GetTree().Quit(ok ? 0 : 1);
+}
+
+/// <summary>
+/// M65.2a: Denge testi bina katkısı KAPALI (--balance-no-buildings-test).
+/// BuildingSystem.GetCountryTechModifiers hiç çağrılmaz / 0 döner.
+/// </summary>
+private void RunBalanceNoBuildingsTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M65.2a: DENGE TESTİ BİNA YOK (--balance-no-buildings-test)");
+    GD.Print("  Savaş dağılımı + AI saldırı oranı (%5-%30) — BİNA MODİFİER YOK");
+    GD.Print("=========================================");
+
+    DeterministicRNG.InitializeForNewGame(0x20261021DEADBEEFUL);
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SetSpeed(5);
+    SaveSystem.DeleteTestFile();
+
+    if (!HasPlayer) SetPlayerCountry("DEU");
+    GD.Print($"[BalanceNoBld] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+
+    const int Days = 300;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+
+    int startDay = TotalDays;
+
+    var initialAiCountries = CountryDatabase.All()
+        .Where(c => c != null && CountryAI.IsAiCountry(c.Id) && !c.IsAnnexed)
+        .ToList();
+
+    var detailedAiCountries = initialAiCountries
+        .Where(c => c.IsDetailed)
+        .ToList();
+
+    int initialAiCountryCount = initialAiCountries.Count;
+    int detailedAiCountryCount = detailedAiCountries.Count;
+    GD.Print($"[BalanceNoBld] Initial AI countries: {initialAiCountryCount} (detailed: {detailedAiCountryCount})");
+
+    // Override: BuildingSystem.GetCountryTechModifiers boş döndür
+    // BuildingSystem'deki _allBuildings'yi geçici temizle
+    var originalBuildings = BuildingSystem.GetAllBuildingsForTest();
+    BuildingSystem.ClearAllBuildingsForTest();
+
+    AdvanceDaysForTest(Days);
+    int elapsedDays = TotalDays - startDay;
+
+    // Restore buildings
+    BuildingSystem.RestoreBuildingsForTest(originalBuildings);
+
+    var allWars = WarSystem.Wars.ToList();
+    int totalWars = allWars.Count;
+    int endedWars = allWars.Count(w => w.IsEnded);
+    int activeWars = totalWars - endedWars;
+
+    int attackerWins = 0, defenderWins = 0, undecided = 0;
+    foreach (var w in allWars.Where(w => w.IsEnded))
+    {
+        if (w.WarProgress >= 100f) attackerWins++;
+        else if (w.WarProgress <= 0f) defenderWins++;
+        else undecided++;
+    }
+
+    int aiCountryCount = Math.Max(1, detailedAiCountryCount);
+    GD.Print($"[BalanceNoBld] Detailed AI countries: {string.Join(", ", detailedAiCountries.Select(c => c.Id))}");
+
+    int aiAttackers = allWars
+        .Where(w => detailedAiCountries.Any(c => c.Id == w.AttackerId))
+        .Select(w => w.AttackerId)
+        .Distinct()
+        .Count();
+    double aiAttackRate = aiCountryCount > 0 ? (double)aiAttackers / aiCountryCount * 100.0 : 0.0;
+
+    string playerId = PlayerCountryId;
+    int playerAttackerWars = allWars.Count(w => w.AttackerId == playerId);
+    int playerDefenderWars = allWars.Count(w => w.DefenderId == playerId);
+
+    bool economyOk = true;
+    foreach (var c in CountryDatabase.All())
+    {
+        if (c == null || c.IsAnnexed) continue;
+        string id = c.Id;
+        double gdp = StatisticsSystem.GetValue(id, "gdp");
+        double inflation = StatisticsSystem.GetValue(id, "inflation");
+        if (!double.IsFinite(gdp) || gdp < 0.0)
+        {
+            GD.PrintErr($"[BalanceNoBld] NEGATIF/GEÇERSİZ GDP: {id}={gdp:F2}");
+            economyOk = false;
+        }
+        if (!double.IsFinite(inflation))
+        {
+            GD.PrintErr($"[BalanceNoBld] SONSUZ/GEÇERSİZ ENFLASYON: {id}={inflation:F2}");
+            economyOk = false;
+        }
+    }
+    var satSave = PublicSatisfactionSystem.GetSaveData();
+    if (satSave?.Countries != null)
+    {
+        foreach (var sc in satSave.Countries)
+        {
+            foreach (var v in sc.Satisfaction?.Values ?? Enumerable.Empty<double>())
+            {
+                if (v > 100.0)
+                {
+                    GD.PrintErr($"[BalanceNoBld] %100+ MEMNUNIYET: {sc.CountryId}={v:F1}");
+                    economyOk = false;
+                }
+            }
+        }
+    }
+    if (economyOk)
+        GD.Print($"[BalanceNoBld] Ekonomi invariantleri: TÜM GÖSTERGELER [Min,Max] içinde.");
+
+    GD.Print($"[BalanceNoBld] Süre: {elapsedDays} oyun günü ({sw.Elapsed.TotalSeconds:F1} sn)");
+    GD.Print($"[BalanceNoBld] Toplam savaş: {totalWars} (bitmiş={endedWars}, aktif={activeWars})");
+    GD.Print($"[BalanceNoBld] Sona eren: attacker_kazandı={attackerWins}, defender_kazandı={defenderWins}, karar_verilemedi={undecided}");
+
+    GD.Print($"[BalanceNoBld] Initial AI countries: {string.Join(", ", initialAiCountries.Select(c => c.Id))}");
+
+    foreach (var w in allWars)
+    {
+        bool inAiCountries = initialAiCountries.Any(c => c.Id == w.AttackerId);
+        GD.Print($"[BalanceNoBld] War: {w.AttackerId} -> {w.DefenderId} (AttackerInAI={inAiCountries})");
+    }
+
+    GD.Print($"[BalanceNoBld] AI saldırgan ülke: {aiAttackers}/{aiCountryCount} = %{aiAttackRate:F1}");
+    GD.Print($"[BalanceNoBld] Oyuncu saldırgan={playerAttackerWars}, savunucu={playerDefenderWars}");
+
+    bool ok = true;
+
+    int totalNonAnnexed = CountryDatabase.All().Count(c => c != null && !c.IsAnnexed);
+    int playerIsNonAnnexed = (playerId != null && CountryDatabase.All().Any(c => c != null && c.Id == playerId && !c.IsAnnexed)) ? 1 : 0;
+    int expectedAi = totalNonAnnexed - playerIsNonAnnexed;
+    int aiCoveredNonPlayer = CountryDatabase.All()
+        .Count(c => c != null && !c.IsAnnexed && c.Id != playerId && CountryAI.IsAiCountry(c.Id));
+    bool aiCoverageOk = aiCoveredNonPlayer == expectedAi;
+    GD.Print($"[BalanceNoBld] AI kapsami: {aiCoveredNonPlayer}/{expectedAi} ilahlı non-player ulke AI'de");
+    if (!aiCoverageOk)
+    {
+        GD.PrintErr("[BalanceNoBld] AI kapsami EKSIK.");
+        ok = false;
+    }
+
+    if (totalWars == 0)
+    {
+        GD.PrintErr("[BalanceNoBld] Hiç savaş başlamadı.");
+        ok = false;
+    }
+
+    if (aiAttackRate < 5.0 || aiAttackRate > 30.0)
+    {
+        GD.PrintErr($"[BalanceNoBld] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı %5-%30 dışında.");
+        ok = false;
+    }
+    else
+    {
+        GD.Print($"[BalanceNoBld] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı (%5-%30) içinde.");
+    }
+
+    if (!economyOk)
+    {
+        GD.PrintErr("[BalanceNoBld] Ekonomi invariantleri BOZULDU.");
+        ok = false;
+    }
+
+    SetSpeed(5);
+    SaveSystem.SaveTestFile();
+    string summaryA = SaveLoadTest.GetSummaryCore();
+    bool loaded = SaveSystem.LoadTestFile();
+    if (!loaded)
+    {
+        GD.PrintErr("[BalanceNoBld] Yükleme başarısız.");
+        ok = false;
+    }
+    else
+    {
+        SetSpeed(5);
+        string summaryB = SaveLoadTest.GetSummaryCore();
+        bool slOk = summaryA == summaryB;
+        GD.Print($"[BalanceNoBld] save_load_a_b={slOk}");
+        if (!slOk)
+        {
+            GD.PrintErr("[BalanceNoBld] Save/Load determinizm BOZULDU (A != B).");
+            SaveLoadTest.FindDiff(summaryA, summaryB);
+            ok = false;
+        }
+    }
+
+    GD.Print("=========================================");
+    GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+    GD.Print("=========================================");
+    SaveSystem.DeleteTestFile();
+    GetTree().Quit(ok ? 0 : 1);
+}
+
+/// <summary>
+/// M65.2a: Denge testi — sadece attack bonusları aktif (--balance-attack-only-test).
+/// land_attack, all_attack, air_attack, naval_attack, strategic_attack active.
+/// </summary>
+private void RunBalanceAttackOnlyTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M65.2a: DENGE TESTİ SADECE ATTACK (--balance-attack-only-test)");
+    GD.Print("=========================================");
+
+    DeterministicRNG.InitializeForNewGame(0x20261021DEADBEEFUL);
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SetSpeed(5);
+    SaveSystem.DeleteTestFile();
+
+    if (!HasPlayer) SetPlayerCountry("DEU");
+    GD.Print($"[BalAtkOnly] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+
+    const int Days = 300;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    int startDay = TotalDays;
+
+    var initialAiCountries = CountryDatabase.All()
+        .Where(c => c != null && CountryAI.IsAiCountry(c.Id) && !c.IsAnnexed)
+        .ToList();
+    var detailedAiCountries = initialAiCountries.Where(c => c.IsDetailed).ToList();
+    int detailedAiCountryCount = detailedAiCountries.Count;
+    GD.Print($"[BalAtkOnly] Detailed AI countries: {detailedAiCountryCount}");
+
+    // Only allow attack modifiers through
+    TechnologySystem.RegisterEffect("land_attack");
+    TechnologySystem.RegisterEffect("all_attack");
+    TechnologySystem.RegisterEffect("air_attack");
+    TechnologySystem.RegisterEffect("naval_attack");
+    TechnologySystem.RegisterEffect("strategic_attack");
+    // Do NOT register defense/org modifiers
+
+    AdvanceDaysForTest(Days);
+    int elapsedDays = TotalDays - startDay;
+
+    var allWars = WarSystem.Wars.ToList();
+    int totalWars = allWars.Count;
+    int endedWars = allWars.Count(w => w.IsEnded);
+
+    int aiCountryCount = Math.Max(1, detailedAiCountryCount);
+    int aiAttackers = allWars
+        .Where(w => detailedAiCountries.Any(c => c.Id == w.AttackerId))
+        .Select(w => w.AttackerId).Distinct().Count();
+    double aiAttackRate = aiCountryCount > 0 ? (double)aiAttackers / aiCountryCount * 100.0 : 0.0;
+
+    GD.Print($"[BalAtkOnly] AI saldırgan ülke: {aiAttackers}/{aiCountryCount} = %{aiAttackRate:F1}");
+
+    bool ok = (aiAttackRate >= 5.0 && aiAttackRate <= 30.0);
+    if (!ok) GD.PrintErr($"[BalAtkOnly] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı %5-%30 dışında.");
+
+    SaveSystem.SaveTestFile();
+    string summaryA = SaveLoadTest.GetSummaryCore();
+    bool loaded = SaveSystem.LoadTestFile();
+    bool slOk = loaded && summaryA == SaveLoadTest.GetSummaryCore();
+    GD.Print($"[BalAtkOnly] save_load_a_b={slOk}");
+
+    GD.Print("=========================================");
+    GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+    GD.Print("=========================================");
+    SaveSystem.DeleteTestFile();
+    GetTree().Quit(ok ? 0 : 1);
+}
+
+/// <summary>
+/// M65.2a: Denge testi — sadece defense bonusları aktif (--balance-defense-only-test).
+/// land_defense, all_defense, air_defense, naval_defense active.
+/// </summary>
+private void RunBalanceDefenseOnlyTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M65.2a: DENGE TESTİ SADECE DEFENSE (--balance-defense-only-test)");
+    GD.Print("=========================================");
+
+    DeterministicRNG.InitializeForNewGame(0x20261021DEADBEEFUL);
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SetSpeed(5);
+    SaveSystem.DeleteTestFile();
+
+    if (!HasPlayer) SetPlayerCountry("DEU");
+    GD.Print($"[BalDefOnly] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+
+    const int Days = 300;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    int startDay = TotalDays;
+
+    var initialAiCountries = CountryDatabase.All()
+        .Where(c => c != null && CountryAI.IsAiCountry(c.Id) && !c.IsAnnexed)
+        .ToList();
+    var detailedAiCountries = initialAiCountries.Where(c => c.IsDetailed).ToList();
+    int detailedAiCountryCount = detailedAiCountries.Count;
+    GD.Print($"[BalDefOnly] Detailed AI countries: {detailedAiCountryCount}");
+
+    // Only allow defense modifiers through
+    TechnologySystem.RegisterEffect("land_defense");
+    TechnologySystem.RegisterEffect("all_defense");
+    TechnologySystem.RegisterEffect("air_defense");
+    TechnologySystem.RegisterEffect("naval_defense");
+    // Do NOT register attack/org modifiers
+
+    AdvanceDaysForTest(Days);
+    int elapsedDays = TotalDays - startDay;
+
+    var allWars = WarSystem.Wars.ToList();
+    int totalWars = allWars.Count;
+    int endedWars = allWars.Count(w => w.IsEnded);
+
+    int aiCountryCount = Math.Max(1, detailedAiCountryCount);
+    int aiAttackers = allWars
+        .Where(w => detailedAiCountries.Any(c => c.Id == w.AttackerId))
+        .Select(w => w.AttackerId).Distinct().Count();
+    double aiAttackRate = aiCountryCount > 0 ? (double)aiAttackers / aiCountryCount * 100.0 : 0.0;
+
+    GD.Print($"[BalDefOnly] AI saldırgan ülke: {aiAttackers}/{aiCountryCount} = %{aiAttackRate:F1}");
+
+    bool ok = (aiAttackRate >= 5.0 && aiAttackRate <= 30.0);
+    if (!ok) GD.PrintErr($"[BalDefOnly] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı %5-%30 dışında.");
+
+    SaveSystem.SaveTestFile();
+    string summaryA = SaveLoadTest.GetSummaryCore();
+    bool loaded = SaveSystem.LoadTestFile();
+    bool slOk = loaded && summaryA == SaveLoadTest.GetSummaryCore();
+    GD.Print($"[BalDefOnly] save_load_a_b={slOk}");
+
+    GD.Print("=========================================");
+    GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+    GD.Print("=========================================");
+    SaveSystem.DeleteTestFile();
+    GetTree().Quit(ok ? 0 : 1);
+}
+
+/// <summary>
+/// M65.2a: Denge testi — sadece organization bonusları aktif (--balance-org-only-test).
+/// organization, all_organization active.
+/// </summary>
+private void RunBalanceOrgOnlyTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M65.2a: DENGE TESTİ SADECE ORGANIZATION (--balance-org-only-test)");
+    GD.Print("=========================================");
+
+    DeterministicRNG.InitializeForNewGame(0x20261021DEADBEEFUL);
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SetSpeed(5);
+    SaveSystem.DeleteTestFile();
+
+    if (!HasPlayer) SetPlayerCountry("DEU");
+    GD.Print($"[BalOrgOnly] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+
+    const int Days = 300;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    int startDay = TotalDays;
+
+    var initialAiCountries = CountryDatabase.All()
+        .Where(c => c != null && CountryAI.IsAiCountry(c.Id) && !c.IsAnnexed)
+        .ToList();
+    var detailedAiCountries = initialAiCountries.Where(c => c.IsDetailed).ToList();
+    int detailedAiCountryCount = detailedAiCountries.Count;
+    GD.Print($"[BalOrgOnly] Detailed AI countries: {detailedAiCountryCount}");
+
+    // Only allow organization modifiers through
+    TechnologySystem.RegisterEffect("organization");
+    TechnologySystem.RegisterEffect("all_organization");
+    // Do NOT register attack/defense modifiers
+
+    AdvanceDaysForTest(Days);
+    int elapsedDays = TotalDays - startDay;
+
+    var allWars = WarSystem.Wars.ToList();
+    int totalWars = allWars.Count;
+    int endedWars = allWars.Count(w => w.IsEnded);
+
+    int aiCountryCount = Math.Max(1, detailedAiCountryCount);
+    int aiAttackers = allWars
+        .Where(w => detailedAiCountries.Any(c => c.Id == w.AttackerId))
+        .Select(w => w.AttackerId).Distinct().Count();
+    double aiAttackRate = aiCountryCount > 0 ? (double)aiAttackers / aiCountryCount * 100.0 : 0.0;
+
+    GD.Print($"[BalOrgOnly] AI saldırgan ülke: {aiAttackers}/{aiCountryCount} = %{aiAttackRate:F1}");
+
+    bool ok = (aiAttackRate >= 5.0 && aiAttackRate <= 30.0);
+    if (!ok) GD.PrintErr($"[BalOrgOnly] AI saldırı oranı %{aiAttackRate:F1} hedef aralığı %5-%30 dışında.");
+
+    SaveSystem.SaveTestFile();
+    string summaryA = SaveLoadTest.GetSummaryCore();
+    bool loaded = SaveSystem.LoadTestFile();
+    bool slOk = loaded && summaryA == SaveLoadTest.GetSummaryCore();
+    GD.Print($"[BalOrgOnly] save_load_a_b={slOk}");
+
+    GD.Print("=========================================");
+    GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+    GD.Print("=========================================");
+    SaveSystem.DeleteTestFile();
+    GetTree().Quit(ok ? 0 : 1);
+}
+
+/// <summary>
+/// M41.2: Zafer koşulları testi — --victory-test kancası.
     /// Aktif senaryonun koşul setini yükler, beş koşul türünü (fabrika yüzdesi, major
     /// kapitülasyon, il yüzdesi, en yüksek skor, bitiş tarihine hayatta kalma) ayrı ayrı
     /// doğrular, bildirim + otomatik duraklama tetiklenir. Başarısızlıkta Quit(1).

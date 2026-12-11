@@ -49,6 +49,23 @@ public static class TechnologySystem
     private static bool _loaded;
     private static bool _initialized;
     private static bool _strictValidation = false; // M65.1: --strict-tech-validation bayrağı
+    public static bool SkipDoctrineInitialization = false; // M65.2a: test için doktrin tech yüklemeyi atla
+
+    // Helper: check if we should skip doctrine initialization (called from Initialize)
+    private static bool ShouldSkipDoctrineInitialization()
+    {
+        if (SkipDoctrineInitialization) return true;
+        var args = System.Environment.GetCommandLineArgs();
+        foreach (var arg in args)
+        {
+            if (arg == "--balance-doctrine-test")
+            {
+                SkipDoctrineInitialization = true;
+                return true;
+            }
+        }
+        return false;
+    }
 
     // M65.1: Strict validation mode (cap overflow = exception)
     public static bool StrictValidation
@@ -405,6 +422,14 @@ public static class TechnologySystem
         _active.Clear();
         _modifiers.Clear();
 
+        // M65.2a: Test modunda doktrin tech'lerini atla
+        if (SkipDoctrineInitialization)
+        {
+            _initialized = true;
+            GD.Print($"TechnologySystem: sıfırlandı (DOKTRİN TECH ATLA) — Slot={Player?.ResearchSlots ?? 0}, Hız={ResearchSpeedMult:F2}x");
+            return;
+        }
+
         // M17.4: Başlangıç teknolojileri — teknoloji seviyesine göre (modern senaryo).
         // Era <= eşiğe sahip tüm teknolojiler araştırılmış sayılır; modifikatörleri toplanır.
         // 1936 senaryosunda eşik 0 → davranış değişmez.
@@ -612,6 +637,35 @@ public static class TechnologySystem
 
     // Toplanmış modifikatör (ör. "construction_speed" → 0.10 + 0.10 = 0.20)
     public static float GetModifier(string key) => _modifiers.GetValueOrDefault(key);
+
+    // M65.2a: Centralize doctrine caps — returns cap as float (0.25 = 25%)
+    public static float GetCap(string key)
+    {
+        // Cap tanımı: stat -> cap (float format, 0.25 = 2500 bp = 25%)
+        var caps = new Dictionary<string, float>
+        {
+            // Organization caps
+            ["organization"] = 0.30f,        // 3000 bp
+            ["naval_organization"] = 0.30f,  // 3000 bp
+            ["all_organization"] = 0.25f,    // 2500 bp
+            // Attack caps
+            ["land_attack"] = 0.50f,         // 5000 bp
+            ["naval_attack"] = 0.50f,        // 5000 bp
+            ["air_attack"] = 0.50f,          // 5000 bp
+            ["strategic_attack"] = 0.30f,    // 3000 bp
+            ["all_attack"] = 0.25f,          // 2500 bp
+            // Defense caps
+            ["land_defense"] = 0.50f,        // 5000 bp
+            ["naval_defense"] = 0.50f,       // 5000 bp
+            ["air_defense"] = 0.50f,         // 5000 bp
+            ["all_defense"] = 0.25f,         // 2500 bp
+            // Other caps
+            ["air_superiority"] = 0.40f,     // 4000 bp
+            ["space_superiority"] = 0.20f,   // 2000 bp
+            ["cyber_attack"] = 0.20f,        // 2000 bp
+        };
+        return caps.GetValueOrDefault(key, 1.0f); // default no cap
+    }
 
     // M9: Odak sisteminden kalıcı modifikatör ekle (toplanır — örn. research_speed
     // odaklara özel araştırma bonusu verir). TechnologySystem oyuncuya özeldir;

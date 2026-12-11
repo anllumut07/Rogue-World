@@ -474,11 +474,11 @@ public static class WarSystem
         float attOrgRaw = TechnologySystem.GetCountryModifier(attackerCountry, "organization");
         float defOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "organization");
 
-        // Cap'leri uygula (raw modifier değerleri için: 0.25 = 25%)
-        float allAtkCap = 0.25f;      // 2500 bp
-        float allDefCap = 0.25f;      // 2500 bp
-        float allOrgCap = 0.25f;      // 2500 bp
-        float orgCap = 0.30f;         // 3000 bp
+        // Cap'leri uygula - merkezi TechnologySystem.GetCap kullan
+        float allAtkCap = TechnologySystem.GetCap("all_attack");
+        float allDefCap = TechnologySystem.GetCap("all_defense");
+        float allOrgCap = TechnologySystem.GetCap("all_organization");
+        float orgCap = TechnologySystem.GetCap("organization");
 
         float attAllAtkMod = 1f + Math.Min(attAllAtkRaw, allAtkCap);
         float defAllDefMod = 1f + Math.Min(defAllDefRaw, allDefCap);

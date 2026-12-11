@@ -86,8 +86,15 @@ public static class AirSuperioritySystem
         var army = ArmySystem.GetArmy(armyId);
         CountryData country = army != null ? CountryDatabase.Get(army.CountryId) : null;
 
-        float airSupMod = 1f + TechnologySystem.GetCountryModifier(country, "air_superiority");
-        float airAtkMod = 1f + TechnologySystem.GetCountryModifier(country, "air_attack");
+        float airSupRaw = TechnologySystem.GetCountryModifier(country, "air_superiority");
+        float airAtkRaw = TechnologySystem.GetCountryModifier(country, "air_attack");
+
+        // Cap'leri merkezi TechnologySystem.GetCap kullan
+        float airSupCap = TechnologySystem.GetCap("air_superiority");
+        float airAtkCap = TechnologySystem.GetCap("air_attack");
+
+        float airSupMod = 1f + Math.Min(airSupRaw, airSupCap);
+        float airAtkMod = 1f + Math.Min(airAtkRaw, airAtkCap);
 
         return baseMult * airSupMod * airAtkMod;
     }

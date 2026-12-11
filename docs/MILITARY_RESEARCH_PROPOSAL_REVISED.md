@@ -10,7 +10,7 @@
 
 This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strategic) with 20 total nodes, integrating with the existing TechnologySystem. 
 
-**Key Finding:** 5 unique existing Doctrine techs in `technologies.json` map to 9 of 20 nodes (2 shared across trees). 11 new tech entries required. Three trees (Naval, Air, Strategic) have no dedicated representation and require new tech entries.
+**Key Finding:** 5 unique existing Doctrine techs in `technologies.json` map to 7 of 20 nodes (2 shared across trees). 13 new tech entries required. Three trees (Naval, Air, Strategic) have no dedicated representation and require new tech entries.
 
 **Recommendation:** Implement as **extension of TechnologySystem** (not separate system) because:
 1. 5 unique existing techs (9 node mappings) already exist in TechnologySystem
@@ -32,7 +32,7 @@ This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strateg
 | `precision_strike_doctrine` | Precision Strike Doctrine | 2000 | Land → LD4, Air → AD4 | 2 (shared) |
 | `multi_domain_operations` | Multi-Domain Operations | 2020 | Land → LD5, Strategic → SD5 | 2 (shared) |
 
-**Total: 5 unique techs → 9 node mappings (2 shared across trees)**
+**Total: 5 unique techs → 7 node mappings (2 shared across trees)**
 
 ### 1.2 Overlap Resolution
 
@@ -52,9 +52,9 @@ This proposal defines a **four-tree Doctrine system** (Land, Naval, Air, Strateg
 | Naval | 0 | 0 | 5 | 5 |
 | Air | 1 (precision_strike) | 1 | 4 | 5 |
 | Strategic | 1 (multi_domain) | 1 | 4 | 5 |
-| **Total** | **5 unique** | **9 mappings** | **11 new techs** | **20 nodes** |
+| **Total** | **5 unique** | **7 mappings** | **13 new techs** | **20 nodes** |
 
-*Note: 2 techs serve 2 trees each (precision_strike: Land+Air; multi_domain: Land+Strategic), giving 9 mappings from 5 unique techs. 11 new tech entries needed in technologies.json.*
+*Note: 2 techs serve 2 trees each (precision_strike: Land+Air; multi_domain: Land+Strategic), giving 7 mappings from 5 unique techs. 13 new tech entries needed in technologies.json.*
 
 ---
 
@@ -183,7 +183,7 @@ All cross-tree prerequisites verified against technologies.json:
 
 ### Why TechnologySystem Extension is Correct
 
-1. **Data Overlap:** 5 unique existing techs (9 node mappings, 45% of nodes) are already in TechnologySystem. A separate system would duplicate these entries or require complex sync.
+1. **Data Overlap:** 5 unique existing techs (7 node mappings, 35% of nodes) are already in TechnologySystem. A separate system would duplicate these entries or require complex sync.
 
 2. **Prerequisite Graph Unity:** Doctrine nodes depend on non-Doctrine techs (GPS, AI, Radar, Cyber, Precision Ammo, Satellites). TechnologySystem already manages this graph. A separate system would need to query TechnologySystem for prereq status anyway.
 
@@ -248,7 +248,7 @@ Doctrine proficiency ("XP") and exercise-driven readiness ("Tatbikat") will live
 
 ## 10. Files to Create/Modify
 
-### New Tech Entries (11) → `Data/scenarios/modern_world/technologies.json`
+### New Tech Entries (13) → `Data/scenarios/modern_world/technologies.json`
 - Naval: ND1–ND5 (5)
 - Air: AD1, AD2, AD3, AD5 (4) — AD4 reuses precision_strike_doctrine
 - Strategic: SD1–SD4 (4) — SD5 reuses multi_domain_operations

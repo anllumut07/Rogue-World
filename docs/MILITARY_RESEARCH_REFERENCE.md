@@ -85,7 +85,7 @@
 | Strategic | SD4 | NEW | — | Integrated deterrence not in tech tree |
 | Strategic | SD5 | REUSE | `multi_domain_operations` | Shared with Land |
 
-**Summary:** 9 REUSE (existing), 11 NEW (require new tech entries)
+**Summary:** 7 REUSE (existing), 13 NEW (require new tech entries)
 
 ---
 
@@ -249,7 +249,7 @@
 
 ## 10. Implementation Checklist
 
-- [ ] Add 11 new doctrine tech entries to `technologies.json`
+- [ ] Add 13 new doctrine tech entries to `technologies.json`
 - [ ] Create `DoctrineSystem.cs` with 4 tree state management
 - [ ] Add doctrine tree UI panel (`DoctrinePanel.cs`)
 - [ ] Implement effect stacking with caps

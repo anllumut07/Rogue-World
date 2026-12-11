@@ -1157,5 +1157,289 @@
     "Prerequisites": ["slbm_technology"],
     "Effects": ["Nuclear doctrine"],
     "Modifiers": {}
+  },
+  {
+    "Id": "land_doctrine_combined_arms",
+    "Name": "Combined Arms Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Land",
+    "Era": 1990,
+    "Cost": 160,
+    "Description": "Integrated coordination of armor, infantry, artillery and air support at tactical level.",
+    "Prerequisites": [],
+    "Effects": [
+      "+5% Land Attack",
+      "+5% Organization"
+    ],
+    "Modifiers": {
+      "land_attack": 0.05,
+      "organization": 0.05
+    }
+  },
+  {
+    "Id": "naval_doctrine_fleet_in_being",
+    "Name": "Fleet in Being Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Naval",
+    "Era": 1990,
+    "Cost": 150,
+    "Description": "Preserving naval strength as a strategic deterrent without seeking decisive battle.",
+    "Prerequisites": [],
+    "Effects": [
+      "+10% Naval Organization"
+    ],
+    "Modifiers": {
+      "naval_organization": 0.10
+    }
+  },
+  {
+    "Id": "naval_doctrine_carrier_groups",
+    "Name": "Carrier Strike Group Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Naval",
+    "Era": 1990,
+    "Cost": 150,
+    "Description": "Power projection through carrier-centric naval aviation and escort formations.",
+    "Prerequisites": [],
+    "Effects": [
+      "+10% Air Superiority"
+    ],
+    "Modifiers": {
+      "air_superiority": 0.10
+    }
+  },
+  {
+    "Id": "naval_doctrine_networked_fleet",
+    "Name": "Networked Fleet Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Naval",
+    "Era": 2000,
+    "Cost": 220,
+    "Description": "Distributed lethality via networked sensors and cooperative engagement across the fleet.",
+    "Prerequisites": [
+      "naval_doctrine_fleet_in_being",
+      "gps_navigation"
+    ],
+    "Effects": [
+      "+10% Naval Organization",
+      "+5% Naval Attack"
+    ],
+    "Modifiers": {
+      "naval_organization": 0.10,
+      "naval_attack": 0.05
+    }
+  },
+  {
+    "Id": "naval_doctrine_distributed_lethality",
+    "Name": "Distributed Lethality Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Naval",
+    "Era": 2000,
+    "Cost": 210,
+    "Description": "Offensive capability dispersed across every platform — no hull without teeth.",
+    "Prerequisites": [
+      "naval_doctrine_networked_fleet",
+      "precision_ammunition"
+    ],
+    "Effects": [
+      "+10% Naval Attack"
+    ],
+    "Modifiers": {
+      "naval_attack": 0.10
+    }
+  },
+  {
+    "Id": "naval_doctrine_multi_domain_maritime",
+    "Name": "Multi-Domain Maritime Operations",
+    "Category": "Doctrine",
+    "Tree": "Naval",
+    "Era": 2020,
+    "Cost": 300,
+    "Description": "Seamless integration of surface, subsurface, air, space and cyber in maritime domain.",
+    "Prerequisites": [
+      "naval_doctrine_distributed_lethality",
+      "artificial_intelligence"
+    ],
+    "Effects": [
+      "+10% Naval Organization",
+      "+10% Naval Attack"
+    ],
+    "Modifiers": {
+      "naval_organization": 0.10,
+      "naval_attack": 0.10
+    }
+  },
+  {
+    "Id": "air_doctrine_air_superiority",
+    "Name": "Air Superiority Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Air",
+    "Era": 1990,
+    "Cost": 150,
+    "Description": "Securing control of the air through fighter dominance and integrated air defense.",
+    "Prerequisites": [],
+    "Effects": [
+      "+10% Air Superiority"
+    ],
+    "Modifiers": {
+      "air_superiority": 0.10
+    }
+  },
+  {
+    "Id": "air_doctrine_strategic_bombing",
+    "Name": "Strategic Bombing Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Air",
+    "Era": 1990,
+    "Cost": 150,
+    "Description": "Long-range precision strike against strategic centers of gravity.",
+    "Prerequisites": [],
+    "Effects": [
+      "+10% Strategic Attack"
+    ],
+    "Modifiers": {
+      "strategic_attack": 0.10
+    }
+  },
+  {
+    "Id": "air_doctrine_networked_air",
+    "Name": "Networked Air Operations",
+    "Category": "Doctrine",
+    "Tree": "Air",
+    "Era": 2000,
+    "Cost": 220,
+    "Description": "Sensor fusion and cooperative engagement linking fighters, AWACS and ground stations.",
+    "Prerequisites": [
+      "air_doctrine_air_superiority",
+      "gps_navigation"
+    ],
+    "Effects": [
+      "+10% Air Superiority",
+      "+5% Air Attack"
+    ],
+    "Modifiers": {
+      "air_superiority": 0.10,
+      "air_attack": 0.05
+    }
+  },
+  {
+    "Id": "air_doctrine_precision_strike",
+    "Name": "Air Precision Strike Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Air",
+    "Era": 2000,
+    "Cost": 210,
+    "Description": "Stand-off precision engagement minimizing exposure while maximizing effect.",
+    "Prerequisites": [
+      "air_doctrine_networked_air",
+      "precision_ammunition"
+    ],
+    "Effects": [
+      "+10% Air Attack"
+    ],
+    "Modifiers": {
+      "air_attack": 0.10
+    }
+  },
+  {
+    "Id": "air_doctrine_multi_domain_air",
+    "Name": "Multi-Domain Air Operations",
+    "Category": "Doctrine",
+    "Tree": "Air",
+    "Era": 2020,
+    "Cost": 300,
+    "Description": "Full-spectrum air power integrating space, cyber and surface domains.",
+    "Prerequisites": [
+      "air_doctrine_precision_strike",
+      "artificial_intelligence"
+    ],
+    "Effects": [
+      "+10% Air Superiority",
+      "+10% Air Attack"
+    ],
+    "Modifiers": {
+      "air_superiority": 0.10,
+      "air_attack": 0.10
+    }
+  },
+  {
+    "Id": "strategic_doctrine_space_superiority",
+    "Name": "Space Superiority Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Strategic",
+    "Era": 2000,
+    "Cost": 220,
+    "Description": "Control of the space domain through offensive and defensive counter-space operations.",
+    "Prerequisites": [
+      "joint_operations",
+      "satellite_technology"
+    ],
+    "Effects": [
+      "+10% Space Superiority"
+    ],
+    "Modifiers": {
+      "space_superiority": 0.10
+    }
+  },
+  {
+    "Id": "strategic_doctrine_cyber_warfare",
+    "Name": "Cyber Warfare Doctrine",
+    "Category": "Doctrine",
+    "Tree": "Strategic",
+    "Era": 2000,
+    "Cost": 220,
+    "Description": "Offensive and defensive cyberspace operations integrated with kinetic effects.",
+    "Prerequisites": [
+      "strategic_doctrine_space_superiority",
+      "cyber_warfare"
+    ],
+    "Effects": [
+      "+10% Cyber Attack"
+    ],
+    "Modifiers": {
+      "cyber_attack": 0.10
+    }
+  },
+  {
+    "Id": "strategic_doctrine_integrated_defense",
+    "Name": "Integrated Strategic Defense",
+    "Category": "Doctrine",
+    "Tree": "Strategic",
+    "Era": 2010,
+    "Cost": 260,
+    "Description": "Unified command of air, missile, space and cyber defense layers.",
+    "Prerequisites": [
+      "strategic_doctrine_cyber_warfare",
+      "artificial_intelligence"
+    ],
+    "Effects": [
+      "+10% All Attack",
+      "+5% All Defense"
+    ],
+    "Modifiers": {
+      "all_attack": 0.10,
+      "all_defense": 0.05
+    }
+  },
+  {
+    "Id": "strategic_doctrine_full_spectrum",
+    "Name": "Full Spectrum Dominance",
+    "Category": "Doctrine",
+    "Tree": "Strategic",
+    "Era": 2020,
+    "Cost": 300,
+    "Description": "Overmatch across all domains — land, sea, air, space and cyberspace.",
+    "Prerequisites": [
+      "strategic_doctrine_integrated_defense",
+      "artificial_intelligence"
+    ],
+    "Effects": [
+      "+15% All Organization",
+      "+10% All Attack"
+    ],
+    "Modifiers": {
+      "all_organization": 0.15,
+      "all_attack": 0.10
+    }
   }
 ]

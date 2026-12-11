@@ -313,14 +313,16 @@ Doctrine proficiency ("XP") and exercise-driven readiness ("Tatbikat") will live
 | **Share normal research slots** (doctrine competes with tech) | Simple, no new UI; realistic tradeoff (doctrine vs equipment) | May starve doctrine if player prioritizes equipment; doctrine never researched |
 | **Separate doctrine slots** (e.g., 1 per tree, parallel) | Doctrine always progresses; dedicated focus; clearer balance | New UI complexity; new save/load fields; separate balancing axis |
 
-**Recommendation:** **Separate doctrine slots (1 per tree, max 4 parallel).** 
+**Recommendation:** **Share normal research slots (no separate doctrine slots).** 
 
-**Rationale:**
-1. Doctrine represents institutional knowledge, not equipment — parallel track is realistic
-2. Prevents "doctrine never researched" when player rushes equipment techs
-3. 4 slots = 1 per tree, naturally self-balancing (can't do all at once)
-4. TechnologySystem already supports parallel research via slot system; extend with `DoctrineSlots = 4`
-5. Cleaner balance: doctrine pace = fixed, equipment pace = player choice
+**Rationale (updated per M65.1 decision):**
+1. Simpler implementation — no new UI, no new save/load fields, no separate balancing axis
+2. Realistic tradeoff: doctrine vs equipment research is a genuine strategic choice
+3. AI can prioritize based on country needs (peacetime → doctrine, wartime → equipment)
+4. TechnologySystem already filters by Category; adding "Doctrine" category is sufficient
+5. Optional separate slots documented as future enhancement in Section 12
+
+**Optional Future Enhancement:** Separate doctrine slots (1 per tree, max 4 parallel) may be added in a future milestone if playtesting shows doctrine is consistently neglected.
 
 ### TechnologySystem.cs Modifications
 - Add `GetDoctrineTechs()` filter
@@ -336,6 +338,27 @@ Doctrine proficiency ("XP") and exercise-driven readiness ("Tatbikat") will live
 
 ### Test Hook
 - `GameManager.RunDoctrineTest()` — validates trees, effects, save/load
+
+---
+
+## 11. Optional Future Enhancement — Separate Doctrine Slots
+
+If playtesting reveals doctrine research is consistently neglected (players always prioritize equipment techs), a separate doctrine slot system can be added:
+
+**Implementation Sketch:**
+- `TechnologySystem.DoctrineSlots = 4` (1 per tree: Land, Naval, Air, Strategic)
+- Separate `ActiveDoctrineResearch` list parallel to `_active`
+- `StartDoctrineResearch(treeId)` API — validates tree-specific prereqs
+- DailyTick processes doctrine research in parallel with normal research
+- Save/Load extends `TechnologySave` with `DoctrineActive` array
+- UI: DoctrinePanel shows 4 progress bars (one per tree)
+
+**Tradeoffs:**
+- Increases total research throughput by ~4 slots → may need cost rebalancing
+- New UI complexity (doctrine tree visualization)
+- Separate balancing axis (doctrine pace fixed vs equipment pace variable)
+
+This enhancement is **not implemented in M65.1** but is designed to be additive if needed.
 
 ---
 

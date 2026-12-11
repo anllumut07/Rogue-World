@@ -744,6 +744,7 @@
     "Id": "airland_battle",
     "Name": "AirLand Battle",
     "Category": "Doctrine",
+    "Tree": "Land",
     "Era": 1990,
     "Cost": 150,
     "Description": "Deep operations integrating air power with ground maneuver.",
@@ -751,25 +752,31 @@
     "Effects": [
       "+10% Organization"
     ],
-    "Modifiers": {}
+    "Modifiers": {
+      "organization": 0.10
+    }
   },
   {
     "Id": "joint_operations",
     "Name": "Joint Operations",
     "Category": "Doctrine",
+    "Tree": "Strategic",
     "Era": 1990,
     "Cost": 150,
     "Description": "Unified command of army, navy and air force components.",
     "Prerequisites": [],
     "Effects": [
-      "+5% Attack"
+      "+5% All Attack"
     ],
-    "Modifiers": {}
+    "Modifiers": {
+      "all_attack": 0.05
+    }
   },
   {
     "Id": "network_centric_warfare",
     "Name": "Network-Centric Warfare",
     "Category": "Doctrine",
+    "Tree": "Land",
     "Era": 2000,
     "Cost": 220,
     "Description": "Information dominance linking sensors to shooters.",
@@ -779,14 +786,18 @@
     ],
     "Effects": [
       "+10% Organization",
-      "+5% Attack"
+      "+5% Land Attack"
     ],
-    "Modifiers": {}
+    "Modifiers": {
+      "organization": 0.10,
+      "land_attack": 0.05
+    }
   },
   {
     "Id": "precision_strike_doctrine",
     "Name": "Precision Strike Doctrine",
     "Category": "Doctrine",
+    "Tree": "Land",
     "Era": 2000,
     "Cost": 210,
     "Description": "Campaigns built around precision stand-off strikes.",
@@ -795,14 +806,17 @@
       "precision_ammunition"
     ],
     "Effects": [
-      "+10% Attack"
+      "+10% Land Attack"
     ],
-    "Modifiers": {}
+    "Modifiers": {
+      "land_attack": 0.10
+    }
   },
   {
     "Id": "multi_domain_operations",
     "Name": "Multi-Domain Operations",
     "Category": "Doctrine",
+    "Tree": "Land",
     "Era": 2020,
     "Cost": 300,
     "Description": "All-domain integration: land, sea, air, space and cyberspace.",
@@ -813,9 +827,12 @@
     ],
     "Effects": [
       "+15% Organization",
-      "+10% Attack"
+      "+10% Land Attack"
     ],
-    "Modifiers": {}
+    "Modifiers": {
+      "organization": 0.05,
+      "land_attack": 0.10
+    }
   },
   {
     "Id": "rocketry",

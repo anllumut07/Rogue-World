@@ -195,6 +195,7 @@ public partial class GameManager : Node
         bool spaceRewardTest = false;       // M30.3: uzay ödülleri testi (prestij, tech bonusu, memnuniyet, askeri kullanım)
         bool perfTest = false;              // M13.5: performans testi (5× hız, 1936-1948, --perf-test)
         bool techTest = false;              // M31.1: modern silah teknolojisi testi (--tech-test)
+        bool strictTechValidation = false;   // M65.1: strict tech validation (--strict-tech-validation)
         bool nuclearTest = false;           // M31.2: nükleer program testi (--nuclear-test)
         bool sanctionsNuclearTest = false;  // M31.3: yaptirim / nükleer diplomasi testi (--sanctions-nuclear-test)
         bool nuclearUseTest = false;        // M31.4: nükleer kullanım testi (--nuclear-use-test)
@@ -374,6 +375,8 @@ public partial class GameManager : Node
                 perfTest = true;
             else if (arg == "--tech-test")
                 techTest = true;
+            else if (arg == "--strict-tech-validation")
+                strictTechValidation = true;
             else if (arg == "--nuclear-test")
                 nuclearTest = true;
             else if (arg == "--sanctions-nuclear-test")
@@ -977,6 +980,13 @@ public partial class GameManager : Node
 
         if (techTest)
             RunTechTest();
+
+        // M65.1: --strict-tech-validation bayrağı ile strict mode aktif
+        if (strictTechValidation)
+        {
+            TechnologySystem.StrictValidation = true;
+            GD.Print("[GameManager] Strict tech validation AKTIF (cap overflow = exception)");
+        }
 
         if (nuclearTest)
             RunNuclearTest();

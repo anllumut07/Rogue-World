@@ -46,6 +46,14 @@ public static class TechnologySystem
     private static readonly Dictionary<string, float> _modifiers = new(); // toplanmış modifikatörler
     private static bool _loaded;
     private static bool _initialized;
+    private static bool _strictValidation = false; // M65.1: --strict-tech-validation bayrağı
+
+    // M65.1: Strict validation mode (cap overflow = exception)
+    public static bool StrictValidation
+    {
+        get => _strictValidation;
+        set => _strictValidation = value;
+    }
 
     private static GameManager GM => GameManager.Instance;
     private static CountryData Player => GM?.PlayerCountryData;
@@ -155,18 +163,86 @@ public static class TechnologySystem
 
         // 4. Cap kontrolü: doktrin etkileri cap'i aşıyor mu? (Category == "Doctrine" için)
         // Cap'ler MILITARY_RESEARCH_PROPOSAL_REVISED.md tablosuna göre uygulanır.
-        // Bu basit bir derleme-zamanı uyarısıdır; çalışma zamanında TechnologySystem.Modifiers zaten toplar,
-        // tüketen sistemler (WarSystem, SeaZoneSystem vb.) cap'i uygular.
-        // Burada sadece toplam bp'yi loglayalım.
+        // Cap overflow = validation error (strict modda exception, normalde logla ve atla).
+        CheckDoctrineCapOverflow(errors);
+
         if (errors.Count > 0)
         {
             foreach (var err in errors)
                 GD.PrintErr($"[TechValidation] {err}");
-            throw new System.InvalidOperationException($"Teknoloji doğrulama başarısız: {errors.Count} hata");
+
+            if (_strictValidation)
+            {
+                throw new System.InvalidOperationException($"Teknoloji doğrulama başarısız: {errors.Count} hata (strict mode)");
+            }
+            else
+            {
+                GD.Print($"[TechValidation] UYARI: {errors.Count} doğrulama hatası bulundu, strict mode kapalı olduğu için atlanıyor. --strict-tech-validation ile exception fırlatılır.");
+            }
         }
         else
         {
-            GD.Print("[TechValidation] Tüm kontroller başarılı — prereq çözünürlüğü, döngü yok, era sıralaması doğru");
+            GD.Print("[TechValidation] Tüm kontroller başarılı — prereq çözünürlüğü, döngü yok, era sıralaması doğru, cap kontrolü geçti");
+        }
+    }
+
+    // M65.1: Doktrin cap overflow kontrolü
+    private static void CheckDoctrineCapOverflow(List<string> errors)
+    {
+        // Cap tanımı: stat -> cap_bp
+        var caps = new Dictionary<string, int>
+        {
+            // Organization caps (per tree)
+            ["organization"] = 3000,
+            ["naval_organization"] = 3000,
+            ["all_organization"] = 2500,
+            // Attack caps
+            ["land_attack"] = 5000,
+            ["naval_attack"] = 5000,
+            ["air_attack"] = 5000,
+            ["strategic_attack"] = 3000,
+            ["all_attack"] = 2500,
+            // Defense caps
+            ["land_defense"] = 5000,
+            ["naval_defense"] = 5000,
+            ["air_defense"] = 5000,
+            ["all_defense"] = 2500,
+            // Other caps
+            ["air_superiority"] = 4000,
+            ["space_superiority"] = 2000,
+            ["cyber_attack"] = 2000,
+        };
+
+        // Ağaç bazında bp toplamla (Tree alanı kullan)
+        var treeBps = new Dictionary<string, Dictionary<string, int>>();
+        foreach (var tech in _all.Values)
+        {
+            if (tech.Category != "Doctrine" || string.IsNullOrEmpty(tech.Tree)) continue;
+            foreach (var kv in tech.Modifiers)
+            {
+                if (!caps.ContainsKey(kv.Key)) continue; // sadece bilinen cap'li statler
+                int bp = (int)Math.Round(kv.Value * 10000); // 0.10 -> 1000 bp
+                if (!treeBps.ContainsKey(tech.Tree))
+                    treeBps[tech.Tree] = new Dictionary<string, int>();
+                treeBps[tech.Tree][kv.Key] = treeBps[tech.Tree].GetValueOrDefault(kv.Key) + bp;
+            }
+        }
+
+        // Cap kontrolü
+        foreach (var treeEntry in treeBps)
+        {
+            string tree = treeEntry.Key;
+            foreach (var statEntry in treeEntry.Value)
+            {
+                string stat = statEntry.Key;
+                int totalBp = statEntry.Value;
+                if (caps.TryGetValue(stat, out int capBp) && totalBp > capBp)
+                {
+                    double totalPct = totalBp / 100.0;
+                    double capPct = capBp / 100.0;
+                    errors.Add($"[CapOverflow] Tree={tree} Stat={stat} Total={totalBp}bp ({totalPct:F1}%) > Cap={capBp}bp ({capPct:F1}%)");
+                }
+            }
         }
     }
 

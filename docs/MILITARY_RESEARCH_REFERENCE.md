@@ -48,7 +48,7 @@
 |---|---|---|---|---|---|---|---|
 | AD1 | `air_doctrine_air_superiority` | 1990 | 150 | **new** | -- | +10% Air Superiority |
 | AD2 | `air_doctrine_strategic_bombing` | 1990 | 150 | **new** | AD1 | +10% Strategic Attack |
-| AD3 | `air_doctrine_networked_battlefield` | 2000 | 220 | **new** | AD2, gps_navigation | +10% Air Superiority, +5% Air Attack |
+| AD3 | `air_doctrine_networked_air` | 2000 | 220 | **new** | AD2, gps_navigation | +10% Air Superiority, +5% Air Attack |
 | AD4 | `air_doctrine_precision_strike` | 2000 | 210 | **new** | AD3, precision_ammunition | +10% Air Attack |
 | AD5 | `air_doctrine_multi_domain_air` | 2020 | 300 | **new** | AD4, artificial_intelligence | +15% Air Superiority, +10% Air Attack |
 
@@ -57,8 +57,8 @@
 |---|---|---|---|---|---|---|---|
 | SD1 | `strategic_doctrine_joint_operations` | 1990 | 150 | **reuse** `joint_operations` | -- | +5% All Attack, Unlocks Strategic tree |
 | SD2 | `strategic_doctrine_space_superiority` | 2000 | 220 | **new** | SD1, satellite_technology | +10% Space Superiority |
-| SD3 | `strategic_doctrine_cyber_dominance` | 2000 | 210 | **new** | SD2, cyber_warfare | +10% Cyber Attack |
-| SD4 | `strategic_doctrine_integrated_deterrence` | 2010 | 250 | **new** | SD3, artificial_intelligence | +10% All Attack, +5% All Defense |
+| SD3 | `strategic_doctrine_cyber_warfare` | 2000 | 220 | **new** | SD2, cyber_warfare | +10% Cyber Attack |
+| SD4 | `strategic_doctrine_integrated_defense` | 2010 | 260 | **new** | SD3, artificial_intelligence | +10% All Attack, +5% All Defense |
 | SD5 | `strategic_doctrine_full_spectrum` | 2020 | 300 | **new** | SD4, artificial_intelligence | +15% All Org, +10% All Attack |
 
 ---
@@ -84,8 +84,8 @@
 | Air | AD5 | NEW | -- | No multi-domain air in tech tree |
 | Strategic | SD1 | REUSE | `joint_operations` | Moved from Land LD2 |
 | Strategic | SD2 | NEW | -- | Space superiority not in tech tree |
-| Strategic | SD3 | NEW | -- | Cyber dominance not in tech tree |
-| Strategic | SD4 | NEW | -- | Integrated deterrence not in tech tree |
+| Strategic | SD3 | NEW | -- | Cyber warfare not in tech tree |
+| Strategic | SD4 | NEW | -- | Integrated defense not in tech tree |
 | Strategic | SD5 | NEW | -- | Was shared multi_domain (sharing removed) |
 
 **Summary:** 5 REUSE (existing), 15 NEW (require new tech entries)

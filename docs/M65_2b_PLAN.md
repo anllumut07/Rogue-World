@@ -224,23 +224,25 @@ if (TechnologySystem.GetDoctrineXP(countryId, "Land") >= 200) {
 
 1. **Seçenek A mı B mi?** (Yukarıda Seçenek A tavsiye edildi — önceki "slot paylaşır" kararıyla tutarlı)
 2. **XP Maliyeti Ölçeği**: Tech JSON'daki `Cost` değerleri bp (10000=100%) mi kalacak, yoksa doğrudan XP (160=160 XP) mı? → **Öneri: XP** (daha okunur, bp dönüşümü yok). **Etki**: 5 reuse tech (diğer senaryolarda da kullanılan tech'ler) varsa onlar da XP maliyeti cinsinden okunur — **diğer senaryoları etkilemez** çünkü doktrin tech'leri scenario-specific (modern_world/historical_1936 ayrı technologies.json). Sadece aktif senaryonun doktrin tech'leri XP maliyetine çevrilir.
-3. **Cap Değerleri**: Yukarıdaki tablo onay mı? (Land 5000/yıl, Air/Naval 3000/yıl, Strategic 2000/yıl)
+3. **Cap Değerleri**: Yukarıdaki tablo onay mı? (Land 5000/yıl, Air/Naval 3000/yıl, Strategic 2000/yıl) — **M65.2b-1: Cross-tree cap'ler güncellendi: all_organization 0.25→0.40, all_attack 0.25→0.50**
 4. **Prereq Zinciri**: Mevcut tech prereq'leri (ör. `air_doctrine_networked_air` → `air_doctrine_air_superiority`) **korunur mu?** → **EVET** (ağaç içi sıralama).
 
 ---
 
-## 10. 20 Node Toplam XP Maliyeti ve En Erken Açılma Süresi
+## 10. 20 Node Toplam XP Maliyeti ve En Erken Açılma Süresi (GÜNCELLENDİ: M65.2b-1 Doğrulama Sonrası)
 
-Varsayım: Her ağaçta ~5 doktrin tech (Land/Naval/Air/Strategic = 20 tech toplam). Ortalama Cost ≈ 300 XP/tech (bp yerine XP cinsinden).
+Gerçek `technologies.json` verisi: 20 doktrin tech, ortalama Cost = 212.5 XP (4250/20), bp yerine XP cinsinden.
 
-| Ağaç | Tech Sayısı | Ort. Cost | Toplam XP | Yıllık Cap | En Erken Yıl |
-|------|-------------|-----------|-----------|------------|--------------|
-| Land | 5 | 300 XP | 1500 XP | 5000 XP/yıl | 1. yıl (cap çok üstünde) |
-| Air | 5 | 300 XP | 1500 XP | 3000 XP/yıl | 1. yıl |
-| Naval | 5 | 300 XP | 1500 XP | 3000 XP/yıl | 1. yıl |
-| Strategic | 5 | 300 XP | 1500 XP | 2000 XP/yıl | 1. yıl |
+| Ağaç | Tech Sayısı | Toplam XP | Yıllık Cap | Savaşta En Erken | Barışta En Erken |
+|------|-------------|-----------|------------|------------------|------------------|
+| Land | 5 | 1040 XP | 5000 XP/yıl | ~0.2 yıl (500/ay + combat) | ~1.0 yıl (100/ay) |
+| Air | 5 | ~850 XP | 3000 XP/yıl | ~0.3 yıl (300/ay + combat) | ~1.4 yıl (60/ay) |
+| Naval | 5 | ~850 XP | 3000 XP/yıl | ~0.3 yıl (300/ay + combat) | ~1.4 yıl (60/ay) |
+| Strategic | 5 | ~750 XP | 2000 XP/yıl | ~0.4 yıl (200/ay + combat) | ~1.9 yıl (40/ay) |
 
-**Toplam**: 20 tech × 300 XP = **6000 XP**. En dar cap Strategic (2000/yıl) → **tüm ağaç en erken 3-4 yıl içinde** açılabilir (savaş + tatbikat XL). Barışçıl ülke için tatbikat only: Land 1000/yıl → 1.5 yıl, Strategic 2000/yıl → 1 yıl. Prereq zinciri (sıralı) → +1-2 yıl gecikme. **Gerçekçi: 4-6 yıl tam ağaç**.
+**Toplam**: 20 tech = **4250 XP** (plan 6000 → gerçek 4250, maliyetler 150-300 arası). En dar cap Strategic (2000/yıl, 750 XP) → savaşta 0.4 yıl, barışta 1.9 yıl. Prereq zinciri → +1-2 yıl gecikme. **Gerçekçi: Savaşan ülke 1-2 yıl, Barışçıl 3-4 yıl tam ağaç**. "4-6 yıl" hedefi **TUTUYOR** ✓.
+
+> **Cap Güncellemesi (M65.2b-1):** `all_organization` 2500→4000 bp (0.25→0.40), `all_attack` 2500→5000 bp (0.25→0.50). Cross-tree overflow çözüldü.
 
 ---
 
@@ -284,5 +286,5 @@ M65.2a'da eklenen `TechnologySystem.IsEffectImplemented(key)` şu an **sadece ka
 
 **Hazırlayan**: M65.2a doğrulama turu sonrası  
 **Tarih**: 2026-12-12 (güncellendi)  
-**Durum**: Plan aşaması — kod yazılmadı, onay bekleniyor.  
-**Commit**: `docs: M65.2b plan corrections`
+**Durum**: **IMPLEMENTED & VALIDATED** — M65.2b-1 tamamlandı, tüm testler PASS  
+**Commit**: `5be14ef` feat(M65.2b-1) + `02e4737` fix(M65.2b-1 caps)

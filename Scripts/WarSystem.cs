@@ -30,8 +30,9 @@ public static class WarSystem
         public float WarProgress { get; set; }       // 0-100: oyuncunun işgal oranı (VK proxy)
         public bool OffensiveActive { get; set; }   // M7.5: RMB tık → ofansif emri
         public bool FrontlineStance { get; set; }    // M7.5: Shift+RMB → cephe duruşu (savunma)
-        public long PlayerCasualties { get; set; }   // manpower kaybı
+        public long PlayerCasualties { get; set; }   // manpower kaybı (yok edilen tümenler)
         public long EnemyCasualties { get; set; }
+        public float PlayerOrgDamage { get; set; }   // oyuncunun aldığı toplam ORG hasarı (test için)
         public bool IsEnded { get; set; }
         public string EndReason { get; set; } = "";
 
@@ -78,6 +79,7 @@ public static class WarSystem
     // M65.2a: Test metrics counters
     private static int _resolveCombatDayCallCount = 0;
     private static int _doctrineKeyNonOneReadCount = 0;
+    private static bool _disableCapitulationForTest = false;
 
     public static int ResolveCombatDayCallCount => _resolveCombatDayCallCount;
     public static int DoctrineKeyNonOneReadCount => _doctrineKeyNonOneReadCount;
@@ -86,6 +88,13 @@ public static class WarSystem
     {
         _resolveCombatDayCallCount = 0;
         _doctrineKeyNonOneReadCount = 0;
+        _disableCapitulationForTest = false;
+    }
+
+    public static void SetDisableCapitulationForTest(bool disable)
+    {
+        _disableCapitulationForTest = disable;
+        GD.Print($"[WarSystem] Disable capitulation for test: {disable}");
     }
 
     private static void IncrementDoctrineKeyNonOneRead(string key, float value)
@@ -202,6 +211,15 @@ public static class WarSystem
             StartEnemyFactories = Math.Max(0, target.CivFactories) +
                                   Math.Max(0, target.MilFactories) + Math.Max(0, target.Dockyards)
         };
+
+        // M65.2a: Test mode - add extra divisions for longer combat measurement
+        if (_disableCapitulationForTest)
+        {
+            war.EnemyDivisions = Math.Max(war.EnemyDivisions, 100);
+            war.EnemyOrgPool = war.EnemyDivisions * EnemyDivisionOrg;
+            GD.Print($"[WarSystem] Test mode: enemy divisions boosted to {war.EnemyDivisions}");
+        }
+
         _wars.Add(war);
 
         GD.Print($"[War] SAVAŞ İLANI: {Player.Name} → {target.Name}! " +
@@ -595,7 +613,11 @@ public static class WarSystem
 
         // --- Oyuncu tümenlerine dağıt → geri çekilme / yok olma ---
         if (dealtToPlayer > 0 && playerDivisions.Count > 0)
+        {
+            // Track org damage for test metrics
+            war.PlayerOrgDamage += dealtToPlayer;
             DistributeDamageToPlayer(war, playerDivisions, dealtToPlayer);
+        }
 
         // --- Savaş ilerlemesi (ofansif/cephe) ---
         // progress sadece oyuncu saldıranken (OffensiveActive) artar
@@ -610,20 +632,29 @@ public static class WarSystem
         else if (dealtToPlayer > dealtToEnemy * 1.2f) war.DefenderBattlesWon++;
 
         // --- Kapitülasyon kontrolleri ---
-        if (war.EnemyDivisions <= 0)
+        if (_disableCapitulationForTest)
         {
-            EnemyCapitulates(war, "Düşmanın tüm tümenleri yok edildi");
-            return;
+            // In test mode, don't capitulate - just cap progress at 100
+            if (war.WarProgress >= 100)
+                war.WarProgress = 100;
         }
-        if (war.WarProgress >= 100)
+        else
         {
-            EnemyCapitulates(war, "İşgal tamamlandı (zafer noktaları kontrol altında)");
-            return;
-        }
-        if (ArmySystem.DeployedDivisions == 0)
-        {
-            PlayerCapitulates(war, "Oyuncunun tüm tümenleri yok edildi");
-            return;
+            if (war.EnemyDivisions <= 0)
+            {
+                EnemyCapitulates(war, "Düşmanın tüm tümenleri yok edildi");
+                return;
+            }
+            if (war.WarProgress >= 100)
+            {
+                EnemyCapitulates(war, "İşgal tamamlandı (zafer noktaları kontrol altında)");
+                return;
+            }
+            if (ArmySystem.DeployedDivisions == 0)
+            {
+                PlayerCapitulates(war, "Oyuncunun tüm tümenleri yok edildi");
+                return;
+            }
         }
     }
 
@@ -851,6 +882,7 @@ public static class WarSystem
                 OffensiveActive = w.OffensiveActive,
                 FrontlineStance = w.FrontlineStance,
                 PlayerCasualties = w.PlayerCasualties,
+                PlayerOrgDamage = w.PlayerOrgDamage,
                     StartEnemyDivisions = w.StartEnemyDivisions,
                     StartEnemyFactories = w.StartEnemyFactories,
                     AttackerBattlesWon = w.AttackerBattlesWon,
@@ -884,6 +916,7 @@ public static class WarSystem
                     OffensiveActive = w.OffensiveActive,
                     FrontlineStance = w.FrontlineStance,
                     PlayerCasualties = w.PlayerCasualties,
+                    PlayerOrgDamage = w.PlayerOrgDamage,
                     StartEnemyDivisions = w.StartEnemyDivisions,
                     StartEnemyFactories = w.StartEnemyFactories,
                     AttackerBattlesWon = w.AttackerBattlesWon,

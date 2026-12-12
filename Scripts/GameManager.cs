@@ -4259,7 +4259,7 @@ public partial class GameManager : Node
     /// <summary>
     /// M65.2a: Doktrin A/B savaş testi — WarSystem.ResolveCombatDay'i doğrudan 30 gün çağır.
     /// Aynı iki ülke, sabit tohum, 5 senaryo: modifier yok / all_attack 0.10 / all_defense 0.10 / organization 0.10 / hepsi.
-    /// Tablo: gün 30'da saldıran/savunan ORG, HP/kayıp, ele geçirilen province.
+    /// Tablo: gün 30'da saldıran/savunan ORG, tümen sayısı, kayıp.
     /// Determinizm: testi iki kez koş, birebir aynı çıkmalı.
     /// Normal oyunda ASLA çalışmaz (--doctrine-combat-test).
     /// </summary>
@@ -4277,6 +4277,9 @@ public partial class GameManager : Node
         ulong fixedSeed = 0x20261212ABCDEF00UL;
 
         // Test scenarios: (name, attackMod, defenseMod, orgMod)
+        // attackMod -> attacker (DEU) gets all_attack
+        // defenseMod -> defender (IRN) gets all_defense
+        // orgMod -> attacker (DEU) gets organization
         var scenarios = new[]
         {
             ("none", 0f, 0f, 0f),
@@ -4286,9 +4289,12 @@ public partial class GameManager : Node
             ("all", 0.10f, 0.10f, 0.10f),
         };
 
+        // Track results for determinism check
+        var run1Results = new Dictionary<string, (int attDivs, int defDivs, float attOrg, float defOrg, long attCas, long defCas, float progress)>();
+
         foreach (var (scenarioName, attackMod, defenseMod, orgMod) in scenarios)
         {
-            // Reset for clean state each scenario (modifiers persist across runs within scenario)
+            // Reset for clean state each scenario
             ResetForNewGame();
 
             GD.Print($"[DoctrineCombatTest] === Senaryo: {scenarioName} ===");
@@ -4310,49 +4316,51 @@ public partial class GameManager : Node
                 ScenarioSystem.SetActive("modern_world");
                 SetPlayerCountry("DEU");
 
-                // DEBUG: Check what CountryDatabase has for DEU BEFORE setting
-                var dbCountryBefore = CountryDatabase.Get("DEU");
-                GD.Print($"[DoctrineCombatTest] BEFORE: CountryDatabase.Get(DEU) = WarSupportPercent: {dbCountryBefore?.WarSupportPercent ?? -1}, PP: {dbCountryBefore?.PoliticalPower ?? -1}");
-
                 // Ensure player has enough War Support and PP for war declaration
                 if (PlayerCountryData != null)
                 {
                     PlayerCountryData.PoliticalPower = 2000;
                     PlayerCountryData.ManpowerPool = 200000;
                     PlayerCountryData.WarSupportPercent = 50; // Democracy threshold is 40%
-                    GD.Print($"[DoctrineCombatTest] Set PlayerCountryData.WarSupportPercent = {PlayerCountryData.WarSupportPercent}");
                 }
-
-                // DEBUG: Check what CountryDatabase.Get returns AFTER setting
-                var dbCountryAfter = CountryDatabase.Get("DEU");
-                GD.Print($"[DoctrineCombatTest] AFTER: CountryDatabase.Get(DEU) WarSupportPercent = {dbCountryAfter?.WarSupportPercent ?? -1}, PP: {dbCountryAfter?.PoliticalPower ?? -1}, same as PlayerCountryData? {ReferenceEquals(dbCountryAfter, PlayerCountryData)}");
 
                 string defenderId = "IRN"; // Iran - not in NATO
 
-                // Give player all_attack modifier
+                // Apply modifiers to SPECIFIC countries only (not global)
+                // Attacker (DEU) gets all_attack and all_organization (not "organization" which is already capped)
                 if (attackMod > 0f)
                 {
-                    TechnologySystem.AddModifier("all_attack", attackMod);
-                    TechnologySystem.RecalculateAllCountryTechModifiers();
+                    var attacker = CountryDatabase.Get("DEU");
+                    if (attacker != null)
+                    {
+                        attacker.TechModifiers["all_attack"] = attacker.TechModifiers.GetValueOrDefault("all_attack") + attackMod;
+                        GD.Print($"[DoctrineCombatTest] ATTACKER (DEU) all_attack={attackMod} eklendi");
+                    }
+                }
+                if (orgMod > 0f)
+                {
+                    var attacker = CountryDatabase.Get("DEU");
+                    if (attacker != null)
+                    {
+                        attacker.TechModifiers["all_organization"] = attacker.TechModifiers.GetValueOrDefault("all_organization") + orgMod;
+                        GD.Print($"[DoctrineCombatTest] ATTACKER (DEU) all_organization={orgMod} eklendi");
+                    }
                 }
 
-                // Give defender all_defense modifier
+                // Defender (IRN) gets all_defense
                 if (defenseMod > 0f)
                 {
                     var defender = CountryDatabase.Get(defenderId);
                     if (defender != null)
                     {
                         defender.TechModifiers["all_defense"] = defender.TechModifiers.GetValueOrDefault("all_defense") + defenseMod;
-                        GD.Print($"[DoctrineCombatTest] {defenderId} all_defense={defenseMod} manuel eklendi");
+                        GD.Print($"[DoctrineCombatTest] DEFENDER ({defenderId}) all_defense={defenseMod} eklendi");
                     }
                 }
 
-                // Give player organization modifier
-                if (orgMod > 0f)
-                {
-                    TechnologySystem.AddModifier("organization", orgMod);
-                    TechnologySystem.RecalculateAllCountryTechModifiers();
-                }
+                // Enable test mode: disable capitulation to measure pure combat over 30 days
+                // Must be enabled BEFORE declaring war so enemy divisions are boosted
+                WarSystem.SetDisableCapitulationForTest(true);
 
                 // Grant justification and declare war
                 CasusBelliSystem.GrantImmediateJustification("DEU", defenderId, "defense_retaliation");
@@ -4382,8 +4390,6 @@ public partial class GameManager : Node
                     return;
                 }
 
-                // WarSystem.Initialize zaten SetPlayerCountry içinde çağrıldı, tekrar çağırmak savaş temizler
-
                 // Ofansif emri ver (progress ve kayıp için gerekli)
                 WarSystem.SetOffensive(defenderId, true);
 
@@ -4394,19 +4400,120 @@ public partial class GameManager : Node
                     WarSystem.DailyTick();
                 }
 
-                // Collect metrics
-                float attackerOrg = war.EnemyOrgPool / Math.Max(1, war.EnemyDivisions);
-                int attackerDivisions = war.EnemyDivisions;
-                long attackerCasualties = war.EnemyCasualties;
-                float warProgress = war.WarProgress;
+                // Collect metrics for BOTH sides
+                // Attacker = DEU (player), Defender = IRN (enemy)
+                int attDivs = ArmySystem.DeployedDivisions;
+                float attOrg = attDivs > 0 ? ArmySystem.Divisions.Where(d => d.IsDeployed).Average(d => d.OrgPercent) * 100f : 0f;
+                // Use PlayerOrgDamage (total org damage received) instead of PlayerCasualties (manpower lost from destroyed divisions)
+                // PlayerOrgDamage is more sensitive for measuring combat effectiveness
+                float attOrgDamage = war.PlayerOrgDamage;
+                long attCas = war.PlayerCasualties;
 
-                GD.Print($"[DoctrineCombatTest] Run {run} Day 30: attackerDivs={attackerDivisions}, attackerOrgPool={war.EnemyOrgPool:F1}, attackerCasualties={attackerCasualties}, warProgress={warProgress:F1}");
+                int defDivs = war.EnemyDivisions;
+                float defOrg = defDivs > 0 ? war.EnemyOrgPool / defDivs : 0f;
+                long defCas = war.EnemyCasualties;
+
+                float progress = war.WarProgress;
+
+                GD.Print($"[DoctrineCombatTest] Run {run} Day 30: ATT(DEU) divs={attDivs} org={attOrg:F1} orgDmg={attOrgDamage:F0} cas={attCas} | DEF({defenderId}) divs={defDivs} org={defOrg:F1} cas={defCas} | progress={progress:F1}");
 
                 // Store for determinism check
                 if (run == 1)
                 {
-                    // We'll verify run 2 matches
+                    run1Results[scenarioName] = (attDivs, defDivs, attOrg, defOrg, (long)attOrgDamage, defCas, progress);
                 }
+                else
+                {
+                    // Verify determinism
+                    var r1 = run1Results[scenarioName];
+                    bool match = r1.attDivs == attDivs && r1.defDivs == defDivs &&
+                                 Math.Abs(r1.attOrg - attOrg) < 0.01f && Math.Abs(r1.defOrg - defOrg) < 0.01f &&
+                                 r1.attCas == (long)attOrgDamage && r1.defCas == defCas && Math.Abs(r1.progress - progress) < 0.01f;
+                    if (!match)
+                    {
+                        GD.PrintErr($"[DoctrineCombatTest] DETERMINISM FAIL: {scenarioName} run 2 != run 1");
+                        GD.PrintErr($"  Run1: attDivs={r1.attDivs} defDivs={r1.defDivs} attOrg={r1.attOrg:F1} defOrg={r1.defOrg:F1} attOrgDmg={r1.attCas} defCas={r1.defCas} progress={r1.progress:F1}");
+                        GD.PrintErr($"  Run2: attDivs={attDivs} defDivs={defDivs} attOrg={attOrg:F1} defOrg={defOrg:F1} attOrgDmg={attOrgDamage:F0} defCas={defCas} progress={progress:F1}");
+                        allPassed = false;
+                    }
+                    else
+                    {
+                        GD.Print($"[DoctrineCombatTest] {scenarioName} determinism: PASS ✓");
+                    }
+                }
+
+                // Direction checks (only on run 1)
+                if (run == 1)
+                {
+                    var noneResult = run1Results.GetValueOrDefault("none", (0,0,0,0,0,0,0));
+                    if (scenarioName != "none")
+                    {
+                        // Attack bonus should increase DEFENDER casualties (defCas) and decrease DEFENDER divisions (defDivs)
+                        // Defense bonus should decrease ATTACKER org damage (attOrgDamage)
+                        // Org bonus should decrease ATTACKER org damage (attOrgDamage)
+                        // Note: noneResult tuple fields are (attDivs, defDivs, attOrg, defOrg, attOrgDamage, defCas, progress)
+                        bool directionOk = true;
+                        string dirMsg = "";
+
+                        if (scenarioName == "attack" || scenarioName == "all")
+                        {
+                            // Attack bonus: defender should take MORE casualties, have FEWER divisions
+                            if (defCas <= noneResult.defCas)
+                            {
+                                directionOk = false;
+                                dirMsg += $" attack: defCas {defCas} <= none {noneResult.defCas} (beklenen: daha fazla)";
+                            }
+                            if (defDivs >= noneResult.defDivs)
+                            {
+                                directionOk = false;
+                                dirMsg += $" attack: defDivs {defDivs} >= none {noneResult.defDivs} (beklenen: daha az)";
+                            }
+                        }
+                        if (scenarioName == "defense" || scenarioName == "all")
+                        {
+                            // Defense bonus: attacker should take LESS org damage
+                            if (attOrgDamage >= noneResult.attCas)
+                            {
+                                directionOk = false;
+                                dirMsg += $" defense: attOrgDmg {attOrgDamage:F0} >= none {noneResult.attCas} (beklenen: daha az)";
+                            }
+                        }
+                        if (scenarioName == "org" || scenarioName == "all")
+                        {
+                            // Org bonus (on attacker): attacker should take LESS org damage
+                            if (attOrgDamage >= noneResult.attCas)
+                            {
+                                directionOk = false;
+                                dirMsg += $" org: attOrgDmg {attOrgDamage:F0} >= none {noneResult.attCas} (beklenen: daha az)";
+                            }
+                        }
+
+                        if (directionOk)
+                        {
+                            GD.Print($"[DoctrineCombatTest] {scenarioName} YÖN KONTROLÜ: PASS ✓");
+                        }
+                        else
+                        {
+                            GD.PrintErr($"[DoctrineCombatTest] {scenarioName} YÖN KONTROLÜ: FAIL ✗{dirMsg}");
+                            allPassed = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Disable test mode
+        WarSystem.SetDisableCapitulationForTest(false);
+
+        // Summary table
+        GD.Print($"[DoctrineCombatTest] === ÖZET TABLOSU ===");
+        GD.Print($"[DoctrineCombatTest] Senaryo      | ATT divs | DEF divs | ATT org | DEF org | ATT cas | DEF cas | Progress");
+        GD.Print($"[DoctrineCombatTest] ---------------|----------|----------|---------|---------|---------|---------|---------");
+        foreach (var scenarioName in new[] { "none", "attack", "defense", "org", "all" })
+        {
+            if (run1Results.TryGetValue(scenarioName, out var r))
+            {
+                GD.Print($"[DoctrineCombatTest] {scenarioName,-13} | {r.attDivs,8} | {r.defDivs,8} | {r.attOrg,7:F1} | {r.defOrg,7:F1} | {r.attCas,7} | {r.defCas,7} | {r.progress,7:F1}");
             }
         }
 

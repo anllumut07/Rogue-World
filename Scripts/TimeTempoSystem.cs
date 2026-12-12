@@ -37,6 +37,12 @@ public static class TimeTempoSystem
     private static MonthlyReportData _lastMonthlyReport;
     private static bool _monthlyReportPending = false;
 
+    // ===== M65.2b: Doctrine XP caps tracking (per country, per tree) =====
+    private static readonly Dictionary<string, Dictionary<string, int>> _monthlyDoctrineXP = new(); // countryId -> tree -> XP this month
+    private static readonly Dictionary<string, Dictionary<string, int>> _yearlyDoctrineXP = new();  // countryId -> tree -> XP this year
+    private static int _lastMonthChecked = -1;
+    private static int _lastYearChecked = -1;
+
     // ===== Otomatik Duraklama / Bildirim Kuyruğu =====
     private static bool _autoPauseRequested = false;
     private static string _autoPauseReason = "";
@@ -149,6 +155,12 @@ public static class TimeTempoSystem
         public MonthlyReportDataSave LastMonthlyReport = null;
         public bool AutoPauseRequested = false;
         public string AutoPauseReason = "";
+
+        // M65.2b: Doctrine XP cap tracking
+        public int LastMonthChecked = -1;
+        public int LastYearChecked = -1;
+        public Dictionary<string, Dictionary<string, int>> MonthlyDoctrineXP = new(); // countryId -> tree -> XP
+        public Dictionary<string, Dictionary<string, int>> YearlyDoctrineXP = new();   // countryId -> tree -> XP
     }
 
     public class NotificationEventSave
@@ -499,6 +511,19 @@ public static class TimeTempoSystem
                     // M38.2: yönetim verimliliği modifikatörü (genel modifier deposunda tutulur)
                     TechnologySystem.AddModifier("admin_efficiency", (float)val);
                     break;
+                case "DoctrineXPLand":
+                    // M65.2b: Doctrine XP from exercise (barışta: 3 XP/gün, savaşta: 15 XP/gün)
+                    AwardDoctrineXPFromExercise("Land", (int)val);
+                    break;
+                case "DoctrineXPAir":
+                    AwardDoctrineXPFromExercise("Air", (int)val);
+                    break;
+                case "DoctrineXPNaval":
+                    AwardDoctrineXPFromExercise("Naval", (int)val);
+                    break;
+                case "DoctrineXPStrategic":
+                    AwardDoctrineXPFromExercise("Strategic", (int)val);
+                    break;
                 default:
                     GD.Print($"[Agenda] Etki (sistem entegrasyonu yok): {eff.Key} = {val}");
                     break;
@@ -537,6 +562,82 @@ public static class TimeTempoSystem
         if (v == null) return 0;
         if (v is JsonElement je && je.ValueKind == JsonValueKind.Number) return je.GetDouble();
         try { return Convert.ToDouble(v); } catch { return 0; }
+    }
+
+    // ===== M65.2b: Doctrine XP from Exercise =====
+
+    /// <summary>
+    /// Awards doctrine XP from exercise action, respecting monthly/yearly caps.
+    /// </summary>
+    private static void AwardDoctrineXPFromExercise(string tree, int baseXPPerDay)
+    {
+        if (!GameManager.IsAvailable || GameManager.Instance.PlayerCountryData == null) return;
+
+        string countryId = GameManager.Instance.PlayerCountryId;
+
+        // Check if country is at war
+        bool isAtWar = WarSystem.ActiveWars.Count > 0;
+        int multiplier = isAtWar ? 5 : 1; // War: 5x, Peace: 1x (3->15, 2->10, 1->5)
+        int xpToAdd = baseXPPerDay * multiplier;
+
+        // Check monthly/yearly caps
+        if (!CheckAndConsumeDoctrineXPCap(countryId, tree, xpToAdd))
+        {
+            GD.Print($"[TimeTempo] Doctrine XP cap reached for {countryId} / {tree} — exercise yields no XP");
+            return;
+        }
+
+        TechnologySystem.AddDoctrineXP(countryId, tree, xpToAdd);
+        GD.Print($"[TimeTempo] Exercise doctrine XP: {countryId} / {tree} +{xpToAdd} (atWar={isAtWar})");
+    }
+
+    /// <summary>
+    /// Checks and consumes monthly/yearly doctrine XP caps. Returns true if XP can be awarded.
+    /// </summary>
+    private static bool CheckAndConsumeDoctrineXPCap(string countryId, string tree, int xp)
+    {
+        int currentMonth = GameManager.Instance.TotalDays / 30;
+        int currentYear = GameManager.Instance.TotalDays / 360;
+
+        // Reset monthly tracker if new month
+        if (currentMonth != _lastMonthChecked)
+        {
+            _monthlyDoctrineXP.Clear();
+            _lastMonthChecked = currentMonth;
+        }
+        // Reset yearly tracker if new year
+        if (currentYear != _lastYearChecked)
+        {
+            _yearlyDoctrineXP.Clear();
+            _lastYearChecked = currentYear;
+        }
+
+        // Initialize if needed
+        if (!_monthlyDoctrineXP.ContainsKey(countryId))
+            _monthlyDoctrineXP[countryId] = new Dictionary<string, int>();
+        if (!_yearlyDoctrineXP.ContainsKey(countryId))
+            _yearlyDoctrineXP[countryId] = new Dictionary<string, int>();
+
+        int monthlyCap = TechnologySystem.GetMonthlyCap(tree, WarSystem.ActiveWars.Count > 0);
+        int yearlyCap = TechnologySystem.GetYearlyCap(tree);
+
+        int currentMonthly = _monthlyDoctrineXP[countryId].GetValueOrDefault(tree, 0);
+        int currentYearly = _yearlyDoctrineXP[countryId].GetValueOrDefault(tree, 0);
+
+        if (currentMonthly + xp > monthlyCap)
+        {
+            return false; // Monthly cap reached
+        }
+        if (currentYearly + xp > yearlyCap)
+        {
+            return false; // Yearly cap reached
+        }
+
+        // Consume caps
+        _monthlyDoctrineXP[countryId][tree] = currentMonthly + xp;
+        _yearlyDoctrineXP[countryId][tree] = currentYearly + xp;
+
+        return true;
     }
 
     private static int ToInt(object v)
@@ -696,7 +797,12 @@ public static class TimeTempoSystem
                 Decisions = new List<string>(_lastMonthlyReport.Decisions)
             } : null,
             AutoPauseRequested = _autoPauseRequested,
-            AutoPauseReason = _autoPauseReason
+            AutoPauseReason = _autoPauseReason,
+            // M65.2b: Doctrine XP cap tracking
+            LastMonthChecked = _lastMonthChecked,
+            LastYearChecked = _lastYearChecked,
+            MonthlyDoctrineXP = new Dictionary<string, Dictionary<string, int>>(_monthlyDoctrineXP),
+            YearlyDoctrineXP = new Dictionary<string, Dictionary<string, int>>(_yearlyDoctrineXP)
         };
         return save;
     }
@@ -747,6 +853,18 @@ public static class TimeTempoSystem
 
         _autoPauseRequested = data.AutoPauseRequested;
         _autoPauseReason = data.AutoPauseReason;
+
+        // M65.2b: Doctrine XP cap tracking
+        _lastMonthChecked = data.LastMonthChecked;
+        _lastYearChecked = data.LastYearChecked;
+        _monthlyDoctrineXP.Clear();
+        if (data.MonthlyDoctrineXP != null)
+            foreach (var kv in data.MonthlyDoctrineXP)
+                _monthlyDoctrineXP[kv.Key] = new Dictionary<string, int>(kv.Value);
+        _yearlyDoctrineXP.Clear();
+        if (data.YearlyDoctrineXP != null)
+            foreach (var kv in data.YearlyDoctrineXP)
+                _yearlyDoctrineXP[kv.Key] = new Dictionary<string, int>(kv.Value);
 
         // M38.1: Beklenen bildirim kuyruğunu geri yükle (OnConfirm delegate'i serileştirilemez, null kalır)
         _notificationQueue.Clear();

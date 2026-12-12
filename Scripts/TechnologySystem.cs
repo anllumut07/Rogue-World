@@ -51,6 +51,9 @@ public static class TechnologySystem
     private static bool _strictValidation = false; // M65.1: --strict-tech-validation bayrağı
     public static bool SkipDoctrineInitialization = false; // M65.2a: test için doktrin tech yüklemeyi atla
 
+    // M65.2b: Doctrine XP storage — countryId -> (tree -> XP)
+    private static readonly Dictionary<string, Dictionary<string, int>> _doctrineXPByTree = new();
+
     // M65.2a: Balance test variant filter - persists across RecalculateAllCountryTechModifiers calls
     private static string _balanceVariantFilter = "none";
     public static string BalanceVariantFilter
@@ -775,7 +778,8 @@ public static class TechnologySystem
                 TechId = a.Tech.Id,
                 ProgressDays = a.ProgressDays
             }).ToArray(),
-            Modifiers = new Dictionary<string, float>(_modifiers)
+            Modifiers = new Dictionary<string, float>(_modifiers),
+            DoctrineXPByTree = new Dictionary<string, Dictionary<string, int>>(_doctrineXPByTree)
         };
     }
 
@@ -794,8 +798,15 @@ public static class TechnologySystem
         _modifiers.Clear();
         if (data.Modifiers != null)
             foreach (var kv in data.Modifiers) _modifiers[kv.Key] = kv.Value;
+
+        // M65.2b: Load doctrine XP
+        _doctrineXPByTree.Clear();
+        if (data.DoctrineXPByTree != null)
+            foreach (var kv in data.DoctrineXPByTree)
+                _doctrineXPByTree[kv.Key] = new Dictionary<string, int>(kv.Value);
+
         _initialized = true;
-        GD.Print($"TechnologySystem: state yüklendi — Researched={_researched.Count}, Active={_active.Count}, Modifiers={_modifiers.Count}");
+        GD.Print($"TechnologySystem: state yüklendi — Researched={_researched.Count}, Active={_active.Count}, Modifiers={_modifiers.Count}, DoctrineXP countries={_doctrineXPByTree.Count}");
     }
 
     // ===== M51: EspionageSystem için gerekli API =====
@@ -905,5 +916,135 @@ public static class TechnologySystem
         {
             GD.PrintErr($"[TechnologySystem] Test için bilinmeyen tech: {techId}");
         }
+    }
+
+    // ===== M65.2b: Doctrine XP Methods =====
+
+    /// <summary>
+    /// Gets the doctrine XP for a country and tree.
+    /// </summary>
+    public static int GetDoctrineXP(string countryId, string tree)
+    {
+        EnsureLoaded();
+        if (_doctrineXPByTree.TryGetValue(countryId, out var treeDict) &&
+            treeDict.TryGetValue(tree, out int xp))
+            return xp;
+        return 0;
+    }
+
+    /// <summary>
+    /// Adds doctrine XP to a country for a specific tree.
+    /// Respects yearly cap (passed by caller).
+    /// </summary>
+    public static void AddDoctrineXP(string countryId, string tree, int xp)
+    {
+        EnsureLoaded();
+        if (xp <= 0) return;
+
+        if (!_doctrineXPByTree.ContainsKey(countryId))
+            _doctrineXPByTree[countryId] = new Dictionary<string, int>();
+
+        int current = _doctrineXPByTree[countryId].GetValueOrDefault(tree, 0);
+        _doctrineXPByTree[countryId][tree] = current + xp;
+        GD.Print($"[TechnologySystem] Doctrine XP added: {countryId} / {tree} +{xp} = {current + xp}");
+    }
+
+    /// <summary>
+    /// Checks if a doctrine tech can be unlocked (has enough XP, prereqs met, not already researched).
+    /// </summary>
+    public static bool CanUnlockDoctrine(string countryId, string techId)
+    {
+        EnsureLoaded();
+        if (!_all.TryGetValue(techId, out var tech)) return false;
+        if (tech.Category != "Doctrine" || string.IsNullOrEmpty(tech.Tree)) return false;
+        if (_researched.Contains(techId)) return false;
+        if (!PrereqsMet(techId)) return false;
+
+        int xp = GetDoctrineXP(countryId, tech.Tree);
+        int cost = tech.Cost; // Cost is now XP cost for doctrine techs
+
+        return xp >= cost;
+    }
+
+    /// <summary>
+    /// Unlocks a doctrine tech for a country, spending the XP.
+    /// </summary>
+    public static bool UnlockDoctrine(string countryId, string techId)
+    {
+        EnsureLoaded();
+        if (!CanUnlockDoctrine(countryId, techId)) return false;
+
+        if (!_all.TryGetValue(techId, out var tech)) return false;
+
+        int cost = tech.Cost;
+        int currentXP = GetDoctrineXP(countryId, tech.Tree);
+        _doctrineXPByTree[countryId][tech.Tree] = currentXP - cost;
+
+        _researched.Add(techId);
+        foreach (var kv in tech.Modifiers)
+            _modifiers[kv.Key] = _modifiers.GetValueOrDefault(kv.Key) + kv.Value;
+
+        GD.Print($"[TechnologySystem] Doctrine unlocked: {countryId} / {techId} (cost={cost} XP, remaining {tech.Tree} XP={currentXP - cost})");
+
+        // Recalculate modifiers for all countries since tech effects are global
+        RecalculateAllCountryTechModifiers();
+        return true;
+    }
+
+    /// <summary>
+    /// Gets all unlockable doctrine techs for a country and tree.
+    /// </summary>
+    public static List<string> GetUnlockableDoctrines(string countryId, string tree)
+    {
+        EnsureLoaded();
+        var result = new List<string>();
+        foreach (var tech in _all.Values)
+        {
+            if (tech.Category != "Doctrine" || tech.Tree != tree) continue;
+            if (CanUnlockDoctrine(countryId, tech.Id))
+                result.Add(tech.Id);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Gets all doctrine XP for a country (for UI display).
+    /// </summary>
+    public static IReadOnlyDictionary<string, int> GetAllDoctrineXP(string countryId)
+    {
+        EnsureLoaded();
+        if (_doctrineXPByTree.TryGetValue(countryId, out var treeDict))
+            return treeDict;
+        return new Dictionary<string, int>();
+    }
+
+    /// <summary>
+    /// Yearly cap constants for doctrine XP (from M65.2b plan).
+    /// </summary>
+    public static int GetYearlyCap(string tree)
+    {
+        return tree switch
+        {
+            "Land" => 5000,
+            "Air" => 3000,
+            "Naval" => 3000,
+            "Strategic" => 2000,
+            _ => 1000
+        };
+    }
+
+    /// <summary>
+    /// Monthly cap constants for doctrine XP (from M65.2b plan).
+    /// </summary>
+    public static int GetMonthlyCap(string tree, bool isAtWar)
+    {
+        return tree switch
+        {
+            "Land" => isAtWar ? 500 : 100,
+            "Air" => isAtWar ? 300 : 60,
+            "Naval" => isAtWar ? 300 : 60,
+            "Strategic" => isAtWar ? 200 : 40,
+            _ => 100
+        };
     }
 }

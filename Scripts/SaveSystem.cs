@@ -161,6 +161,9 @@ public static class SaveSystem
         public string[] Researched { get; set; }
         public ActiveResearchSave[] Active { get; set; }
         public Dictionary<string, float> Modifiers { get; set; }
+
+        // M65.2b: Doctrine XP storage — countryId -> (tree -> XP)
+        public Dictionary<string, Dictionary<string, int>> DoctrineXPByTree { get; set; }
     }
     public class ActiveResearchSave
     {

@@ -175,6 +175,24 @@
       },
       "Requirements": { "MinWarSupport": 25, "ElectionDueSoon": 60 },
       "Icon": "🎭"
+    },
+    {
+      "Id": "exercise",
+      "Name": "Tatbikat",
+      "Description": "Askeri tatbikat düzenler. Ordu deneyimi kazanır, doktrin XP'si birikir. Barışta küçük, savaşta daha büyük XP verir. Aylık/yıllık cap var.",
+      "DurationDays": 7,
+      "CostPP": 15,
+      "Effects": {
+        "Stability": 0,
+        "WarSupport": 1,
+        "PoliticalPower": -15,
+        "DoctrineXPLand": 3,
+        "DoctrineXPAir": 2,
+        "DoctrineXPNaval": 2,
+        "DoctrineXPStrategic": 1
+      },
+      "Requirements": { "HasArmy": true },
+      "Icon": "🪖"
     }
   ]
 }

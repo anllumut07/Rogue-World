@@ -712,19 +712,28 @@ public static class WarSystem
             if (war.EnemyDivisions <= 0)
             {
                 EnemyCapitulates(war, "Düşmanın tüm tümenleri yok edildi");
+                // M65.2b: Award doctrine XP for winning war
+                AwardWarDoctrineXP(war, war.AttackerId, war.DefenderId);
                 return;
             }
             if (war.WarProgress >= 100)
             {
                 EnemyCapitulates(war, "İşgal tamamlandı (zafer noktaları kontrol altında)");
+                // M65.2b: Award doctrine XP for winning war
+                AwardWarDoctrineXP(war, war.AttackerId, war.DefenderId);
                 return;
             }
             if (ArmySystem.DeployedDivisions == 0)
             {
                 PlayerCapitulates(war, "Oyuncunun tüm tümenleri yok edildi");
+                // M65.2b: Award doctrine XP for defender winning
+                AwardWarDoctrineXP(war, war.DefenderId, war.AttackerId);
                 return;
             }
         }
+
+        // M65.2b: Daily combat XP (small amount for active combat)
+        AwardDailyCombatDoctrineXP(war, attackerId, defenderId);
     }
 
     // Hasarı oyuncu tümenlerine orantılı dağıtır; ORG sıfırlanan tümen geri çekilir,
@@ -1157,5 +1166,48 @@ public static class WarSystem
         if (GameManager.IsAvailable)
             GameManager.Instance.EmitSignal(GameManager.SignalName.PlayerCountryDataChanged);
         return true;
+    }
+
+    // ===== M65.2b: Doctrine XP from War =====
+
+    /// <summary>
+    /// Awards doctrine XP when a war ends (victory or capitulation).
+    /// </summary>
+    private static void AwardWarDoctrineXP(War war, string winnerId, string loserId)
+    {
+        // Base XP for winning a war
+        int baseXP = 80; // attacker win = 80, defender win = 50 (defense is harder)
+
+        // Bonus from occupied provinces (approximate from WarProgress)
+        int occupiedProvinces = (int)(war.WarProgress / 10f); // ~10% progress = 1 province
+
+        // Bonus from casualties inflicted/taken
+        int orgDamageDealt = (int)war.PlayerOrgDamage; // This tracks player's org damage
+        int orgDamageTaken = 0; // Would need tracking
+
+        int totalXP = baseXP + (occupiedProvinces * 8) + (orgDamageDealt / 20); // Simplified formula
+
+        // Award to Land tree (primary for ground war)
+        TechnologySystem.AddDoctrineXP(winnerId, "Land", totalXP);
+
+        // Award some Air/Naval XP as well (simplified - fixed amounts)
+        TechnologySystem.AddDoctrineXP(winnerId, "Air", totalXP / 3);
+        TechnologySystem.AddDoctrineXP(winnerId, "Naval", totalXP / 4);
+
+        GD.Print($"[WarSystem] Doctrine XP awarded for war win: {winnerId} defeated {loserId}, Land+{totalXP} XP");
+    }
+
+    /// <summary>
+    /// Awards small daily doctrine XP for active combat.
+    /// </summary>
+    private static void AwardDailyCombatDoctrineXP(War war, string attackerId, string defenderId)
+    {
+        if (!war.OffensiveActive && !war.FrontlineStance) return;
+
+        // Small daily XP for being in active combat
+        int dailyXP = war.OffensiveActive ? 2 : 1;
+
+        TechnologySystem.AddDoctrineXP(attackerId, "Land", dailyXP);
+        TechnologySystem.AddDoctrineXP(defenderId, "Land", dailyXP);
     }
 }

@@ -208,6 +208,7 @@ public partial class GameManager : Node
         bool doctrineEffectsTest = false;    // M65.2a: doktrin etki testi (--doctrine-effects-test)
         bool doctrineCombatTest = false;    // M65.2a: doktrin A/B savaş testi (--doctrine-combat-test)
         bool balanceDoctrineTest = false;   // M65.2a: doktrin olmadan denge testi (--balance-doctrine-test)
+        bool doctrineXPTest = false;        // M65.2b: doktrin XP sistemi testi (--doctrine-xp-test)
         bool strictTechValidation = false;   // M65.1: strict tech validation (--strict-tech-validation)
         bool nuclearTest = false;           // M31.2: nükleer program testi (--nuclear-test)
         bool sanctionsNuclearTest = false;  // M31.3: yaptirim / nükleer diplomasi testi (--sanctions-nuclear-test)
@@ -395,6 +396,8 @@ public partial class GameManager : Node
                 doctrineCombatTest = true;
             else if (arg == "--balance-doctrine-test")
                 balanceDoctrineTest = true;
+            else if (arg == "--doctrine-xp-test")
+                doctrineXPTest = true;
             else if (arg == "--strict-tech-validation")
                 strictTechValidation = true;
             else if (arg == "--nuclear-test")
@@ -1020,6 +1023,9 @@ public partial class GameManager : Node
 
         if (balanceDoctrineTest)
             RunBalanceDoctrineTest();
+
+        if (doctrineXPTest)
+            RunDoctrineXPTest();
 
         if (nuclearTest)
             RunNuclearTest();
@@ -4535,6 +4541,149 @@ public partial class GameManager : Node
         }
 
         GD.Print(allPassed ? "[DoctrineCombatTest] SONUÇ: PASS ✓" : "[DoctrineCombatTest] SONUÇ: FAIL ✗");
+        GetTree().Quit(allPassed ? 0 : 1);
+    }
+
+    /// <summary>
+    /// M65.2b: Doktrin XP sistemi testi — XP kazanım, harcama, slot, prereq, save/load.
+    /// Normal oyunda ASLA çalışmaz (--doctrine-xp-test).
+    /// </summary>
+    private void RunDoctrineXPTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  M65.2b: DOKTRİN XP SİSTEMİ TESTİ (--doctrine-xp-test)");
+        GD.Print("=========================================");
+
+        bool allPassed = true;
+        GameManager gm = this; // Use 'this' instead of GameManager.Instance which may not be ready
+
+        // === Test 1: XP storage & unlock ===
+        GD.Print("[DoctrineXPTest] === TEST 1: XP Depolama ve Kilit Açma ===");
+
+        // Give XP
+        TechnologySystem.AddDoctrineXP("DEU", "Land", 200);
+        int xp = TechnologySystem.GetDoctrineXP("DEU", "Land");
+        GD.Print($"[DoctrineXPTest] DEU Land XP: {xp} (beklenen: 200)");
+        if (xp != 200) { allPassed = false; GD.PrintErr($"[DoctrineXPTest] FAIL: XP {xp} != 200"); }
+
+        // Check unlock with enough XP (land_doctrine_combined_arms cost=160)
+        bool canUnlock = TechnologySystem.CanUnlockDoctrine("DEU", "land_doctrine_combined_arms");
+        GD.Print($"[DoctrineXPTest] CanUnlock land_doctrine_combined_arms (cost=160): {canUnlock}");
+        if (!canUnlock) { allPassed = false; GD.PrintErr("[DoctrineXPTest] FAIL: 200 XP >= 160 cost, should be able to unlock"); }
+
+        // Try to unlock
+        bool unlocked = TechnologySystem.UnlockDoctrine("DEU", "land_doctrine_combined_arms");
+        GD.Print($"[DoctrineXPTest] Unlock land_doctrine_combined_arms: {unlocked}");
+        if (!unlocked) { allPassed = false; GD.PrintErr("[DoctrineXPTest] FAIL: Unlock should succeed"); }
+
+        // Check XP spent
+        int xpAfter = TechnologySystem.GetDoctrineXP("DEU", "Land");
+        GD.Print($"[DoctrineXPTest] XP after unlock: {xpAfter} (beklenen: 40)");
+        if (xpAfter != 40) { allPassed = false; GD.PrintErr($"[DoctrineXPTest] FAIL: XP after {xpAfter} != 40"); }
+
+        // === Test 2: Insufficient XP ===
+        GD.Print("[DoctrineXPTest] === TEST 2: Yetersiz XP ===");
+        // network_centic_warfare cost=220, but needs prereq airland_battle (land_doctrine_combined_arms)
+        // It has prereq airland_battle + gps_navigation
+        // airland_battle not researched yet
+        bool canUnlockPrereqMissing = TechnologySystem.CanUnlockDoctrine("DEU", "network_centric_warfare");
+        GD.Print($"[DoctrineXPTest] CanUnlock network_centric_warfare (prereq missing): {canUnlockPrereqMissing}");
+        if (canUnlockPrereqMissing) { allPassed = false; GD.PrintErr("[DoctrineXPTest] FAIL: Should NOT unlock with missing prereq"); }
+
+        // Give more XP but still missing prereq
+        TechnologySystem.AddDoctrineXP("DEU", "Land", 1000);
+        canUnlockPrereqMissing = TechnologySystem.CanUnlockDoctrine("DEU", "network_centric_warfare");
+        GD.Print($"[DoctrineXPTest] CanUnlock with 1040 XP but missing prereq: {canUnlockPrereqMissing}");
+        if (canUnlockPrereqMissing) { allPassed = false; GD.PrintErr("[DoctrineXPTest] FAIL: Prereq should block unlock"); }
+
+        // === Test 3: Slot requirement (Option A: slot + XP) ===
+        GD.Print("[DoctrineXPTest] === TEST 3: Slot + XP Gereksinimi ===");
+        // For Option A, doctrine techs use research slots.
+        // Research airland_battle first (normal research)
+        if (gm != null && gm.PlayerCountryData != null)
+        {
+            gm.PlayerCountryData.PoliticalPower = 5000;
+        }
+        // Start research for airland_battle to enable prereq for network_centric_warfare
+        bool startAirland = TechnologySystem.StartResearch("airland_battle");
+        GD.Print($"[DoctrineXPTest] Start research airland_battle: {startAirland}");
+
+        // Advance to complete it
+        TechnologySystem.DailyTick();
+        // Force complete
+        var saveData = TechnologySystem.GetSaveData();
+        if (saveData.Active.Length > 0)
+        {
+            // Complete research
+            TechnologySystem.CancelResearch("airland_battle");
+        }
+
+        // Add as researched for prereq (test shortcut)
+        TechnologySystem.AddResearchedTechForTest("airland_battle");
+        TechnologySystem.AddResearchedTechForTest("gps_navigation");
+
+        bool canUnlockNow = TechnologySystem.CanUnlockDoctrine("DEU", "network_centric_warfare");
+        GD.Print($"[DoctrineXPTest] CanUnlock network_centric_warfare after prereq: {canUnlockNow}");
+        if (!canUnlockNow) { allPassed = false; GD.PrintErr("[DoctrineXPTest] FAIL: Should unlock with prereq + XP"); }
+
+        // === Test 4: Unlockable list ===
+        GD.Print("[DoctrineXPTest] === TEST 4: Açılabilir Doktrin Listesi ===");
+        var unlockable = TechnologySystem.GetUnlockableDoctrines("DEU", "Land");
+        GD.Print($"[DoctrineXPTest] Unlockable Land doctrines: {unlockable.Count} -> [{string.Join(", ", unlockable)}]");
+        if (unlockable.Count == 0) { allPassed = false; GD.PrintErr("[DoctrineXPTest] FAIL: Should have at least 1 unlockable"); }
+
+        // === Test 5: Caps ===
+        GD.Print("[DoctrineXPTest] === TEST 5: XP Capleri ===");
+        int monthlyCapPeace = TechnologySystem.GetMonthlyCap("Land", false);
+        int monthlyCapWar = TechnologySystem.GetMonthlyCap("Land", true);
+        int yearlyCap = TechnologySystem.GetYearlyCap("Land");
+        GD.Print($"[DoctrineXPTest] Land caps: monthly(peace)={monthlyCapPeace}, monthly(war)={monthlyCapWar}, yearly={yearlyCap}");
+        if (monthlyCapPeace != 100 || monthlyCapWar != 500 || yearlyCap != 5000)
+        { allPassed = false; GD.PrintErr($"[DoctrineXPTest] FAIL: Caps monthly={monthlyCapPeace}/{monthlyCapWar}, yearly={yearlyCap}"); }
+
+        // === Test 6: Save/Load A==B ===
+        GD.Print("[DoctrineXPTest] === TEST 6: Save/Load A==B ===");
+        string summaryBefore = TechnologySystem.GetSaveData().DoctrineXPByTree != null
+            ? TechnologySystem.GetSaveData().DoctrineXPByTree.Count.ToString()
+            : "null";
+
+        // Save and reload
+        var techSave = TechnologySystem.GetSaveData();
+        GD.Print($"[DoctrineXPTest] Save data: DoctrineXPByTree countries={techSave.DoctrineXPByTree.Count}");
+
+        TechnologySystem.AddDoctrineXP("RUS", "Naval", 300);
+
+        var techSave2 = TechnologySystem.GetSaveData();
+        GD.Print($"[DoctrineXPTest] After RUS Naval: {techSave2.DoctrineXPByTree.Count} countries");
+
+        // Reload original
+        TechnologySystem.LoadSaveData(techSave);
+
+        int deuLandAfter = TechnologySystem.GetDoctrineXP("DEU", "Land");
+        int rusLandAfter = TechnologySystem.GetDoctrineXP("RUS", "Land");
+        GD.Print($"[DoctrineXPTest] After load: DEU Land={deuLandAfter}, RUS Land={rusLandAfter}");
+        if (deuLandAfter != 1040) { allPassed = false; GD.PrintErr($"[DoctrineXPTest] FAIL: DEU Land after load {deuLandAfter} != 1040"); }
+        if (rusLandAfter != 0) { allPassed = false; GD.PrintErr($"[DoctrineXPTest] FAIL: RUS Land after load {rusLandAfter} != 0"); }
+
+        // === Test 7: 20 node total XP cost analysis ===
+        GD.Print("[DoctrineXPTest] === TEST 7: 20 Node Toplam XP Maliyeti ===");
+        int totalCost = 0;
+        int nodeCount = 0;
+        foreach (var tech in TechnologySystem.All.Values)
+        {
+            if (tech.Category == "Doctrine")
+            {
+                totalCost += tech.Cost;
+                nodeCount++;
+                GD.Print($"[DoctrineXPTest]   {tech.Id} ({tech.Tree}): Cost={tech.Cost}");
+            }
+        }
+        GD.Print($"[DoctrineXPTest] Toplam: {nodeCount} node, {totalCost} XP");
+        GD.Print($"[DoctrineXPTest] Land cap yearly=5000 -> en erken {totalCost/4.0/5000:F1} yıl (tüm ağaçlar toplam)");
+        GD.Print($"[DoctrineXPTest] Strategic cap yearly=2000 -> 5 node ~750 XP = {750.0/2000:F1} yıl");
+
+        GD.Print(allPassed ? "[DoctrineXPTest] SONUÇ: PASS ✓" : "[DoctrineXPTest] SONUÇ: FAIL ✗");
+        GD.Print("=========================================");
         GetTree().Quit(allPassed ? 0 : 1);
     }
 

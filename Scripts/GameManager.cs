@@ -257,6 +257,7 @@ public partial class GameManager : Node
         bool uiTest = false;              // M-UI: UI sistemi testi (--ui-test)
         bool politicsDepthTest = false;      // M60.2: seçim derinliği testi (münazara, koalisyon, muhalefet) (--politics-depth-test)
         bool tradeTest = false;              // M61.2: ikili ticaret testi (--trade-test)
+        bool printDoctrineModifiers = false;  // Debug: print DEU TechModifiers with/without doctrine init
         bool tradeRouteTest = false;         // M61.3: ticaret koridorları testi (--trade-route-test)
         bool tradeEconomyPanelTest = false;  // M61.5: ticaret/ekonomi paneli testi (--trade-economy-panel-test)
         bool negotiationTest = false;        // M62.1: pazarlık masası testi (--negotiation-test)
@@ -503,6 +504,8 @@ public partial class GameManager : Node
                 politicsDepthTest = true;
             else if (arg == "--trade-test")
                 tradeTest = true;
+            else if (arg == "--print-doctrine-modifiers")
+                printDoctrineModifiers = true;
             else if (arg == "--trade-route-test")
                 tradeRouteTest = true;
             else if (arg == "--trade-economy-panel-test")
@@ -1232,6 +1235,10 @@ public partial class GameManager : Node
         // M64: Savaşın İç Politikaya Etkisi & Arabuluculuk testi (--war-politics-test)
         if (warPoliticsTest)
             RunWarPoliticsTest();
+
+        // Debug: Print DEU TechModifiers with/without doctrine initialization (--print-doctrine-modifiers)
+        if (printDoctrineModifiers)
+            RunPrintDoctrineModifiersTest();
 
         // FPS ölçüm testi: 60 sn pencereli 1x — ortalama FPS, frame time, DailyTick p95 (--fps-test)
         if (fpsTest)
@@ -7207,7 +7214,7 @@ private void RunBalanceTest(string variant = "none")
     GD.Print($"[Balance] TechnologySystem.BalanceVariantFilter set to '{variant}'");
 
     // Log TechModifiers for war participants after init
-    var warCountries = new[] { "RUS", "GEO", "CHN", "NPL", "PRK", "ALB", "AGO" };
+    var warCountries = new[] { "DEU", "RUS", "GEO", "CHN", "NPL", "PRK", "ALB", "AGO" };
     foreach (var cid in warCountries)
     {
         var c = CountryDatabase.Get(cid);
@@ -18975,6 +18982,109 @@ private void RunBalanceOrgOnlyTest()
                 result.Add(c);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Debug: Print DEU TechModifiers with/without doctrine initialization (--print-doctrine-modifiers)
+    /// Shows land_attack, all_attack, all_organization, organization, land_defense breakdown by source
+    /// </summary>
+    private void RunPrintDoctrineModifiersTest()
+    {
+        GD.Print("=========================================");
+        GD.Print("  DEBUG: DOKTRİN MODIFIER KAYNAKLARI (--print-doctrine-modifiers)");
+        GD.Print("=========================================");
+
+        // Test 1: WITH doctrine initialization (normal game)
+        GD.Print("\n=== TEST 1: Normal başlatma (SkipDoctrineInitialization=FALSE) ===");
+        TechnologySystem.SkipDoctrineInitialization = false;
+        ResetForNewGame();
+        ScenarioSystem.SetActive("modern_world");
+        SetPlayerCountry("DEU");
+        // Initialize() calls RecalculateAllCountryTechModifiers() internally
+
+        var deu = CountryDatabase.Get("DEU");
+        if (deu != null && deu.TechModifiers != null)
+        {
+            GD.Print($"DEU TechModifiers (başlangıç tech'leri + binalar + örgütler):");
+            PrintRelevantModifiers(deu);
+        }
+
+        // Test 2: WITHOUT doctrine initialization (manual full research)
+        GD.Print("\n=== TEST 2: Tam doktrin araştırması simülasyonu ===");
+        TechnologySystem.SkipDoctrineInitialization = true;
+        ResetForNewGame();
+        ScenarioSystem.SetActive("modern_world");
+        SetPlayerCountry("DEU");
+        TechnologySystem.RecalculateAllCountryTechModifiers(); // Buildings + orgs only
+
+        // Manually add ALL doctrine tech effects
+        var allTechs = TechnologySystem.All;
+        foreach (var tech in allTechs.Values)
+        {
+            if (tech.Category == "Doctrine" && !string.IsNullOrEmpty(tech.Tree))
+            {
+                foreach (var kv in tech.Modifiers)
+                {
+                    // Only add the ones we're tracking
+                    if (kv.Key == "land_attack" || kv.Key == "all_attack" || kv.Key == "all_defense" ||
+                        kv.Key == "all_organization" || kv.Key == "organization" || kv.Key == "land_defense")
+                    {
+                        // Add to DEU's TechModifiers
+                        if (deu != null)
+                        {
+                            float current = deu.TechModifiers.GetValueOrDefault(kv.Key, 0f);
+                            deu.TechModifiers[kv.Key] = current + kv.Value;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (deu != null && deu.TechModifiers != null)
+        {
+            GD.Print($"DEU TechModifiers (tüm doktrin tech'leri araştırılmış):");
+            PrintRelevantModifiers(deu);
+        }
+
+        // Test 3: Cross-tree totals
+        GD.Print("\n=== TEST 3: Cross-tree doktrin toplamları (tüm ülkeler) ===");
+        var crossTree = new Dictionary<string, float>();
+        foreach (var tech in allTechs.Values)
+        {
+            if (tech.Category == "Doctrine")
+            {
+                foreach (var kv in tech.Modifiers)
+                {
+                    crossTree[kv.Key] = crossTree.GetValueOrDefault(kv.Key, 0f) + kv.Value;
+                }
+            }
+        }
+
+        foreach (var kv in crossTree.OrderBy(k => k.Key))
+        {
+            int bp = (int)Math.Round(kv.Value * 10000);
+            GD.Print($"  {kv.Key}: {kv.Value:F3} ({bp} bp) - Cap: {TechnologySystem.GetCap(kv.Key):F2}");
+        }
+
+        GD.Print("=========================================");
+        GetTree().Quit(0);
+    }
+
+    private void PrintRelevantModifiers(CountryData c)
+    {
+        var keys = new[] { "land_attack", "land_defense", "all_attack", "all_defense", "all_organization", "organization", "naval_organization", "naval_attack", "air_attack", "strategic_attack", "air_superiority", "cyber_attack" };
+        var list = new List<string>();
+        foreach (var k in keys)
+        {
+            if (c.TechModifiers.TryGetValue(k, out float v))
+            {
+                int bp = (int)Math.Round(v * 10000);
+                float cap = TechnologySystem.GetCap(k);
+                string capStr = cap < 1.0f ? $" (cap {cap:F2})" : "";
+                list.Add($"{k}={v:F3}{capStr}");
+            }
+        }
+        GD.Print($"  {string.Join(", ", list)}");
     }
 }
 

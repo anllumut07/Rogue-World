@@ -213,11 +213,25 @@ public static class WarSystem
         };
 
         // M65.2a: Test mode - add extra divisions for longer combat measurement
+        // For doctrine combat test, balance both sides to have meaningful combat
         if (_disableCapitulationForTest)
         {
-            war.EnemyDivisions = Math.Max(war.EnemyDivisions, 100);
+            // Boost both attacker and defender divisions for fair test
+            int minDivs = 50;
+            war.EnemyDivisions = Math.Max(war.EnemyDivisions, minDivs);
             war.EnemyOrgPool = war.EnemyDivisions * EnemyDivisionOrg;
-            GD.Print($"[WarSystem] Test mode: enemy divisions boosted to {war.EnemyDivisions}");
+
+            // Also boost player's deployed divisions if they have fewer
+            int playerDeployed = ArmySystem.DeployedDivisions;
+            if (playerDeployed < minDivs)
+            {
+                // Add temporary divisions for test (will be cleaned up)
+                // We can't easily add divisions, so just ensure enemy isn't overwhelmingly stronger
+                war.EnemyDivisions = Math.Min(war.EnemyDivisions, Math.Max(minDivs, playerDeployed * 2));
+                war.EnemyOrgPool = war.EnemyDivisions * EnemyDivisionOrg;
+            }
+
+            GD.Print($"[WarSystem] Test mode: enemy divisions set to {war.EnemyDivisions} (player deployed: {playerDeployed})");
         }
 
         _wars.Add(war);
@@ -502,17 +516,25 @@ public static class WarSystem
         attP *= terrainAttMod;
         defP *= terrainDefMod;
 
-        // M31.1 + M65.2a: Teknoloji modifikatörleri — her taraf kendi ülkesinin modifier'larını kullanır
+        // M31.1 + M65.2a: Teknoloji modifikatörleri — her TARAF (saldırgan/savunan) kendi ülkesinin modifier'larını kullanır
         // land_attack / land_defense (mevcut)
         // all_attack / all_defense / all_organization / organization (yeni doktrin tech'leri)
         // M65.2a: Runtime cap/clamp - cap değerleri MILITARY_RESEARCH_REFERENCE.md ile aynı
-        float attLandAtkMod = 1f + TechnologySystem.GetCountryModifier(attackerCountry, "land_attack");
-        float defLandDefMod = 1f + TechnologySystem.GetCountryModifier(defenderCountry, "land_defense");
+
+        // Saldırgan ülkesinin modifikatörleri
+        float attLandAtkRaw = TechnologySystem.GetCountryModifier(attackerCountry, "land_attack");
+        float attLandDefRaw = TechnologySystem.GetCountryModifier(attackerCountry, "land_defense");
         float attAllAtkRaw = TechnologySystem.GetCountryModifier(attackerCountry, "all_attack");
-        float defAllDefRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_defense");
+        float attAllDefRaw = TechnologySystem.GetCountryModifier(attackerCountry, "all_defense");
         float attAllOrgRaw = TechnologySystem.GetCountryModifier(attackerCountry, "all_organization");
-        float defAllOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_organization");
         float attOrgRaw = TechnologySystem.GetCountryModifier(attackerCountry, "organization");
+
+        // Savunan ülkesinin modifikatörleri
+        float defLandAtkRaw = TechnologySystem.GetCountryModifier(defenderCountry, "land_attack");
+        float defLandDefRaw = TechnologySystem.GetCountryModifier(defenderCountry, "land_defense");
+        float defAllAtkRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_attack");
+        float defAllDefRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_defense");
+        float defAllOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_organization");
         float defOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "organization");
 
         // M65.2a: Track doctrine key reads that are != 1.0
@@ -527,26 +549,73 @@ public static class WarSystem
         float allOrgCap = TechnologySystem.GetCap("all_organization");
         float orgCap = TechnologySystem.GetCap("organization");
 
+        // Saldırgan modifikatörleri (cap uygulanmış)
+        float attLandAtkMod = 1f + Math.Min(attLandAtkRaw, TechnologySystem.GetCap("land_attack"));
+        float attLandDefMod = 1f + Math.Min(attLandDefRaw, TechnologySystem.GetCap("land_defense"));
         float attAllAtkMod = 1f + Math.Min(attAllAtkRaw, allAtkCap);
-        float defAllDefMod = 1f + Math.Min(defAllDefRaw, allDefCap);
+        float attAllDefMod = 1f + Math.Min(attAllDefRaw, allDefCap);
         float attAllOrgMod = 1f + Math.Min(attAllOrgRaw, allOrgCap);
-        float defAllOrgMod = 1f + Math.Min(defAllOrgRaw, allOrgCap);
         float attOrgMod = 1f + Math.Min(attOrgRaw, orgCap);
+
+        // Savunan modifikatörleri (cap uygulanmış)
+        float defLandAtkMod = 1f + Math.Min(defLandAtkRaw, TechnologySystem.GetCap("land_attack"));
+        float defLandDefMod = 1f + Math.Min(defLandDefRaw, TechnologySystem.GetCap("land_defense"));
+        float defAllAtkMod = 1f + Math.Min(defAllAtkRaw, allAtkCap);
+        float defAllDefMod = 1f + Math.Min(defAllDefRaw, allDefCap);
+        float defAllOrgMod = 1f + Math.Min(defAllOrgRaw, allOrgCap);
         float defOrgMod = 1f + Math.Min(defOrgRaw, orgCap);
 
-        attP *= attLandAtkMod * attAllAtkMod;
-        defP *= defLandDefMod * defAllDefMod;
-
-        // M37.3: Uluslararası örgüt askeri verimlilik çarpanı (her taraf kendi ülkesine)
-        float attMilMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
-        float defMilMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
-        attP *= attMilMult;
-        defP *= defMilMult;
-
-        // --- Düşman gücü (AI tarafı — CountryAI modeli) ---
+        // Düşman gücü temel değerleri (AI tarafı — CountryAI modeli)
         float enemyOrgFrac = war.EnemyDivisions > 0 ? Mathf.Clamp(war.EnemyOrgPool / (war.EnemyDivisions * EnemyDivisionOrg), 0f, 1f) : 0f;
         float attE = war.EnemyDivisions * EnemyAttackPerDivision * enemyOrgFrac;
         float defE = war.EnemyDivisions * EnemyDefensePerDivision;
+
+        // Güçleri ülke sahipliğine göre uygula:
+        // - Oyuncu saldıranysa: attP/defP = oyuncu gücü, attE/defE = düşman gücü
+        // - Oyuncu savunanysa: defP/attP = oyuncu gücü, attE/defE = düşman gücü
+        if (playerIsAttacker)
+        {
+            // Oyuncu = Saldırgan
+            attP *= attLandAtkMod * attAllAtkMod;      // Oyuncu saldırı gücü -> saldırgan modifikatörleri
+            defP *= attLandDefMod * attAllDefMod;      // Oyuncu savunma gücü -> saldırgan modifikatörleri
+            // Düşman = Savunan
+            attE *= defLandAtkMod * defAllAtkMod;      // Düşman saldırı gücü -> savunan modifikatörleri
+            defE *= defLandDefMod * defAllDefMod;      // Düşman savunma gücü -> savunan modifikatörleri
+
+            // Örgüt verimliliği
+            attP *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+            defP *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+            attE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+            defE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+        }
+        else if (playerIsDefender)
+        {
+            // Oyuncu = Savunan
+            defP *= defLandDefMod * defAllDefMod;      // Oyuncu savunma gücü -> savunan modifikatörleri
+            attP *= defLandAtkMod * defAllAtkMod;      // Oyuncu saldırı gücü -> savunan modifikatörleri
+            // Düşman = Saldırgan
+            attE *= attLandAtkMod * attAllAtkMod;      // Düşman saldırı gücü -> saldırgan modifikatörleri
+            defE *= attLandDefMod * attAllDefMod;      // Düşman savunma gücü -> saldırgan modifikatörleri
+
+            // Örgüt verimliliği
+            defP *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+            attP *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+            attE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+            defE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+        }
+        else
+        {
+            // AI vs AI — basit çarpım (her iki taraf kendi modifikatörlerini alsın)
+            attP *= attLandAtkMod * attAllAtkMod;
+            defP *= attLandDefMod * attAllDefMod;
+            attE *= defLandAtkMod * defAllAtkMod;
+            defE *= defLandDefMod * defAllDefMod;
+
+            attP *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+            defP *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(attackerId);
+            attE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+            defE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
+        }
 
         // --- Şiddet: duruşa göre ---
         float intensity;

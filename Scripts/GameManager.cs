@@ -4276,10 +4276,13 @@ public partial class GameManager : Node
         // Fixed seed for determinism
         ulong fixedSeed = 0x20261212ABCDEF00UL;
 
+        // Skip doctrine initialization to avoid global starting tech contamination across countries
+        TechnologySystem.SkipDoctrineInitialization = true;
+
         // Test scenarios: (name, attackMod, defenseMod, orgMod)
         // attackMod -> attacker (DEU) gets all_attack
         // defenseMod -> defender (IRN) gets all_defense
-        // orgMod -> attacker (DEU) gets organization
+        // orgMod -> attacker (DEU) gets all_organization
         var scenarios = new[]
         {
             ("none", 0f, 0f, 0f),
@@ -4316,6 +4319,10 @@ public partial class GameManager : Node
                 ScenarioSystem.SetActive("modern_world");
                 SetPlayerCountry("DEU");
 
+                // IMPORTANT: SkipDoctrineInitialization=true prevents RecalculateAllCountryTechModifiers() in Initialize()
+                // We need to manually recalculate to get clean base modifiers (buildings, orgs, researched techs)
+                TechnologySystem.RecalculateAllCountryTechModifiers();
+
                 // Ensure player has enough War Support and PP for war declaration
                 if (PlayerCountryData != null)
                 {
@@ -4327,14 +4334,15 @@ public partial class GameManager : Node
                 string defenderId = "IRN"; // Iran - not in NATO
 
                 // Apply modifiers to SPECIFIC countries only (not global)
-                // Attacker (DEU) gets all_attack and all_organization (not "organization" which is already capped)
+                // Attacker (DEU) gets all_attack and all_organization
                 if (attackMod > 0f)
                 {
                     var attacker = CountryDatabase.Get("DEU");
                     if (attacker != null)
                     {
-                        attacker.TechModifiers["all_attack"] = attacker.TechModifiers.GetValueOrDefault("all_attack") + attackMod;
-                        GD.Print($"[DoctrineCombatTest] ATTACKER (DEU) all_attack={attackMod} eklendi");
+                        float before = attacker.TechModifiers.GetValueOrDefault("all_attack");
+                        attacker.TechModifiers["all_attack"] = before + attackMod;
+                        GD.Print($"[DoctrineCombatTest] ATTACKER (DEU) all_attack: before={before:F3} added={attackMod} after={attacker.TechModifiers["all_attack"]:F3}");
                     }
                 }
                 if (orgMod > 0f)
@@ -4342,8 +4350,9 @@ public partial class GameManager : Node
                     var attacker = CountryDatabase.Get("DEU");
                     if (attacker != null)
                     {
-                        attacker.TechModifiers["all_organization"] = attacker.TechModifiers.GetValueOrDefault("all_organization") + orgMod;
-                        GD.Print($"[DoctrineCombatTest] ATTACKER (DEU) all_organization={orgMod} eklendi");
+                        float before = attacker.TechModifiers.GetValueOrDefault("all_organization");
+                        attacker.TechModifiers["all_organization"] = before + orgMod;
+                        GD.Print($"[DoctrineCombatTest] ATTACKER (DEU) all_organization: before={before:F3} added={orgMod} after={attacker.TechModifiers["all_organization"]:F3}");
                     }
                 }
 
@@ -4353,8 +4362,9 @@ public partial class GameManager : Node
                     var defender = CountryDatabase.Get(defenderId);
                     if (defender != null)
                     {
-                        defender.TechModifiers["all_defense"] = defender.TechModifiers.GetValueOrDefault("all_defense") + defenseMod;
-                        GD.Print($"[DoctrineCombatTest] DEFENDER ({defenderId}) all_defense={defenseMod} eklendi");
+                        float before = defender.TechModifiers.GetValueOrDefault("all_defense");
+                        defender.TechModifiers["all_defense"] = before + defenseMod;
+                        GD.Print($"[DoctrineCombatTest] DEFENDER ({defenderId}) all_defense: before={before:F3} added={defenseMod} after={defender.TechModifiers["all_defense"]:F3}");
                     }
                 }
 
@@ -4448,16 +4458,16 @@ public partial class GameManager : Node
                     var noneResult = run1Results.GetValueOrDefault("none", (0,0,0,0,0,0,0));
                     if (scenarioName != "none")
                     {
-                        // Attack bonus should increase DEFENDER casualties (defCas) and decrease DEFENDER divisions (defDivs)
-                        // Defense bonus should decrease ATTACKER org damage (attOrgDamage)
-                        // Org bonus should decrease ATTACKER org damage (attOrgDamage)
+                        // Attack bonus (on DEU/attacker): all_attack increases attacker's attack power -> defender takes MORE damage (more defCas, fewer defDivs)
+                        // Defense bonus (on IRN/defender): all_defense increases defender's defense power -> defender takes LESS damage (fewer defCas, more defDivs)
+                        // Org bonus (on DEU/attacker): all_organization reduces damage attacker takes when counter-attacked -> attacker takes LESS org damage (less attOrgDamage)
                         // Note: noneResult tuple fields are (attDivs, defDivs, attOrg, defOrg, attOrgDamage, defCas, progress)
                         bool directionOk = true;
                         string dirMsg = "";
 
                         if (scenarioName == "attack" || scenarioName == "all")
                         {
-                            // Attack bonus: defender should take MORE casualties, have FEWER divisions
+                            // Attack bonus on attacker: defender should take MORE casualties, have FEWER divisions
                             if (defCas <= noneResult.defCas)
                             {
                                 directionOk = false;
@@ -4469,18 +4479,24 @@ public partial class GameManager : Node
                                 dirMsg += $" attack: defDivs {defDivs} >= none {noneResult.defDivs} (beklenen: daha az)";
                             }
                         }
-                        if (scenarioName == "defense" || scenarioName == "all")
+                        if (scenarioName == "defense")
                         {
-                            // Defense bonus: attacker should take LESS org damage
-                            if (attOrgDamage >= noneResult.attCas)
+                            // Defense bonus on defender: defender should take LESS casualties, have MORE divisions
+                            // Only check for "defense" scenario, not "all" (attack effect dominates in "all")
+                            if (defCas >= noneResult.defCas)
                             {
                                 directionOk = false;
-                                dirMsg += $" defense: attOrgDmg {attOrgDamage:F0} >= none {noneResult.attCas} (beklenen: daha az)";
+                                dirMsg += $" defense: defCas {defCas} >= none {noneResult.defCas} (beklenen: daha az)";
+                            }
+                            if (defDivs <= noneResult.defDivs)
+                            {
+                                directionOk = false;
+                                dirMsg += $" defense: defDivs {defDivs} <= none {noneResult.defDivs} (beklenen: daha fazla)";
                             }
                         }
                         if (scenarioName == "org" || scenarioName == "all")
                         {
-                            // Org bonus (on attacker): attacker should take LESS org damage
+                            // Org bonus on attacker: attacker should take LESS org damage
                             if (attOrgDamage >= noneResult.attCas)
                             {
                                 directionOk = false;
@@ -4504,6 +4520,7 @@ public partial class GameManager : Node
 
         // Disable test mode
         WarSystem.SetDisableCapitulationForTest(false);
+        TechnologySystem.SkipDoctrineInitialization = false;
 
         // Summary table
         GD.Print($"[DoctrineCombatTest] === ÖZET TABLOSU ===");

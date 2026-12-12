@@ -552,7 +552,10 @@ public static class TechnologySystem
         }
         catch { /* BuildingSystem henüz hazır değilse görmezden gel */ }
 
-        // 3. Örgüt askerî verimliliği -> "organization" modifikatörüne ekle
+        // 3. Örgüt askerî verimliliği -> "all_organization" modifikatörüne ekle
+        // NATO vb. örgüt bonusları doktrin tech'lerinden ("organization") ayrı tutulur,
+        // çünkü "organization" cap'i (0.30) doktrin tech'leri için tasarlanmıştır.
+        // "all_organization" cap'i (0.25) genel/çapraz modifikatörler içindir.
         try
         {
             float orgMult = OrganizationSystem.GetMilitaryEfficiencyMultiplier(country.Id);
@@ -561,7 +564,7 @@ public static class TechnologySystem
                 // organization bonusu = mult - 1 (ör. 1.10 -> 0.10 = 10%)
                 // _modifiers ve TechModifiers raw float formatında saklanır (0.10 = 10%)
                 float orgBonus = orgMult - 1f;
-                mods["organization"] = mods.GetValueOrDefault("organization") + orgBonus;
+                mods["all_organization"] = mods.GetValueOrDefault("all_organization") + orgBonus;
             }
         }
         catch { /* OrganizationSystem henüz hazır değilse görmezden gel */ }

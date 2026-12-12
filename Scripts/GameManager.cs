@@ -214,11 +214,7 @@ public partial class GameManager : Node
         bool soakTest = false;              // M33: uzun koşu ve kararlılık testi (--soak-test)
         bool memorySoakTest = false;
         bool balanceTest = false;           // M34.1: denge testi — savaş dağılımı + AI saldırı oranı (--balance-test)
-        bool balanceDoctrineTest = false;     // M65.2a: denge testi doktrin tech VERMEDEN (--balance-doctrine-test)
-        bool balanceNoBuildingsTest = false;  // M65.2a: denge testi bina katkısı KAPALI (--balance-no-buildings-test)
-        bool balanceAttackOnlyTest = false;   // M65.2a: sadece attack bonusları (--balance-attack-only-test)
-        bool balanceDefenseOnlyTest = false;  // M65.2a: sadece defense bonusları (--balance-defense-only-test)
-        bool balanceOrgOnlyTest = false;      // M65.2a: sadece organization bonusları (--balance-org-only-test)
+        string balanceVariant = "none";     // M65.2a: denge testi varyantı (--balance-test --variant=none|attack|defense|org|all|nobuildings)
         bool victoryTest = false;           // M41.2: zafer koşulları değerlendirme testi (--victory-test)
         bool scoreTest = false;             // M41.3: ulusal skor + sıralama testi (--score-test)
         bool gameOverTest = false;          // M41.4: oyun sonu paneli testi (--gameover-test)
@@ -412,16 +408,8 @@ public partial class GameManager : Node
                 memorySoakTest = true;
             else if (arg == "--balance-test")
                 balanceTest = true;
-            else if (arg == "--balance-doctrine-test")
-                balanceDoctrineTest = true;
-            else if (arg == "--balance-no-buildings-test")
-                balanceNoBuildingsTest = true;
-            else if (arg == "--balance-attack-only-test")
-                balanceAttackOnlyTest = true;
-            else if (arg == "--balance-defense-only-test")
-                balanceDefenseOnlyTest = true;
-            else if (arg == "--balance-org-only-test")
-                balanceOrgOnlyTest = true;
+            else if (arg.StartsWith("--variant="))
+                balanceVariant = arg.Substring(10).ToLowerInvariant();
             else if (arg == "--victory-test")
                 victoryTest = true;
             else if (arg == "--score-test")
@@ -624,9 +612,9 @@ public partial class GameManager : Node
             DeterministicRNG.InitializeForNewGame(rngSeed);
 
         // Test ülkesini seç (diğer sistemler Initialize içinde çağrılır)
-        // BalanceDoctrineTest needs TechnologySystem initialized WITHOUT doctrine techs,
+        // Balance test with --variant=doctrine needs TechnologySystem initialized WITHOUT doctrine techs,
         // so skip SetPlayerCountry here — the test will call it after setting the flag.
-        if (!string.IsNullOrEmpty(testCountry) && !balanceDoctrineTest)
+        if (!string.IsNullOrEmpty(testCountry) && !(balanceTest && balanceVariant == "doctrine"))
             SetPlayerCountry(testCountry);
 
         // M-Flags: bayrak raporu — PNG bulunan / yedek kullanan ülkeler (bir kez)
@@ -1047,29 +1035,10 @@ public partial class GameManager : Node
         GD.Print($"[DEBUG] memorySoakTest={memorySoakTest}");
         if (memorySoakTest)
             RunMemorySoakTest();
-        // M34.1: Denge testi — savaş dağılımı ve AI saldırı oranı (%5-%30).
+        // M34.1 + M65.2a: Denge testi — savaş dağılımı ve AI saldırı oranı (%5-%30).
+        // Varyantlar: none|attack|defense|org|all|nobuildings (--balance-test --variant=...)
         if (balanceTest)
-            RunBalanceTest();
-
-        // M65.2a: Denge testi doktrin tech VERMEDEN — harness testi
-        if (balanceDoctrineTest)
-            RunBalanceDoctrineTest();
-
-        // M65.2a: Denge testi bina katkısı KAPALI
-        if (balanceNoBuildingsTest)
-            RunBalanceNoBuildingsTest();
-
-        // M65.2a: Sadece attack bonusları
-        if (balanceAttackOnlyTest)
-            RunBalanceAttackOnlyTest();
-
-        // M65.2a: Sadece defense bonusları
-        if (balanceDefenseOnlyTest)
-            RunBalanceDefenseOnlyTest();
-
-        // M65.2a: Sadece organization bonusları
-        if (balanceOrgOnlyTest)
-            RunBalanceOrgOnlyTest();
+            RunBalanceTest(balanceVariant);
 
         // M41.2: Zafer koşulları testi — koşul seti yüklenir, ilerleme ve bildirim doğrulanır.
         if (victoryTest)
@@ -6714,13 +6683,14 @@ public partial class GameManager : Node
         // _Process halletmek için _Ready'den dön - _Process state machine'i çalıştıracak
     }
 
-// M34.1: --balance-test — savaş sonuçlarının dağılımı ve AI saldırı oranı denge kontrolü.
+// M34.1 + M65.2a: --balance-test — savaş sonuçlarının dağılımı ve AI saldırı oranı denge kontrolü.
+// Varyantlar: none|attack|defense|org|all|nobuildings|doctrine (--balance-test --variant=...)
 // Akış: sabit tohum → 300 oyun günü → savaş dağılımı (sayı, kazanan/yenilen) +
 // AI saldırı oranı (%5-%30) ölçülür → save/load A==B kontrol noktası → Quit(0/1).
-private void RunBalanceTest()
+private void RunBalanceTest(string variant = "none")
 {
     GD.Print("=========================================");
-    GD.Print("  M34.1: DENGE TESTİ (--balance-test)");
+    GD.Print($"  M34.1/M65.2a: DENGE TESTİ (--balance-test --variant={variant})");
     GD.Print("  Savaş dağılımı + AI saldırı oranı (%5-%30)");
     GD.Print("=========================================");
 
@@ -6731,7 +6701,7 @@ private void RunBalanceTest()
     SaveSystem.DeleteTestFile();
 
     if (!HasPlayer) SetPlayerCountry("DEU");
-    GD.Print($"[Balance] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}");
+    GD.Print($"[Balance] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}, Varyant={variant}");
 
     const int Days = 300; // 10 oyun yılı (her ay ~30 gün)
     var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -6754,8 +6724,66 @@ private void RunBalanceTest()
     int detailedAiCountryCount = detailedAiCountries.Count;
     GD.Print($"[Balance] Initial AI countries: {initialAiCountryCount} (detailed: {detailedAiCountryCount})");
 
+    // Apply variant-specific setup
+    List<BuildingSystem.Building> originalBuildings = null;
+    bool skipDoctrineInit = false;
+
+    switch (variant.ToLowerInvariant())
+    {
+        case "attack":
+            // Only allow attack modifiers through
+            TechnologySystem.RegisterEffect("land_attack");
+            TechnologySystem.RegisterEffect("all_attack");
+            TechnologySystem.RegisterEffect("air_attack");
+            TechnologySystem.RegisterEffect("naval_attack");
+            TechnologySystem.RegisterEffect("strategic_attack");
+            // Do NOT register defense/org modifiers
+            break;
+        case "defense":
+            // Only allow defense modifiers through
+            TechnologySystem.RegisterEffect("land_defense");
+            TechnologySystem.RegisterEffect("all_defense");
+            TechnologySystem.RegisterEffect("air_defense");
+            TechnologySystem.RegisterEffect("naval_defense");
+            // Do NOT register attack/org modifiers
+            break;
+        case "org":
+            // Only allow organization modifiers through
+            TechnologySystem.RegisterEffect("organization");
+            TechnologySystem.RegisterEffect("all_organization");
+            // Do NOT register attack/defense modifiers
+            break;
+        case "nobuildings":
+            // Disable building contributions
+            originalBuildings = BuildingSystem.GetAllBuildingsForTest();
+            BuildingSystem.ClearAllBuildingsForTest();
+            break;
+        case "doctrine":
+            // Skip doctrine initialization (no doctrine techs loaded)
+            skipDoctrineInit = true;
+            TechnologySystem.SkipDoctrineInitialization = true;
+            break;
+        case "all":
+        case "none":
+        default:
+            // Full test - all modifiers enabled, buildings active
+            break;
+    }
+
     AdvanceDaysForTest(Days);
     int elapsedDays = TotalDays - startDay;
+
+    // Restore buildings if nobuildings variant
+    if (variant.ToLowerInvariant() == "nobuildings" && originalBuildings != null)
+    {
+        BuildingSystem.RestoreBuildingsForTest(originalBuildings);
+    }
+
+    // Reset doctrine skip flag
+    if (skipDoctrineInit)
+    {
+        TechnologySystem.SkipDoctrineInitialization = false;
+    }
 
     // --- Savaş dağılımı analizi (tüm savaşlar: bitmiş + aktif) ---
     var allWars = WarSystem.Wars.ToList();

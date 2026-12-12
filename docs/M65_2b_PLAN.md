@@ -80,7 +80,9 @@ public class TechnologySave
 
 ---
 
-## 4. XP'nin Doktrin Tech'ine Bağlanması: İki Seçenek
+## 4. XP'nin Doktrin Tech'ine Bağlanması: İki Seçenek (KARAR SİZİN)
+
+⚠️ **ÖNEMLİ**: Daha önceki karar "doktrin araştırması normal slotları paylaşır" (Seçenek A yönünde) idi. Bu, Seçenek B (sadece XP, slot yok) ile **çelişiyor**. Slot kararı kullanıcıda — aşağıya 3'er satır artı/eksi ile her iki seçeneği koydum, tavsiyemi verdim, seçimi size bırakıyorum.
 
 ### Seçenek A: **Araştırma Slotu + XP Maliyeti** (HoI4 Spirit/Doctrine Sistemi)
 - Normal tech'ler gibi bir **araştırma slotu** harcanır.
@@ -89,9 +91,9 @@ public class TechnologySave
 
 | Artıları | Eksileri |
 |----------|----------|
-| Slot yönetimi stratejik derinlik katar (hangi ağaca slot ayır?) | UI karmaşıklığı: XP barı + slot göstergesi gerekir |
-| Oyuncu "XP birikiyor, şimdi slot boş, hemen araştır" hissini alır | AI için slot+XP koordinasyonu zordur |
-| Gerçekçidir: doktrin geliştirme hem zaman (slot) hem deneyim (XP) ister | Yeni UI bileşeni (XP progress bar per tree) gerekir |
+| + Slot yönetimi stratejik derinlik katar (hangi ağaca slot ayır?) | - UI karmaşıklığı: XP barı + slot göstergesi gerekir |
+| + Oyuncu "XP birikiyor, şimdi slot boş, hemen araştır" hissini alır | - AI için slot+XP koordinasyonu zordur |
+| + Gerçekçidir: doktrin geliştirme hem zaman (slot) hem deneyim (XP) ister | - Yeni UI bileşeni (XP progress bar per tree) gerekir |
 
 ### Seçenek B: **Sadece XP Maliyeti** (Slot Gerektirmez)
 - Doktrin tech'leri **normal araştırma kuyruğuna girmez**.
@@ -100,19 +102,11 @@ public class TechnologySave
 
 | Artıları | Eksileri |
 |----------|----------|
-| UI çok daha basit: Tek panelde "XP: 1240/500 → Araştır" butonu | Slot stratejisi kalkar (daha az derinlik) |
-| AI basit: "XP yeterli mi? → Aç" mantığı yeterli | "Bedava slot" hissi verebilir (dengelenmeli: XP kazanımları zordur) |
-| Mevcut TechPanel'e minimal müdahale (yan sekme) | Savaşta XP kazanırken slot boş kalabilir → verimlilik artışı |
+| + UI çok daha basit: Tek panelde "XP: 1240/500 → Araştır" butonu | - Slot stratejisi kalkar (daha az derinlik) |
+| + AI basit: "XP yeterli mi? → Aç" mantığı yeterli | - "Bedava slot" hissi verebilir (dengelenmeli: XP kazanımları zordur) |
+| + Mevcut TechPanel'e minimal müdahale (yan sekme) | - Savaşta XP kazanırken slot boş kalabilir → verimlilik artışı |
 
----
-
-## 5. Tavsiye: **Seçenek B (Sadece XP Maliyeti)** + Hafif Slot Kısıtı
-
-**Neden:**
-1. **UI Müdahalesi Minimum**: Mevcut `ResearchPanel.cs`'e yan sekme eklenir (Land/Naval/Air/Strategic butonları). Slot göstergesi, kuyruk listesi gerekmez.
-2. **AI Basit**: `CountryAI.CompleteResearch()` yerine `TechnologySystem.UnlockDoctrine(tree, countryId)` çağrısı yeterli.
-3. **Denge**: XP kazanımları zaten sınırlı (savaş/tatbikat cap'li). Slot "bedava" kalır ama normal tech'ler için yeterince değerli.
-4. **Mevcut Kodla Uyum**: `TechnologySystem` zaten `Modifiers` dictionary'si tutuyor; doktrin tech'leri de aynı `Modifiers` yapısını kullanıyor (M65.2a). Sadece "araştırılmış" listeye eklenmez, `DoctrineResearched` ayrı bir set'te tutulur.
+**Tavsiye**: **Seçenek A** (Slot + XP) — Önceki "slot paylaşır" kararıyla tutarlı, stratejik derinlik katar, HoI4 spirit/doctrine sistemine yakın. Seçenek B sadece UI basitliği kazandırır ama slot kararını kullanıcıya bırakmak için Seçenek A daha sağlıklı.
 
 ### Uygulama Detayları (Seçenek B)
 
@@ -228,14 +222,42 @@ if (TechnologySystem.GetDoctrineXP(countryId, "Land") >= 200) {
 
 ## 9. Karar Bekleyen Noktalar (Sizin Onayınız)
 
-1. **Seçenek A mı B mi?** (Yukarıda Seçenek B tavsiye edildi)
-2. **XP Maliyeti Ölçeği**: Tech JSON'daki `Cost` değerleri bp (10000=100%) mi kalacak, yoksa doğrudan XP (160=160 XP) mı? → **Öneri: XP** (daha okunur, bp dönüşümü yok).
+1. **Seçenek A mı B mi?** (Yukarıda Seçenek A tavsiye edildi — önceki "slot paylaşır" kararıyla tutarlı)
+2. **XP Maliyeti Ölçeği**: Tech JSON'daki `Cost` değerleri bp (10000=100%) mi kalacak, yoksa doğrudan XP (160=160 XP) mı? → **Öneri: XP** (daha okunur, bp dönüşümü yok). **Etki**: 5 reuse tech (diğer senaryolarda da kullanılan tech'ler) varsa onlar da XP maliyeti cinsinden okunur — **diğer senaryoları etkilemez** çünkü doktrin tech'leri scenario-specific (modern_world/historical_1936 ayrı technologies.json). Sadece aktif senaryonun doktrin tech'leri XP maliyetine çevrilir.
 3. **Cap Değerleri**: Yukarıdaki tablo onay mı? (Land 5000/yıl, Air/Naval 3000/yıl, Strategic 2000/yıl)
 4. **Prereq Zinciri**: Mevcut tech prereq'leri (ör. `air_doctrine_networked_air` → `air_doctrine_air_superiority`) **korunur mu?** → **EVET** (ağaç içi sıralama).
 
 ---
 
-## 10. Milestone Breakdown
+## 10. 20 Node Toplam XP Maliyeti ve En Erken Açılma Süresi
+
+Varsayım: Her ağaçta ~5 doktrin tech (Land/Naval/Air/Strategic = 20 tech toplam). Ortalama Cost ≈ 300 XP/tech (bp yerine XP cinsinden).
+
+| Ağaç | Tech Sayısı | Ort. Cost | Toplam XP | Yıllık Cap | En Erken Yıl |
+|------|-------------|-----------|-----------|------------|--------------|
+| Land | 5 | 300 XP | 1500 XP | 5000 XP/yıl | 1. yıl (cap çok üstünde) |
+| Air | 5 | 300 XP | 1500 XP | 3000 XP/yıl | 1. yıl |
+| Naval | 5 | 300 XP | 1500 XP | 3000 XP/yıl | 1. yıl |
+| Strategic | 5 | 300 XP | 1500 XP | 2000 XP/yıl | 1. yıl |
+
+**Toplam**: 20 tech × 300 XP = **6000 XP**. En dar cap Strategic (2000/yıl) → **tüm ağaç en erken 3-4 yıl içinde** açılabilir (savaş + tatbikat XL). Barışçıl ülke için tatbikat only: Land 1000/yıl → 1.5 yıl, Strategic 2000/yıl → 1 yıl. Prereq zinciri (sıralı) → +1-2 yıl gecikme. **Gerçekçi: 4-6 yıl tam ağaç**.
+
+---
+
+## 11. Açık Karar: CountryAI Savaş Kararı Tech Modifier Kullanmıyor
+
+**Mevcut durum**: `CountryAI.DailyTick` → `MaybeDeclareWar` → `Divisions + TotalFactories/3` gücü hesaplar. **Tech modifier'lar (all_attack, all_defense, organization, air_superiority...) kullanmıyor.**
+
+| Seçenek | Açıklama | Risk |
+|---------|----------|------|
+| **Kullanma (Mevcut)** | AI saldırma kararı saf fabrika/bölük sayısına dayanır. | DENGESİZ: Techリードli ülke saldırmaz, gerideki ülke saldırır. |
+| **Kullan (Öneri: HAYIR şimdilik)** | `TechModifiers["all_attack"]` ve `["organization"]` güce çarpılsın. | **Yüksek balance riski**: AI agresifleşir/kaçar, testlerde %5-30 hedefi bozulur. M65.2b sonrası **ayrı milestone** olarak test edilmeli. |
+
+**Karar**: **Şimdilik KULLANMA**. M65.2b sadece XP sistemi; AI savaş gücü hesap değişimi ayrı milestone (M65.3+) olsun. Şimdi uygulama **YOK**.
+
+---
+
+## 12. Milestone Breakdown
 
 | Alt Görev | Tahmini Süre | Bağımlılık |
 |-----------|-------------|------------|
@@ -252,7 +274,7 @@ if (TechnologySystem.GetDoctrineXP(countryId, "Land") >= 200) {
 
 ---
 
-## 11. Not: IsEffectImplemented ve AI Tech Seçimi
+## 13. Not: IsEffectImplemented ve AI Tech Seçimi
 
 M65.2a'da eklenen `TechnologySystem.IsEffectImplemented(key)` şu an **sadece kayıtlıyor**, tüketici yok.
 - **M65.2b'de**: AI tech seçiminde `IsEffectImplemented(tech.Modifiers.Keys)` kontrolü eklenmeli. Eğer bir tech'in **hiçbir modifier'ı** implement edilmemişse (UI'da "(henüz etkisiz)" çıkıyorsa), AI o tech'i **araştırmamalı**.
@@ -261,5 +283,6 @@ M65.2a'da eklenen `TechnologySystem.IsEffectImplemented(key)` şu an **sadece ka
 ---
 
 **Hazırlayan**: M65.2a doğrulama turu sonrası  
-**Tarih**: 2026-12-11  
-**Durum**: Plan aşaması — kod yazılmadı, onay bekleniyor.
+**Tarih**: 2026-12-12 (güncellendi)  
+**Durum**: Plan aşaması — kod yazılmadı, onay bekleniyor.  
+**Commit**: `docs: M65.2b plan corrections`

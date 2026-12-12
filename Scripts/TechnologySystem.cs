@@ -307,13 +307,13 @@ public static class TechnologySystem
             // Organization caps (per tree)
             ["organization"] = 3000,
             ["naval_organization"] = 3000,
-            ["all_organization"] = 2500,
+            ["all_organization"] = 4000,  // M65.2b-1: 2500→4000
             // Attack caps
             ["land_attack"] = 5000,
             ["naval_attack"] = 5000,
             ["air_attack"] = 5000,
             ["strategic_attack"] = 3000,
-            ["all_attack"] = 2500,
+            ["all_attack"] = 5000,  // M65.2b-1: 2500→5000
             // Defense caps
             ["land_defense"] = 5000,
             ["naval_defense"] = 5000,
@@ -367,13 +367,13 @@ public static class TechnologySystem
             // Organization caps (per tree + cross-tree)
             ["organization"] = 3000,
             ["naval_organization"] = 3000,
-            ["all_organization"] = 2500,
+            ["all_organization"] = 4000,  // M65.2b-1: 2500→4000
             // Attack caps
             ["land_attack"] = 5000,
             ["naval_attack"] = 5000,
             ["air_attack"] = 5000,
             ["strategic_attack"] = 3000,
-            ["all_attack"] = 2500,
+            ["all_attack"] = 5000,  // M65.2b-1: 2500→5000
             // Defense caps
             ["land_defense"] = 5000,
             ["naval_defense"] = 5000,
@@ -728,13 +728,13 @@ public static class TechnologySystem
             // Organization caps
             ["organization"] = 0.30f,        // 3000 bp
             ["naval_organization"] = 0.30f,  // 3000 bp
-            ["all_organization"] = 0.25f,    // 2500 bp
+            ["all_organization"] = 0.40f,    // 4000 bp (M65.2b-1: 0.25→0.40 cap raise for cross-tree headroom)
             // Attack caps
             ["land_attack"] = 0.50f,         // 5000 bp
             ["naval_attack"] = 0.50f,        // 5000 bp
             ["air_attack"] = 0.50f,          // 5000 bp
             ["strategic_attack"] = 0.30f,    // 3000 bp
-            ["all_attack"] = 0.25f,          // 2500 bp
+            ["all_attack"] = 0.50f,          // 5000 bp (M65.2b-1: 0.25→0.50 cap raise for cross-tree headroom)
             // Defense caps
             ["land_defense"] = 0.50f,        // 5000 bp
             ["naval_defense"] = 0.50f,       // 5000 bp

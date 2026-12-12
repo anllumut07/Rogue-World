@@ -1984,6 +1984,16 @@ public partial class GameManager : Node
         // M50.1: İç çatışma — yeni oyunda isyan ve patlak geçmişi temizlenir
         CivilWarSystem.ResetForNewGame();
 
+        // M7: Savaş sistemi — yeni oyun (aktif savaşlar ve hedefler temizlenir)
+        WarSystem.Initialize(null);
+
+        // CountryDatabase: annex state sıfırla (ülkeleri tekrar kullanıma aç)
+        foreach (var c in CountryDatabase.All())
+        {
+            c.IsAnnexed = false;
+            c.OwnerId = "";
+        }
+
         // M41.1: Zafer koşulları-yeni oyun (aktif senaryonun koşul seti yeniden okunur)
         VictorySystem.ResetForNewGame();
 
@@ -4173,10 +4183,8 @@ public partial class GameManager : Node
             return;
         }
 
-        // WarSystem Initialize tekrar çağırarak modifikatörleri kaydet
-        WarSystem.Initialize(PlayerCountryData);
-
         // İlk combat day öncesi: oyuncu attack gücünü ölç
+        // (WarSystem.Initialize zaten SetPlayerCountry içinde çağrıldı, tekrar çağırmak savaş temizler)
         float attPBefore = 0f, defPBefore = 0f;
         foreach (var div in ArmySystem.Divisions.Where(d => d.IsDeployed))
         {
@@ -4280,6 +4288,9 @@ public partial class GameManager : Node
 
         foreach (var (scenarioName, attackMod, defenseMod, orgMod) in scenarios)
         {
+            // Reset for clean state each scenario (modifiers persist across runs within scenario)
+            ResetForNewGame();
+
             GD.Print($"[DoctrineCombatTest] === Senaryo: {scenarioName} ===");
 
             // Run twice for determinism verification
@@ -4371,7 +4382,10 @@ public partial class GameManager : Node
                     return;
                 }
 
-                WarSystem.Initialize(PlayerCountryData);
+                // WarSystem.Initialize zaten SetPlayerCountry içinde çağrıldı, tekrar çağırmak savaş temizler
+
+                // Ofansif emri ver (progress ve kayıp için gerekli)
+                WarSystem.SetOffensive(defenderId, true);
 
                 // Simulate 30 days of combat
                 for (int day = 0; day < 30; day++)

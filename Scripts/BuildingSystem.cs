@@ -466,7 +466,8 @@ public static class BuildingSystem
 
     /// <summary>
     /// M65.2a: Get aggregated tech modifiers from all buildings owned by a country.
-    /// Building effects scale with level.
+    /// Building effects scale with level. Keys are prefixed with "building_" to separate
+    /// from tech modifiers (e.g., "building_air_attack" vs "air_attack").
     /// </summary>
     public static Dictionary<string, float> GetCountryTechModifiers(int countryId)
     {
@@ -480,7 +481,8 @@ public static class BuildingSystem
             foreach (var kvp in btype.Effects)
             {
                 float value = kvp.Value * levelMult;
-                mods[kvp.Key] = mods.GetValueOrDefault(kvp.Key) + value;
+                string buildingKey = "building_" + kvp.Key;
+                mods[buildingKey] = mods.GetValueOrDefault(buildingKey) + value;
             }
         }
         return mods;

@@ -75,6 +75,25 @@ public static class WarSystem
     // Olay/odak efektleri "war goal" verince o hedefe savaş ilanı ucuzlar.
     private static readonly Dictionary<string, int> _warGoalReductions = new();
 
+    // M65.2a: Test metrics counters
+    private static int _resolveCombatDayCallCount = 0;
+    private static int _doctrineKeyNonOneReadCount = 0;
+
+    public static int ResolveCombatDayCallCount => _resolveCombatDayCallCount;
+    public static int DoctrineKeyNonOneReadCount => _doctrineKeyNonOneReadCount;
+
+    public static void ResetTestCounters()
+    {
+        _resolveCombatDayCallCount = 0;
+        _doctrineKeyNonOneReadCount = 0;
+    }
+
+    private static void IncrementDoctrineKeyNonOneRead(string key, float value)
+    {
+        if (Math.Abs(value - 1.0f) > 0.001f)
+            _doctrineKeyNonOneReadCount++;
+    }
+
     private static GameManager GM => GameManager.Instance;
     private static CountryData Player => GM?.PlayerCountryData;
 
@@ -246,6 +265,8 @@ public static class WarSystem
     // AI-AI savaş basit çözümü: factory/sayısal üstünlük → ilerleme, kazanan ilhak eder
     private static void ResolveAiVsAiCombat(War war)
     {
+        _resolveCombatDayCallCount++;
+
         int attDivs = CountryAI.GetDivisions(war.AttackerId);
         int defDivs = CountryAI.GetDivisions(war.DefenderId);
         if (attDivs <= 0 && defDivs <= 0) return; // her ikisi de boş
@@ -389,6 +410,8 @@ public static class WarSystem
 
     private static void ResolveCombatDay(War war)
     {
+        _resolveCombatDayCallCount++;
+
         var playerDivisions = ArmySystem.Divisions.Where(d => d.IsDeployed).ToList();
 
         // --- Hangi taraf oyuncu, hangi taraf AI? ---
@@ -473,6 +496,12 @@ public static class WarSystem
         float defAllOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "all_organization");
         float attOrgRaw = TechnologySystem.GetCountryModifier(attackerCountry, "organization");
         float defOrgRaw = TechnologySystem.GetCountryModifier(defenderCountry, "organization");
+
+        // M65.2a: Track doctrine key reads that are != 1.0
+        IncrementDoctrineKeyNonOneRead("all_attack", 1f + attAllAtkRaw);
+        IncrementDoctrineKeyNonOneRead("all_defense", 1f + defAllDefRaw);
+        IncrementDoctrineKeyNonOneRead("all_organization", 1f + attAllOrgRaw);
+        IncrementDoctrineKeyNonOneRead("organization", 1f + attOrgRaw);
 
         // Cap'leri uygula - merkezi TechnologySystem.GetCap kullan
         float allAtkCap = TechnologySystem.GetCap("all_attack");

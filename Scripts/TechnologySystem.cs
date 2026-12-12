@@ -51,6 +51,18 @@ public static class TechnologySystem
     private static bool _strictValidation = false; // M65.1: --strict-tech-validation bayrağı
     public static bool SkipDoctrineInitialization = false; // M65.2a: test için doktrin tech yüklemeyi atla
 
+    // M65.2a: Balance test variant filter - persists across RecalculateAllCountryTechModifiers calls
+    private static string _balanceVariantFilter = "none";
+    public static string BalanceVariantFilter
+    {
+        get => _balanceVariantFilter;
+        set
+        {
+            _balanceVariantFilter = value;
+            GD.Print($"[TechSystem] BalanceVariantFilter set to: {value}");
+        }
+    }
+
     // Helper: check if we should skip doctrine initialization (called from Initialize)
     private static bool ShouldSkipDoctrineInitialization()
     {
@@ -456,6 +468,9 @@ public static class TechnologySystem
         _initialized = true;
         GD.Print($"TechnologySystem: sıfırlandı — Slot={Player?.ResearchSlots ?? 0}, " +
                  $"Hız={ResearchSpeedMult:F2}x, Başlangıç teknolojisi={granted} (tech seviyesi={Player?.TechLevel ?? 1}, era eşiği={startEra})");
+
+        // M65.2a: Initialize country TechModifiers with starting tech + building effects
+        RecalculateAllCountryTechModifiers();
     }
 
     // ===== Günlük tick =====
@@ -500,15 +515,22 @@ public static class TechnologySystem
     // Çağrılır: araştırma tamamlandığında, bina değiştiğinde, örgüt üyelikleri değiştiğinde
     public static void RecalculateAllCountryTechModifiers()
     {
+        GD.Print($"[TechSystem] RecalculateAllCountryTechModifiers called - countries: {CountryDatabase.All().Count(c => c != null)}");
+        int count = 0;
         foreach (var country in CountryDatabase.All())
         {
             if (country == null) continue;
             RecalculateCountryTechModifiers(country);
+            count++;
+            if (count <= 5)
+                GD.Print($"[TechSystem] Recalculated [{country.Id}]: TechModifiers count={country.TechModifiers?.Count ?? -1}");
         }
+        GD.Print($"[TechSystem] RecalculateAllCountryTechModifiers done - {count} countries processed");
     }
 
     // M65.2a: Tek bir ülkenin TechModifiers sözlüğünü yeniden hesapla
     // Birleştirir: araştırılan tech modifikatörleri + bina etkileri + örgüt askerî verimliliği
+    // Balance test variant filter uygulanır (none|attack|defense|org|all|nobuildings|doctrine)
     public static void RecalculateCountryTechModifiers(CountryData country)
     {
         if (country == null) return;
@@ -544,7 +566,60 @@ public static class TechnologySystem
         }
         catch { /* OrganizationSystem henüz hazır değilse görmezden gel */ }
 
+        // M65.2a: Apply balance test variant filter if active
+        ApplyBalanceVariantFilter(mods, _balanceVariantFilter);
+
         country.TechModifiers = mods;
+    }
+
+    // M65.2a: Apply balance test variant filter to a modifiers dictionary
+    private static void ApplyBalanceVariantFilter(Dictionary<string, float> mods, string variant)
+    {
+        if (string.IsNullOrEmpty(variant) || variant == "none" || variant == "all") return;
+
+        var keysToRemove = new List<string>();
+
+        switch (variant.ToLowerInvariant())
+        {
+            case "attack":
+                foreach (var kv in mods)
+                {
+                    string key = kv.Key;
+                    if (!(key.Contains("attack") || key.Contains("strategic") || key.Contains("air_attack") || key.Contains("naval_attack") || key.Contains("land_attack") || key == "all_attack"))
+                        keysToRemove.Add(key);
+                }
+                break;
+            case "defense":
+                foreach (var kv in mods)
+                {
+                    string key = kv.Key;
+                    if (!(key.Contains("defense") || key == "all_defense" || key.Contains("land_defense") || key.Contains("naval_defense") || key.Contains("air_defense")))
+                        keysToRemove.Add(key);
+                }
+                break;
+            case "org":
+                foreach (var kv in mods)
+                {
+                    string key = kv.Key;
+                    if (!(key.Contains("organization") || key == "all_organization" || key.Contains("naval_organization")))
+                        keysToRemove.Add(key);
+                }
+                break;
+            case "nobuildings":
+                // Building effects are prefixed with "building_"
+                foreach (var kv in mods)
+                {
+                    if (kv.Key.StartsWith("building_"))
+                        keysToRemove.Add(kv.Key);
+                }
+                break;
+            case "doctrine":
+                // Doctrine techs already skipped via SkipDoctrineInitialization
+                break;
+        }
+
+        foreach (var key in keysToRemove)
+            mods.Remove(key);
     }
 
     // ===== Araştırma API (UI'dan) =====

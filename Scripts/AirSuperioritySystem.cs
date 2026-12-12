@@ -68,6 +68,7 @@ public static class AirSuperioritySystem
 
     /// <summary>Hava üstünlüğüne dayalı savaş gücü çarpanı (varsayılan = 1.00).</summary>
     /// M65.2a: air_superiority ve air_attack teknoloji modifikatörlerini de uygular.
+    /// Building air_attack etkisi (building_air_attack) ayrı anahtarla alınır.
     /// armyId'nin ülkesini bulmak için ArmySystem kullanılır.
     public static float GetAirSuperiorityMultiplier(string armyId)
     {
@@ -82,12 +83,13 @@ public static class AirSuperioritySystem
         // M65.2a: Teknoloji modifikatörleri
         // air_superiority: hava üstünlüğü çarpanını doğrudan çarpar (ör. +10% -> 1.10)
         // air_attack: hava üstünlüğü çarpanını çarpar (aynı etki alanı)
-        // Not: BuildingSystem'in air_attack etkisi de TechnologySystem.GetCountryModifier ile dahil edilir
+        // Building air_attack (building_air_attack): hava üssü binasından gelir, ayrı okunur
         var army = ArmySystem.GetArmy(armyId);
         CountryData country = army != null ? CountryDatabase.Get(army.CountryId) : null;
 
         float airSupRaw = TechnologySystem.GetCountryModifier(country, "air_superiority");
         float airAtkRaw = TechnologySystem.GetCountryModifier(country, "air_attack");
+        float buildingAirAtkRaw = TechnologySystem.GetCountryModifier(country, "building_air_attack");
 
         // Cap'leri merkezi TechnologySystem.GetCap kullan
         float airSupCap = TechnologySystem.GetCap("air_superiority");
@@ -95,8 +97,10 @@ public static class AirSuperioritySystem
 
         float airSupMod = 1f + Math.Min(airSupRaw, airSupCap);
         float airAtkMod = 1f + Math.Min(airAtkRaw, airAtkCap);
+        // Building effect: no cap, applies as-is (already in percentage, e.g., 10 = 10%)
+        float buildingAirAtkMod = 1f + Math.Min(buildingAirAtkRaw / 100f, 1.0f);
 
-        return baseMult * airSupMod * airAtkMod;
+        return baseMult * airSupMod * airAtkMod * buildingAirAtkMod;
     }
 
     public static void DailyTick()

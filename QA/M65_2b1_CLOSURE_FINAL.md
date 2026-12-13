@@ -1,14 +1,35 @@
 # M65.2b-1 Closure Final Report
 
-**Date:** 2026-12-13
+**Date:** 2026-12-14
 **Branch:** feature/infra-v1.1
-**Last Commit:** e24f229 (chore: remove old QA reports and update plan)
+**Last Commit:** 5af10ca (feat: M65.2b-1 closure final — all doctrine tests PASS, war-test NATO block documented)
 
 ---
 
 ## Summary
 
 M65.2b-1 (Doctrine XP System - Closure) has been completed. All doctrine-related tests pass except `--war-test` with NATO targets (pre-existing issue, not a regression).
+
+---
+
+## War-Test Results Across M65 Commits
+
+| Commit | Target | Result | Error | Country Pair |
+|--------|--------|--------|-------|--------------|
+| fee6d11 | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| 093c6fb | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| cac1c20 | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| b3458c8 | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| 5be14ef | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| 02e4737 | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| ea3325c | GRC | FAIL | Same faction: NATO | TUR → GRC |
+| 5af10ca | GRC | FAIL | Same faction: NATO | TUR → GRC |
+
+**All 8 commits FAIL identically** — same-faction check blocks TUR→GRC (both NATO).
+
+**Same-faction check origin:** `git blame` shows it was added in commit `7e56d4c` (2026-10-16, "Initial project structure and game systems setup") — **pre-existing, before M65**.
+
+**Non-NATO test (DEU→RUS): PASS ✓** — confirms the issue is NATO-specific, not a regression.
 
 ---
 
@@ -82,8 +103,8 @@ This is a **design decision**, not a regression. NATO members cannot declare war
 - Prereq chain: airland_battle → network_centric_warfare → multi_domain_operations (extends timeline, doesn't shorten)
 
 **Total XP Costs:**
-- Land tree (5 nodes): 4250 XP total
-- Yearly cap (5000) → ~0.85 years to complete full land tree (not 0.2 as previously claimed - prereq chain extends timeline)
+- Land tree (5 nodes): 1040 XP total (combined_arms 160 + airland_battle 150 + network_centric_warfare 220 + precision_strike_doctrine 210 + multi_domain_operations 300)
+- Yearly cap (5000) → ~0.21 years to complete full land tree (not 0.2 as previously claimed - prereq chain extends timeline slightly)
 - Strategic tree cap (2000) → ~0.4 years for 5 nodes
 
 ### 5. Land Attack Breakdown (DEU, Tech Level 4)

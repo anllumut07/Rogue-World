@@ -77,6 +77,16 @@ public static class CountryAI
     private const int TrainingDaysPerDivision = 40; // Basit: 30 + 3×tabur ≈ 40
     private const int DivisionManpowerCost = 5000;
 
+    // ===== M65.2b-2: AI Doktrin XP (Barışçıl tatbikat) =====
+    // Aylık XP tabanı: ordu yapısına göre (kara ağırlıklı → Land, deniz/hava → Naval/Air, nükleer/uzay → Strategic)
+    // Sadece integer XP/ay, deterministik, cap'li
+    private const int LandMonthlyXPPerDivision = 2;     // Her dağıtık tümen için 2 XP/ay
+    private const int NavalMonthlyXPPerDockyard = 3;    // Her tersane için 3 XP/ay
+    private const int AirMonthlyXPPerAirFactory = 4;    // Her hava fabrikası (proxy: MilFactories/3) için 4 XP/ay
+    private const int StrategicMonthlyXPPerNuclear = 10; // Nükleer program aşaması başına 10 XP/ay
+    // Yıllık cap'ler (bp cinsinden TechnologySystem.GetYearlyCap ile aynı)
+    // Aylık cap'ler (barış/savaş ayrımı TechnologySystem.GetMonthlyCap yapar)
+
     // ===== M42.4: AI barış eşikleri =====
     // Puanı bu düzeyde AI "savaşı kazandım" deyip ilhak/kukla ister
     private const float WinOnScore = 75f;
@@ -193,6 +203,13 @@ public static class CountryAI
             if (st.ResearchProgress >= ResearchTarget)
                 CompleteResearch(st, data);
 
+            // M65.2b-2: AI Doktrin XP — barışçıl tatbikat geliri (ayda bir, TotalDays % 30 == 0)
+            // Sadece savaşa katılmayan (barışçıl) ülkeler kazanır
+            if (GM.TotalDays % 30 == 0 && WarSystem.GetEnemiesAtWar(data.Id).Count == 0)
+            {
+                GrantDoctrineXP(st, data);
+            }
+
             // Eğitim
             if (st.TrainingDaysLeft > 0)
             {
@@ -264,6 +281,9 @@ public static class CountryAI
         // FormableSystem sürecini başlatır. Sürecin kendisi FormableSystem.AdvanceAll
         // ile GameManager günlük tick'inde ilerler — burada yalnızca başlatma kararı var.
         MaybeFormNation(st, data);
+
+        // 4d) M65.2b-2: AI Doktrin kilit açma (XP yeterli + slot boş + prereq tamam + IsEffectImplemented)
+        MaybeUnlockDoctrine(st, data);
 
         // 5) Askeri hareket: AI ordularını düşman illere hareket ettir (M19.8)
         MaybeMoveArmies(st, data);
@@ -945,6 +965,170 @@ public static class CountryAI
         st.LastMoveDay = GM.TotalDays;
 
         GD.Print($"[AI] {data.Id} ordusu hareket ediyor: {army.Name} → {targetProvince} (gün {GM.TotalDays})");
+    }
+
+    // ===== M65.2b-2: AI Doktrin XP ve Kilit Açma =====
+
+    /// <summary>
+    /// Barışçıl ülkeye aylık doktrin XP verir. Ordu yapısına göre dağıtım:
+    /// - Kara ağırlıklı (tümen sayısı bazlı) → Land XP
+    /// - Deniz (tersane sayısı bazlı) → Naval XP
+    /// - Hava (askeri fabrika/3 proxy) → Air XP
+    /// - Nükleer/uzay (nükleer program aşaması) → Strategic XP
+    /// Cap'ler: TechnologySystem.GetMonthlyCap (barış/savaş) ve GetYearlyCap
+    /// </summary>
+    private static void GrantDoctrineXP(AIState st, CountryData data)
+    {
+        // Savaşta olan ülke XP kazanmaz (zaten yukarıda kontrol edildi ama güvenlik)
+        if (WarSystem.GetEnemiesAtWar(data.Id).Count > 0) return;
+
+        // Ordu yapısını analiz et
+        int landBias = st.Divisions;                                    // Kara gücü ≈ tümen sayısı
+        int navalBias = data.Dockyards;                                 // Deniz gücü ≈ tersane
+        int airBias = Math.Max(1, data.MilFactories / 3);               // Hava gücü ≈ askeri fabrika/3
+        int strategicBias = 0;                                          // Nükleer/uzay
+
+        // Nükleer program aşaması varsa Strategic bias ekle (sadece oyuncu ülkesi için, AI nuclear program yok)
+        if (GM.HasPlayer && GM.PlayerCountryId == data.Id)
+        {
+            try
+            {
+                if (NuclearProgramSystem.InProgressStage > NuclearProgramSystem.NuclearStage.None ||
+                    NuclearProgramSystem.CompletedThrough > NuclearProgramSystem.NuclearStage.None)
+                    strategicBias = 2; // Her aşama için ~2 bias
+            }
+            catch { /* NuclearProgramSystem henüz hazır değil */ }
+        }
+
+        // Toplam bias = ağırlıklar
+        int totalBias = landBias + navalBias + airBias + strategicBias;
+        if (totalBias == 0) return;
+
+        // XP hesapla (integer, deterministik)
+        // Land: divisions * 2 XP/ay
+        int landXP = landBias * LandMonthlyXPPerDivision;
+        // Naval: dockyards * 3 XP/ay
+        int navalXP = navalBias * NavalMonthlyXPPerDockyard;
+        // Air: (milFactories/3) * 4 XP/ay
+        int airXP = airBias * AirMonthlyXPPerAirFactory;
+        // Strategic: nükleer aşama * 10 XP/ay
+        int strategicXP = strategicBias * StrategicMonthlyXPPerNuclear;
+
+        // Aylık cap uygula (barışta)
+        int landCap = TechnologySystem.GetMonthlyCap("Land", false);
+        int navalCap = TechnologySystem.GetMonthlyCap("Naval", false);
+        int airCap = TechnologySystem.GetMonthlyCap("Air", false);
+        int strategicCap = TechnologySystem.GetMonthlyCap("Strategic", false);
+
+        landXP = Math.Min(landXP, landCap);
+        navalXP = Math.Min(navalXP, navalCap);
+        airXP = Math.Min(airXP, airCap);
+        strategicXP = Math.Min(strategicXP, strategicCap);
+
+        // XP ver
+        if (landXP > 0) TechnologySystem.AddDoctrineXP(data.Id, "Land", landXP);
+        if (navalXP > 0) TechnologySystem.AddDoctrineXP(data.Id, "Naval", navalXP);
+        if (airXP > 0) TechnologySystem.AddDoctrineXP(data.Id, "Air", airXP);
+        if (strategicXP > 0) TechnologySystem.AddDoctrineXP(data.Id, "Strategic", strategicXP);
+
+        // Log (sadece major ülkeler için spam kontrolü)
+        if (IsMajor(data) && (landXP + navalXP + airXP + strategicXP) > 0)
+        {
+            GD.Print($"[AIDoctrineXP] {data.Id} barışçıl XP: Land={landXP}, Naval={navalXP}, Air={airXP}, Strategic={strategicXP}");
+        }
+    }
+
+    /// <summary>
+    /// AI için doktrin kilit açma denemesi. Koşullar:
+    /// 1. Yeterli XP var
+    /// 2. Boş research slot var (normal araştırma devam etmiyorsa)
+    /// 3. Prereq'lar tamam
+    /// 4. IsEffectImplemented olan doktrinleri seç (naval/space/cyber "etki v2" tech'leri atla)
+    /// 5. Ülke tipine (kara/deniz/hava/nükleer ağırlıklı) göre en uygun seç
+    /// </summary>
+    private static void MaybeUnlockDoctrine(AIState st, CountryData data)
+    {
+        // Research slot doluysa bekle (normal araştırma devam ediyorsa)
+        if (TechnologySystem.UsedSlots >= TechnologySystem.ResearchSlots) return;
+
+        // Her ağaç için açılabilir doktrinleri topla
+        var candidates = new List<(string techId, string tree, int xp, int cost)>();
+
+        foreach (var tree in new[] { "Land", "Naval", "Air", "Strategic" })
+        {
+            var unlockable = TechnologySystem.GetUnlockableDoctrines(data.Id, tree);
+            foreach (var techId in unlockable)
+            {
+                if (!TechnologySystem.All.TryGetValue(techId, out var tech)) continue;
+                // M65.2a: Sadece IsEffectImplemented olanları seç (etkisiz tech'leri atla)
+                bool hasImplementedEffect = false;
+                foreach (var kv in tech.Modifiers)
+                {
+                    if (TechnologySystem.IsEffectImplemented(kv.Key))
+                    {
+                        hasImplementedEffect = true;
+                        break;
+                    }
+                }
+                if (!hasImplementedEffect) continue; // "henüz etkisiz" tech'leri AI seçmez
+
+                int xp = TechnologySystem.GetDoctrineXP(data.Id, tree);
+                int cost = tech.Cost;
+                if (xp >= cost)
+                {
+                    candidates.Add((techId, tree, xp, cost));
+                }
+            }
+        }
+
+        if (candidates.Count == 0) return;
+
+        // Ülke tipine göre öncelik sıralaması
+        int landBias = st.Divisions;
+        int navalBias = data.Dockyards;
+        int airBias = Math.Max(1, data.MilFactories / 3);
+        int strategicBias = 0;
+        // NuclearProgramSystem sadece oyuncu için; AI nuclear program yok
+        if (GM.HasPlayer && GM.PlayerCountryId == data.Id)
+        {
+            try
+            {
+                if (NuclearProgramSystem.InProgressStage > NuclearProgramSystem.NuclearStage.None ||
+                    NuclearProgramSystem.CompletedThrough > NuclearProgramSystem.NuclearStage.None)
+                    strategicBias = 2;
+            }
+            catch { }
+        }
+
+        // Ağaç önceliği: en yüksek bias olan ağaç önce
+        var treePriority = new Dictionary<string, int>
+        {
+            ["Land"] = landBias,
+            ["Naval"] = navalBias,
+            ["Air"] = airBias,
+            ["Strategic"] = strategicBias
+        };
+
+        // En yüksek bias'lı ağaçta açılabilir varsa onu seç, yoksa diğerlerine bak
+        var orderedTrees = treePriority.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).ToList();
+
+        foreach (var tree in orderedTrees)
+        {
+            var treeCandidates = candidates.Where(c => c.tree == tree).ToList();
+            if (treeCandidates.Count == 0) continue;
+
+            // Ağaç içinde en düşük maliyetli (veya ilk) seç (deterministik: ID sıralı)
+            treeCandidates.Sort((a, b) => string.Compare(a.techId, b.techId, StringComparison.Ordinal));
+            var chosen = treeCandidates[0];
+
+            // Kilit aç
+            bool unlocked = TechnologySystem.UnlockDoctrine(data.Id, chosen.techId);
+            if (unlocked)
+            {
+                GD.Print($"[AIDoctrine] {data.Id} doktrin açtı: {chosen.techId} ({chosen.tree}) XP={chosen.xp}/{chosen.cost}");
+                return; // Bir turda bir doktrin
+            }
+        }
     }
 
     // ===== Yardımcılar =====

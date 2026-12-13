@@ -5,15 +5,21 @@ using System.Linq;
 /// <summary>
 /// Teknoloji panel (M5): kategori/era filtresi, teknoloji listesi (durum + START butonu),
 /// aktif araştırma slotları, progress bar. HUD RESEARCH butonundan açılır.
+/// M65.2b-2: "Doctrine" sekmesi eklendi — 4 doktrin ağacı (Land/Naval/Air/Strategic),
+/// XP çubuğu, node durumu (kilitli/açılabilir/araştırılmış), UNLOCK butonu.
 /// </summary>
 public partial class ResearchPanel : Control
 {
     // UI
     private VBoxContainer _activeBox;     // aktif araştırma satırları
-    private VBoxContainer _techBox;       // teknoloji listesi
+    private VBoxContainer _techBox;       // normal teknoloji listesi
+    private VBoxContainer _doctrineBox;   // M65.2b-2: doktrin listesi
     private OptionButton _categoryFilter;
     private OptionButton _eraFilter;
     private Label _slotInfoLabel;
+    private TabBar _tabBar;               // M65.2b-2: Technology / Doctrine sekmeleri
+    private VBoxContainer _techContent;   // Technology sekme içeriği
+    private VBoxContainer _doctrineContent; // Doctrine sekme içeriği
 
     // Animasyon
     private ColorRect _backdrop;
@@ -111,7 +117,7 @@ public partial class ResearchPanel : Control
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _backdrop.AddChild(center);
 
-        _panel = new PanelContainer { CustomMinimumSize = new Vector2(800, 600) };
+        _panel = new PanelContainer { CustomMinimumSize = new Vector2(1000, 600) };
         center.AddChild(_panel);
 
         var margin = new MarginContainer();
@@ -148,7 +154,20 @@ public partial class ResearchPanel : Control
 
         vbox.AddChild(new HSeparator());
 
-        // --- Aktif araştırma slotları ---
+        // --- M65.2b-2: TabBar (Technology / Doctrine) ---
+        _tabBar = new TabBar
+        {
+            TabIds = new[] { "technology", "doctrine" },
+            TabLabels = new[] { "TECHNOLOGY", "DOCTRINE" },
+            SelectedIndex = 0,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        _tabBar.TabChanged += OnTabChanged;
+        vbox.AddChild(_tabBar);
+
+        vbox.AddChild(new HSeparator());
+
+        // --- Aktif araştırma slotları (her iki sekmede ortak) ---
         var activeTitle = new Label { Text = "ACTIVE RESEARCH" };
         activeTitle.AddThemeFontSizeOverride("font_size", 18);
         vbox.AddChild(activeTitle);
@@ -163,10 +182,31 @@ public partial class ResearchPanel : Control
 
         vbox.AddChild(new HSeparator());
 
-        // --- Filtreler ---
+        // --- Content containers (hidden/shown based on tab) ---
+        _techContent = new VBoxContainer();
+        _techContent.AddThemeConstantOverride("separation", 10);
+        _techContent.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        vbox.AddChild(_techContent);
+
+        _doctrineContent = new VBoxContainer();
+        _doctrineContent.AddThemeConstantOverride("separation", 10);
+        _doctrineContent.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        _doctrineContent.Visible = false; // Hidden by default
+        vbox.AddChild(_doctrineContent);
+
+        // --- Technology tab content ---
+        BuildTechnologyTab();
+
+        // --- Doctrine tab content (M65.2b-2) ---
+        BuildDoctrineTab();
+    }
+
+    private void BuildTechnologyTab()
+    {
+        // Filtreler
         var filterRow = new HBoxContainer();
         filterRow.AddThemeConstantOverride("separation", 12);
-        vbox.AddChild(filterRow);
+        _techContent.AddChild(filterRow);
 
         var catLabel = new Label { Text = "Category:", CustomMinimumSize = new Vector2(80, 0) };
         filterRow.AddChild(catLabel);
@@ -191,26 +231,48 @@ public partial class ResearchPanel : Control
             FocusMode = Control.FocusModeEnum.None
         };
         _eraFilter.AddItem("All Eras");
-        // M17.4: era listesi yüklü teknolojilerden dinamik (1936: 1936-1943, modern: 1990-2020)
         foreach (int era in TechnologySystem.All.Values.Select(t => t.Era).Distinct().OrderBy(e => e))
             _eraFilter.AddItem(era.ToString());
         _eraFilter.ItemSelected += (idx) => RefreshTechList();
         filterRow.AddChild(_eraFilter);
 
-        vbox.AddChild(new HSeparator());
+        _techContent.AddChild(new HSeparator());
 
-        // --- Teknoloji listesi ---
+        // Teknoloji listesi
         var techTitle = new Label { Text = "TECHNOLOGY TREE" };
         techTitle.AddThemeFontSizeOverride("font_size", 18);
-        vbox.AddChild(techTitle);
+        _techContent.AddChild(techTitle);
 
         var scrollTech = new ScrollContainer();
         scrollTech.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        vbox.AddChild(scrollTech);
+        _techContent.AddChild(scrollTech);
 
         _techBox = new VBoxContainer();
         _techBox.AddThemeConstantOverride("separation", 4);
         scrollTech.AddChild(_techBox);
+    }
+
+    private void BuildDoctrineTab()
+    {
+        var doctrineTitle = new Label { Text = "DOCTRINE TREES" };
+        doctrineTitle.AddThemeFontSizeOverride("font_size", 18);
+        _doctrineContent.AddChild(doctrineTitle);
+
+        var scrollDoctrine = new ScrollContainer();
+        scrollDoctrine.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        _doctrineContent.AddChild(scrollDoctrine);
+
+        _doctrineBox = new VBoxContainer();
+        _doctrineBox.AddThemeConstantOverride("separation", 12);
+        scrollDoctrine.AddChild(_doctrineBox);
+    }
+
+    private void OnTabChanged(string tabId, int tabIndex)
+    {
+        // Show/hide content containers
+        _techContent.Visible = tabId == "technology";
+        _doctrineContent.Visible = tabId == "doctrine";
+        RefreshAll();
     }
 
     private void ConnectSignals()
@@ -229,7 +291,12 @@ public partial class ResearchPanel : Control
     {
         UpdateSlotInfo();
         RefreshActiveResearch();
-        RefreshTechList();
+
+        // Hangi sekme aktif?
+        if (_tabBar.GetSelectedId() == "technology")
+            RefreshTechList();
+        else
+            RefreshDoctrineList();
     }
 
     private void UpdateSlotInfo()
@@ -385,6 +452,200 @@ public partial class ResearchPanel : Control
 
             _techBox.AddChild(row);
         }
+    }
+
+    // M65.2b-2: Doctrine tab refresh
+    private void RefreshDoctrineList()
+    {
+        foreach (Node child in _doctrineBox.GetChildren())
+        {
+            _doctrineBox.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        if (!GameManager.IsAvailable || string.IsNullOrEmpty(GameManager.Instance.PlayerCountryId))
+        {
+            var noCountry = new Label { Text = "No country selected" };
+            noCountry.AddThemeFontSizeOverride("font_size", 14);
+            noCountry.AddThemeColorOverride("font_color", UITheme.TextMuted);
+            _doctrineBox.AddChild(noCountry);
+            return;
+        }
+
+        string playerId = GameManager.Instance.PlayerCountryId;
+
+        // 4 doktrin ağacı
+        var trees = new[] { "Land", "Naval", "Air", "Strategic" };
+
+        foreach (var tree in trees)
+        {
+            // Ağaç başlığı + XP çubuğu
+            var treeHeader = new HBoxContainer();
+            treeHeader.AddThemeConstantOverride("separation", 12);
+            _doctrineBox.AddChild(treeHeader);
+
+            var treeTitle = new Label { Text = $"{tree} DOCTRINE", CustomMinimumSize = new Vector2(180, 0) };
+            treeTitle.AddThemeFontSizeOverride("font_size", 20);
+            treeTitle.AddThemeColorOverride("font_color", UITheme.Gold);
+            treeHeader.AddChild(treeTitle);
+
+            // XP çubuğu
+            int xp = TechnologySystem.GetDoctrineXP(playerId, tree);
+            int yearlyCap = TechnologySystem.GetYearlyCap(tree);
+            var xpBar = new ProgressBar
+            {
+                MinValue = 0,
+                MaxValue = yearlyCap,
+                Value = xp,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(300, 24)
+            };
+            xpBar.TooltipText = $"{xp} / {yearlyCap} XP (Yearly Cap)";
+            treeHeader.AddChild(xpBar);
+
+            var xpLabel = new Label { Text = $"{xp}/{yearlyCap} XP", CustomMinimumSize = new Vector2(100, 0) };
+            xpLabel.AddThemeFontSizeOverride("font_size", 12);
+            xpLabel.AddThemeColorOverride("font_color", UITheme.TextMuted);
+            treeHeader.AddChild(xpLabel);
+
+            _doctrineBox.AddChild(new HSeparator());
+
+            // Bu ağactaki doktrin node'ları
+            var treeTechs = TechnologySystem.All.Values
+                .Where(t => t.Category == "Doctrine" && t.Tree == tree)
+                .OrderBy(t => t.Cost)
+                .ThenBy(t => t.Id)
+                .ToList();
+
+            foreach (var tech in treeTechs)
+            {
+                var status = GetDoctrineNodeStatus(playerId, tech.Id);
+                bool isImplemented = HasImplementedEffects(tech);
+
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 8);
+                row.CustomMinimumSize = new Vector2(0, 36);
+
+                // Durum ikonu
+                var statusLabel = new Label { CustomMinimumSize = new Vector2(28, 0) };
+                statusLabel.AddThemeFontSizeOverride("font_size", 16);
+                switch (status)
+                {
+                    case DoctrineNodeStatus.Researched:
+                        statusLabel.Text = "✓";
+                        statusLabel.AddThemeColorOverride("font_color", Colors.Green);
+                        break;
+                    case DoctrineNodeStatus.Available:
+                        statusLabel.Text = "○";
+                        statusLabel.AddThemeColorOverride("font_color", UITheme.Gold);
+                        break;
+                    case DoctrineNodeStatus.NotEnoughXP:
+                        statusLabel.Text = "$";
+                        statusLabel.AddThemeColorOverride("font_color", Colors.Orange);
+                        break;
+                    case DoctrineNodeStatus.PrereqMissing:
+                        statusLabel.Text = "🔒";
+                        statusLabel.AddThemeColorOverride("font_color", UITheme.TextMuted);
+                        break;
+                    case DoctrineNodeStatus.NoEffect:
+                        statusLabel.Text = "⚠";
+                        statusLabel.AddThemeColorOverride("font_color", Colors.Gray);
+                        break;
+                }
+                row.AddChild(statusLabel);
+
+                // İsim + Cost
+                string labelText = $"{tech.Name}  ({tech.Cost} XP)";
+                if (!isImplemented)
+                    labelText += "  (not yet effective)";
+
+                var name = new Label { Text = labelText, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                name.AddThemeFontSizeOverride("font_size", 13);
+                name.TooltipText = tech.Description + "\n\nEffects:\n" + string.Join("\n", tech.Effects);
+                if (!isImplemented)
+                    name.TooltipText += "\n\nNOTE: This doctrine has no implemented effects yet.";
+                row.AddChild(name);
+
+                // UNLOCK butonu
+                var unlockBtn = new Button
+                {
+                    Text = status == DoctrineNodeStatus.Available ? "UNLOCK" : "—",
+                    FocusMode = Control.FocusModeEnum.None,
+                    Disabled = status != DoctrineNodeStatus.Available,
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                    CustomMinimumSize = new Vector2(100, 0)
+                };
+                unlockBtn.TooltipText = status switch
+                {
+                    DoctrineNodeStatus.Available => "Unlock this doctrine (spends XP)",
+                    DoctrineNodeStatus.Researched => "Already unlocked",
+                    DoctrineNodeStatus.NotEnoughXP => $"Need {tech.Cost} XP (have {TechnologySystem.GetDoctrineXP(playerId, tree)})",
+                    DoctrineNodeStatus.PrereqMissing => "Prerequisites not met",
+                    DoctrineNodeStatus.NoEffect => "Not yet effective (v2 tech)",
+                    _ => ""
+                };
+                unlockBtn.Pressed += () => { TechnologySystem.UnlockDoctrine(playerId, tech.Id); RefreshDoctrineList(); };
+                UITheme.AddHoverScale(unlockBtn);
+                row.AddChild(unlockBtn);
+
+                // Renk kodlaması
+                if (status == DoctrineNodeStatus.PrereqMissing || status == DoctrineNodeStatus.NotEnoughXP)
+                {
+                    name.AddThemeColorOverride("font_color", UITheme.TextMuted);
+                }
+                else if (status == DoctrineNodeStatus.Researched)
+                {
+                    name.AddThemeColorOverride("font_color", Colors.Green);
+                }
+                else if (status == DoctrineNodeStatus.NoEffect)
+                {
+                    name.AddThemeColorOverride("font_color", Colors.Gray);
+                }
+
+                _doctrineBox.AddChild(row);
+            }
+
+            _doctrineBox.AddChild(new HSeparator());
+        }
+    }
+
+    private enum DoctrineNodeStatus
+    {
+        Researched,
+        Available,
+        NotEnoughXP,
+        PrereqMissing,
+        NoEffect
+    }
+
+    private DoctrineNodeStatus GetDoctrineNodeStatus(string countryId, string techId)
+    {
+        if (TechnologySystem.IsSkipped(techId))
+            return DoctrineNodeStatus.PrereqMissing;
+
+        if (TechnologySystem.GetStatus(techId) == TechnologySystem.ResearchStatus.Researched)
+            return DoctrineNodeStatus.Researched;
+
+        if (!TechnologySystem.PrereqsMet(techId))
+            return DoctrineNodeStatus.PrereqMissing;
+
+        if (!TechnologySystem.CanUnlockDoctrine(countryId, techId))
+            return DoctrineNodeStatus.NotEnoughXP;
+
+        if (!HasImplementedEffects(TechnologySystem.All[techId]))
+            return DoctrineNodeStatus.NoEffect;
+
+        return DoctrineNodeStatus.Available;
+    }
+
+    private bool HasImplementedEffects(TechnologySystem.Technology tech)
+    {
+        foreach (var kv in tech.Modifiers)
+        {
+            if (TechnologySystem.IsEffectImplemented(kv.Key))
+                return true;
+        }
+        return false;
     }
 
     private void Close()

@@ -623,6 +623,7 @@ public static class SaveSystem
         public int LastMoveDay { get; set; } // M19.8: AI ordusu hareket cooldown'u
         public int LastPeaceDay { get; set; } // M42.4: AI barış değerlendirme cooldown'u
         public int LastFormableDay { get; set; } // M48.1: ulus kurma değerlendirme cooldown'u
+        public int LastDoctrineUnlockDay { get; set; } // M65.2b-2: AI doktrin kilit açma cooldown'u
         public bool AiExhausted { get; set; }
     }
 

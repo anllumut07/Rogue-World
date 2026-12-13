@@ -55,6 +55,8 @@ public static class CountryAI
         // M48.1: ulus kurma değerlendirme cooldown'u — koşullar bir günde
         // birden fazla kez değerlendirilip PP harcanmasın.
         public int LastFormableDay = -1000;
+        // M65.2b-2: AI doktrin kilit açma cooldown'u (AI kendi research slot sistemi yok)
+        public int LastDoctrineUnlockDay = -1000; // Cooldown: her X günde bir doktrin
     }
 
     // ===== Yapı tipleri — EconomySystem.BuildType ile aynı sıra/ Günler =====
@@ -1041,15 +1043,15 @@ public static class CountryAI
     /// <summary>
     /// AI için doktrin kilit açma denemesi. Koşullar:
     /// 1. Yeterli XP var
-    /// 2. Boş research slot var (normal araştırma devam etmiyorsa)
+    /// 2. Cooldown doldu (her 30 günde bir doktrin - AIState.LastDoctrineUnlockDay)
     /// 3. Prereq'lar tamam
     /// 4. IsEffectImplemented olan doktrinleri seç (naval/space/cyber "etki v2" tech'leri atla)
     /// 5. Ülke tipine (kara/deniz/hava/nükleer ağırlıklı) göre en uygun seç
     /// </summary>
     private static void MaybeUnlockDoctrine(AIState st, CountryData data)
     {
-        // Research slot doluysa bekle (normal araştırma devam ediyorsa)
-        if (TechnologySystem.UsedSlots >= TechnologySystem.ResearchSlots) return;
+        // Cooldown: AI her 30 günde bir doktrin açabilir (kendi slot sistemi yok)
+        if (GM.TotalDays - st.LastDoctrineUnlockDay < 30) return;
 
         // Her ağaç için açılabilir doktrinleri topla
         var candidates = new List<(string techId, string tree, int xp, int cost)>();
@@ -1126,6 +1128,7 @@ public static class CountryAI
             if (unlocked)
             {
                 GD.Print($"[AIDoctrine] {data.Id} doktrin açtı: {chosen.techId} ({chosen.tree}) XP={chosen.xp}/{chosen.cost}");
+                st.LastDoctrineUnlockDay = GM.TotalDays; // Cooldown güncelle
                 return; // Bir turda bir doktrin
             }
         }
@@ -1170,6 +1173,7 @@ public static class CountryAI
                 LastMoveDay = st.LastMoveDay,
                 LastPeaceDay = st.LastPeaceDay,
                 LastFormableDay = st.LastFormableDay,
+                LastDoctrineUnlockDay = st.LastDoctrineUnlockDay,
                 AiExhausted = st.AiExhausted
             }).ToArray(),
             AiCountryIds = _aiCountryIds.ToArray(),
@@ -1211,6 +1215,8 @@ public static class CountryAI
                     LastDecisionDay = s.LastDecisionDay,
                     LastMoveDay = s.LastMoveDay,
                     LastPeaceDay = s.LastPeaceDay,
+                    LastFormableDay = s.LastFormableDay,
+                    LastDoctrineUnlockDay = s.LastDoctrineUnlockDay,
                     AiExhausted = s.AiExhausted
                 };
             }

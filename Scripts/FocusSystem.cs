@@ -582,8 +582,8 @@ public static class FocusSystem
 
         // Çeşitlilik için: ülkeye özgü deterministik seçim (RNG yerine hash tabanlı)
         // Bu sayede her ülke farklı odak seçebilir ama deterministik kalır
-        int countryHash = countryId.GetHashCode();
-        int choiceIndex = Math.Abs(countryHash) % topChoices.Count;
+        ulong countryHash = DeterministicRNG.HashString(countryId);
+        int choiceIndex = (int)(countryHash % (ulong)topChoices.Count);
         var chosen = topChoices[choiceIndex];
 
         StartFocusFor(st, chosen.f.Id, isAi: true);

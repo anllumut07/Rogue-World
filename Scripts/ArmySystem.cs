@@ -171,6 +171,16 @@ public static class ArmySystem
         { "trainer", "training" }
     };
 
+    // Traits with implemented consumers in game systems (M66.1b)
+    // Only offensive and defensive have consumers in WarSystem
+    // Other traits: logistics, terrain_specialist, winter_specialist, air_ground_coordination, naval_coordination, trainer
+    // are defined but NOT consumed anywhere - marked as "v2, hook gerekir"
+    private static readonly HashSet<string> ImplementedTraits = new()
+    {
+        "offensive",
+        "defensive"
+    };
+
     // ===== Senaryo başlangıç verisi (M17.2: army_start.json) =====
     private class ArmyStartData
     {
@@ -975,10 +985,13 @@ public static class ArmySystem
     /// <summary>
     /// Deterministik trait ataması - ordunun ülkesine ve domaine göre.
     /// Oyuncu/AI aynı algoritma kullanır.
+    /// Sadece etkisi implement edilmiş trait'ler atanır (M66.1b: IsEffectImplemented).
     /// </summary>
     private static string AssignTrait(Army army)
     {
-        var availableTraits = TraitNames.Keys.Where(t => !army.Traits.Contains(t)).ToList();
+        var availableTraits = TraitNames.Keys
+            .Where(t => !army.Traits.Contains(t) && IsTraitImplemented(t))
+            .ToList();
         if (availableTraits.Count == 0) return "";
 
         // AI için: ülkenin ihtiyaç duyduğu domain'e göre
@@ -994,6 +1007,14 @@ public static class ArmySystem
         int index = (int)(hash % (ulong)candidates.Count);
         return candidates[index];
     }
+
+    /// <summary>
+    /// M66.1b: Check if a trait has an implemented consumer in game systems.
+    /// Only offensive and defensive traits are currently consumed (by WarSystem).
+    /// Other traits (logistics, terrain_specialist, winter_specialist, air_ground_coordination,
+    /// naval_coordination, trainer) are defined but not yet consumed - marked as "v2, hook gerekir".
+    /// </summary>
+    public static bool IsTraitImplemented(string traitId) => ImplementedTraits.Contains(traitId);
 
     /// <summary>
     /// Ülkenin/ordunun hangi domain'de trait'e ihtiyaç duyduğunu belirle.

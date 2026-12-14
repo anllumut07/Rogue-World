@@ -149,11 +149,11 @@ public static class FlagLibrary
     {
         var data = CountryDatabase.Get(id);
         if (data != null) return data.GetFlagColor();
-        // Detaylı verisi olmayan ülke: id'den deterministik ton üret
-        int hash = id.GetHashCode();
-        float r = 0.35f + ((hash & 0xFF) / 255f) * 0.4f;
-        float g = 0.35f + (((hash >> 8) & 0xFF) / 255f) * 0.4f;
-        float b = 0.35f + (((hash >> 16) & 0xFF) / 255f) * 0.4f;
+        // Detaylı verisi olmayan ülke: id'den deterministik ton üret (DeterministicRNG.HashString)
+        ulong hash = DeterministicRNG.HashString(id);
+        float r = 0.35f + ((hash & 0xFFUL) / 255f) * 0.4f;
+        float g = 0.35f + (((hash >> 8) & 0xFFUL) / 255f) * 0.4f;
+        float b = 0.35f + (((hash >> 16) & 0xFFUL) / 255f) * 0.4f;
         return new Color(r, g, b);
     }
 

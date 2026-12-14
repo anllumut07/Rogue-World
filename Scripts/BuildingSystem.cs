@@ -32,7 +32,7 @@ public static class BuildingSystem
         public int MaxLevel = 5;      // Max level (varies by type/terrain)
         public float Health = 100f;   // 0-100, damaged by bombing
         public bool IsActive = true;
-        public int OwnerCountryId = 0; // Country that owns/controls this building
+        public string OwnerCountryId = ""; // Country that owns/controls this building (ISO code)
     }
 
     public sealed class BuildingType
@@ -328,16 +328,15 @@ public static class BuildingSystem
         return btype.BaseMaxLevel;
     }
 
-    private static int GetProvinceOwner(int provinceId)
+    private static string GetProvinceOwner(int provinceId)
     {
         // Get current owner from ProvinceDataCache
         var prov = ProvinceDataCache.GetById(provinceId.ToString());
         if (prov != null && !string.IsNullOrEmpty(prov.CountryId))
         {
-            // Convert country ISO code to ID (simplified)
-            return prov.CountryId.GetHashCode();
+            return prov.CountryId;
         }
-        return 0;
+        return "";
     }
 
     public static void ResetForNewGame()
@@ -451,7 +450,7 @@ public static class BuildingSystem
     /// <summary>
     /// Get total building count by type for a country.
     /// </summary>
-    public static Dictionary<string, int> GetCountryBuildingCounts(int countryId)
+    public static Dictionary<string, int> GetCountryBuildingCounts(string countryId)
     {
         var counts = new Dictionary<string, int>();
         foreach (var b in _allBuildings)
@@ -469,7 +468,7 @@ public static class BuildingSystem
     /// Building effects scale with level. Keys are prefixed with "building_" to separate
     /// from tech modifiers (e.g., "building_air_attack" vs "air_attack").
     /// </summary>
-    public static Dictionary<string, float> GetCountryTechModifiers(int countryId)
+    public static Dictionary<string, float> GetCountryTechModifiers(string countryId)
     {
         var mods = new Dictionary<string, float>();
         foreach (var b in _allBuildings)

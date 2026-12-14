@@ -206,8 +206,8 @@ public partial class WorldMap : Node
     public Color ColorForCountry(string countryId)
     {
         if (string.IsNullOrEmpty(countryId)) return Colors.Gray;
-        int hash = countryId.GetHashCode();
-        int index = Math.Abs(hash) % CountryPalette.Length;
+        ulong hash = DeterministicRNG.HashString(countryId);
+        int index = (int)(hash % (ulong)CountryPalette.Length);
         return CountryPalette[index];
     }
 
@@ -217,8 +217,8 @@ public partial class WorldMap : Node
     public static Color ColorForCulture(string culture)
     {
         if (string.IsNullOrEmpty(culture)) return Colors.Gray;
-        int hash = culture.GetHashCode();
-        int index = Math.Abs(hash) % CountryPalette.Length;
+        ulong hash = DeterministicRNG.HashString(culture);
+        int index = (int)(hash % (ulong)CountryPalette.Length);
         return CountryPalette[index];
     }
 

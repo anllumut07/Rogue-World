@@ -547,9 +547,7 @@ public static class TechnologySystem
         // 2. Bina etkileri (BuildingSystem'den)
         try
         {
-            // CountryData.Id is string (ISO), BuildingSystem uses int (GetHashCode)
-            int countryIntId = country.Id.GetHashCode();
-            var buildingMods = BuildingSystem.GetCountryTechModifiers(countryIntId);
+            var buildingMods = BuildingSystem.GetCountryTechModifiers(country.Id);
             foreach (var kv in buildingMods)
                 mods[kv.Key] = mods.GetValueOrDefault(kv.Key) + kv.Value;
         }

@@ -908,10 +908,10 @@
       "cyber_warfare"
     ],
     "Effects": [
-      "+5% Land Attack"
+      "+2% Land Attack"
     ],
     "Modifiers": {
-      "land_attack": 0.05
+      "land_attack": 0.02
     }
   },
   {
@@ -942,10 +942,10 @@
       "combat_drones"
     ],
     "Effects": [
-      "+8% Land Attack"
+      "+3% Land Attack"
     ],
     "Modifiers": {
-      "land_attack": 0.08
+      "land_attack": 0.03
     }
   },
   {
@@ -957,10 +957,10 @@
     "Description": "Güdümlü füzeler — uzun menzilli, hassas non-nükleer saldırı kapasitesi.",
     "Prerequisites": [],
     "Effects": [
-      "+10% Land Attack"
+      "+5% Land Attack"
     ],
     "Modifiers": {
-      "land_attack": 0.10
+      "land_attack": 0.05
     }
   },
   {
@@ -974,10 +974,10 @@
       "cruise_missiles"
     ],
     "Effects": [
-      "+12% Land Attack"
+      "+5% Land Attack"
     ],
     "Modifiers": {
-      "land_attack": 0.12
+      "land_attack": 0.05
     }
   },
   {

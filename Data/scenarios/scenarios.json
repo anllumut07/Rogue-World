@@ -18,5 +18,25 @@
     "EquipmentStartPath": "res://Data/scenarios/modern_world/equipment_start.json",
     "LeadersPath": "res://Data/scenarios/modern_world/leaders.json",
     "FormulasPath": "res://Data/scenarios/modern_world/formulas.json"
+  },
+  {
+    "Id": "historical_1936",
+    "Name": "Historical 1936",
+    "Description": "Historical World War II scenario starting from 1936. Historical countries, focus trees, events, and technologies.",
+    "StartDate": "1936-01-01",
+    "Placeholder": false,
+    "CountriesPath": "res://Data/scenarios/historical_1936/countries_data.json",
+    "FocusTreesDir": "res://Data/scenarios/historical_1936/focus_trees",
+    "EventsPath": "res://Data/scenarios/historical_1936/events.json",
+    "DecisionsPath": "res://Data/scenarios/historical_1936/decisions.json",
+    "TechnologiesPath": "res://Data/scenarios/historical_1936/technologies.json",
+    "LibraryDir": "res://Data/scenarios/historical_1936/library",
+    "CasusBelliPath": "res://Data/scenarios/historical_1936/casus_belli.json",
+    "TerritorialClaimsPath": "res://Data/scenarios/historical_1936/territorial_claims.json",
+    "DiplomacyStartPath": "res://Data/scenarios/historical_1936/diplomacy_start.json",
+    "ArmyStartPath": "res://Data/scenarios/historical_1936/army_start.json",
+    "EquipmentStartPath": "res://Data/scenarios/historical_1936/equipment_start.json",
+    "LeadersPath": "res://Data/scenarios/historical_1936/leaders.json",
+    "FormulasPath": "res://Data/scenarios/historical_1936/formulas.json"
   }
 ]

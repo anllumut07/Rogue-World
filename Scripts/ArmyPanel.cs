@@ -589,8 +589,41 @@ public partial class ArmyPanel : Control
             var nameLabel = new Label { Text = $"{army.Name} — Gen. {army.GeneralName} (Skill {army.GeneralSkill})", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             nameLabel.AddThemeFontSizeOverride("font_size", 14);
             nameLabel.AddThemeColorOverride("font_color", UITheme.Gold);
-            box.AddChild(header);
             header.AddChild(nameLabel);
+
+            // M66.1b: General info — Level, XP bar, Traits
+            var generalInfo = new VBoxContainer();
+            generalInfo.AddThemeConstantOverride("separation", 2);
+            header.AddChild(generalInfo);
+
+            // Level label
+            var levelLabel = new Label { Text = $"Level {army.GeneralLevel}/5" };
+            levelLabel.AddThemeFontSizeOverride("font_size", 11);
+            levelLabel.AddThemeColorOverride("font_color", UITheme.Gold);
+            generalInfo.AddChild(levelLabel);
+
+            // XP Progress bar
+            int xpForNextLevel = ArmySystem.GetXpForNextLevel(army.GeneralLevel);
+            int xpCurrent = army.GeneralXP - ArmySystem.GetXpForLevel(army.GeneralLevel);
+            int xpNeeded = xpForNextLevel - ArmySystem.GetXpForLevel(army.GeneralLevel);
+            var xpBar = new ProgressBar
+            {
+                MinValue = 0,
+                MaxValue = Math.Max(1, xpNeeded),
+                Value = Math.Max(0, xpCurrent),
+                CustomMinimumSize = new Vector2(120, 10)
+            };
+            xpBar.TooltipText = $"XP: {army.GeneralXP} / {xpForNextLevel} (Level {army.GeneralLevel} → {Math.Min(5, army.GeneralLevel + 1)})";
+            generalInfo.AddChild(xpBar);
+
+            // Traits
+            if (army.Traits.Count > 0)
+            {
+                var traitsLabel = new Label { Text = $"Traits: {string.Join(", ", army.Traits.Select(t => ArmySystem.GetTraitName(t)))}" };
+                traitsLabel.AddThemeFontSizeOverride("font_size", 10);
+                traitsLabel.AddThemeColorOverride("font_color", new Color(0.5f, 0.8f, 1f));
+                generalInfo.AddChild(traitsLabel);
+            }
 
             var divCount = new Label { Text = $"{army.DivisionIds.Count} divisions" };
             divCount.AddThemeFontSizeOverride("font_size", 12);

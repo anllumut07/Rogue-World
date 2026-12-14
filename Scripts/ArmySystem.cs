@@ -293,8 +293,10 @@ public static class ArmySystem
     {
         EnsureStartLoaded();
         if (_startData?.StartingDivisions != null && _startData.StartingDivisions.TryGetValue(countryId, out var c))
-            return Math.Max(1, c);
-        return Math.Max(1, fallbackDivisions);
+        {
+                        return Math.Max(1, c);
+        }
+                return Math.Max(1, fallbackDivisions);
     }
 
     // ===== Yükleme =====
@@ -401,7 +403,7 @@ public static class ArmySystem
         }
 
         // Tümenleri oluştur
-        var army = CreateArmy("1st Army");
+                var army = CreateArmy("1st Army");
         army.CountryId = data.Id; // Set the country ID for the army
         for (int i = 0; i < actualDivs; i++)
         {
@@ -1102,6 +1104,28 @@ public static class ArmySystem
     /// Tüm mevcut trait'ler (UI için)
     /// </summary>
     public static IReadOnlyDictionary<string, string> AllTraits => TraitNames;
+
+    // ===== M66.1b: General XP Helper Methods (for UI) =====
+
+    /// <summary>
+    /// XP threshold for a specific level (level 1-5).
+    /// Level 1 starts at 0 XP, Level 2 at 100, Level 3 at 250, etc.
+    /// </summary>
+    public static int GetXpForLevel(int level)
+    {
+        if (level < 1) return 0;
+        if (level > MaxGeneralLevel) return GeneralXpThresholds[MaxGeneralLevel];
+        return GeneralXpThresholds[level];
+    }
+
+    /// <summary>
+    /// XP needed to reach the next level from current level.
+    /// </summary>
+    public static int GetXpForNextLevel(int currentLevel)
+    {
+        if (currentLevel >= MaxGeneralLevel) return GeneralXpThresholds[MaxGeneralLevel];
+        return GeneralXpThresholds[currentLevel + 1];
+    }
 
     // ===== Getters (UI için) =====
 

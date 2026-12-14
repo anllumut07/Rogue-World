@@ -648,6 +648,34 @@ public static class WarSystem
             else defE *= 1f + defTraitVal;
         }
 
+        // M66.1b: Cap total trait effect at +10% (0.10) per side
+        // Traits are applied multiplicatively; cap the combined multiplier
+        const float MaxTraitMultiplier = 1.10f; // +10% cap
+        float attTraitMult = 1f;
+        float defTraitMult = 1f;
+
+        // Calculate attacker trait multiplier from both attacker and defender traits
+        var attAllTraits = ArmySystem.GetGeneralTraitModifiers(attackerId);
+        if (attAllTraits.TryGetValue("general_attack_bonus", out float v)) attTraitMult *= 1f + v;
+        if (attAllTraits.TryGetValue("general_defense_bonus", out v)) attTraitMult *= 1f + v;
+        var defAllTraits = ArmySystem.GetGeneralTraitModifiers(defenderId);
+        if (defAllTraits.TryGetValue("general_attack_bonus", out v)) defTraitMult *= 1f + v;
+        if (defAllTraits.TryGetValue("general_defense_bonus", out v)) defTraitMult *= 1f + v;
+
+        // Cap at +10%
+        if (attTraitMult > MaxTraitMultiplier)
+        {
+            float excess = attTraitMult / MaxTraitMultiplier;
+            attP /= excess;
+            defP /= excess;
+        }
+        if (defTraitMult > MaxTraitMultiplier)
+        {
+            float excess = defTraitMult / MaxTraitMultiplier;
+            attE /= excess;
+            defE /= excess;
+        }
+
         // --- Şiddet: duruşa göre ---
         float intensity;
         if (war.OffensiveActive) intensity = CombatIntensity;

@@ -28,12 +28,13 @@ public static class SaveLoadTest
         DeterministicRNG.InitializeForNewGame(TestSeed);
         GD.Print($"[Test] RNG tohum sabitlendi: {TestSeed:X}");
 
-        // 2) Oyuncu ülkesini seç (senaryoya göre: 1936=GER, modern=DEU — M17.4 iki senaryo testi)
+        // 2) Oyuncu ülkesini seç (senaryoya göre: historical_1936=DEU, modern=DEU — M17.4 iki senaryo testi)
         var gm = GameManager.Instance;
         string testCountry = ScenarioSystem.ActiveId switch
         {
             "modern_world" => "DEU",
-            _ => "GER"
+            "historical_1936" => "DEU",  // historical_1936 uses DEU not GER
+            _ => "DEU"
         };
         gm.SetPlayerCountry(testCountry);
         GD.Print($"[Test] Oyuncu ülke: {gm.PlayerCountryId} ({gm.PlayerCountryData?.Name ?? "?"}) — senaryo: {ScenarioSystem.ActiveId}");

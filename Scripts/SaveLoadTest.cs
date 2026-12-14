@@ -391,14 +391,16 @@ public static class SaveLoadTest
         int totalGeneralXP = 0;
         int totalGeneralLevel = 0;
         int totalTraits = 0;
-        var generalHash = 0;
+        ulong generalHash = 0;
         foreach (var a in ArmySystem.Armies.Where(a => a.CountryId == playerId))
         {
             generalCount++;
             totalGeneralXP += a.GeneralXP;
             totalGeneralLevel += a.GeneralLevel;
             totalTraits += a.Traits.Count;
-            generalHash = generalHash * 31 + (a.Id + "|" + a.GeneralName + "|" + a.GeneralSkill + "|" + a.GeneralXP + "|" + a.GeneralLevel + "|" + string.Join(",", a.Traits)).GetHashCode();
+            // Use deterministic FNV-1a hash instead of GetHashCode()
+            string generalStr = a.Id + "|" + a.GeneralName + "|" + a.GeneralSkill + "|" + a.GeneralXP + "|" + a.GeneralLevel + "|" + string.Join(",", a.Traits);
+            generalHash = DeterministicRNG.HashCombine(generalHash, DeterministicRNG.HashString(generalStr));
         }
         int avgLevel = generalCount > 0 ? totalGeneralLevel / generalCount : 0;
         sb.AppendLine($"Ordu (oyuncu): tümen={playerDivs}, şablon={playerTpls}, ordu={playerArmys}, eğitim={training}, generaller={generalCount}, toplamXP={totalGeneralXP}, ortLevel={avgLevel}, toplamTrait={totalTraits}, generalHash={generalHash}");

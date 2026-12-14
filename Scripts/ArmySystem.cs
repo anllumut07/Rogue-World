@@ -989,9 +989,9 @@ public static class ArmySystem
         var domainTraits = availableTraits.Where(t => TraitDomains.GetValueOrDefault(t) == neededDomain).ToList();
         var candidates = domainTraits.Count > 0 ? domainTraits : availableTraits;
 
-        // Deterministic selection based on army ID
-        int hash = army.Id.GetHashCode();
-        int index = Math.Abs(hash) % candidates.Count;
+        // Deterministic selection based on army ID using FNV-1a hash
+        ulong hash = DeterministicRNG.HashString(army.Id);
+        int index = (int)(hash % (ulong)candidates.Count);
         return candidates[index];
     }
 
@@ -1013,10 +1013,10 @@ public static class ArmySystem
         // High training queue → trainer
         // Default: offensive/defensive based on doctrine
 
-        // Simple deterministic: based on country ID hash
-        int hash = army.CountryId.GetHashCode();
+        // Simple deterministic: based on country ID hash using FNV-1a
+        ulong hash = DeterministicRNG.HashString(army.CountryId);
         string[] domains = { "land_attack", "land_defense", "supply", "land_attack", "winter", "air", "naval", "training" };
-        return domains[Math.Abs(hash) % domains.Length];
+        return domains[hash % (ulong)domains.Length];
     }
 
     /// <summary>

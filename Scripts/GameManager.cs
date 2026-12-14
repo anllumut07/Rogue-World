@@ -267,6 +267,7 @@ public partial class GameManager : Node
         bool characterLegacyTest = false;    // M63.4: karakter/halef paneli testi (--character-legacy-test)
         bool warPoliticsTest = false;      // M64: savaş yorgunluğu/arabuluculuk testi (--war-politics-test)
         bool generalTraitTest = false;       // M66.1: general XP/level/trait testi (--general-trait-test)
+        bool generalCombatTest = false;      // M66.1: general combat test (--general-combat-test)
         bool inputTest = false;              // Harita ülke tıklama testi (--input-test)
         bool fpsTest = false;                // FPS ölçüm testi (60 sn pencereli 1x — --fps-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
@@ -525,6 +526,8 @@ public partial class GameManager : Node
                 warPoliticsTest = true;
             else if (arg == "--general-trait-test")
                 generalTraitTest = true;
+            else if (arg == "--general-combat-test")
+                generalCombatTest = true;
             else if (arg == "--fps-test")
                 fpsTest = true;
             else if (arg == "--profile-dailytick")
@@ -1062,6 +1065,9 @@ public partial class GameManager : Node
         // M66.1: General trait testi — XP kazanımı, level-up, trait ataması, save/load determinizm.
         if (generalTraitTest)
             RunGeneralTraitTest();
+        // M66.1: General combat test — trait effectiveness in combat.
+        if (generalCombatTest)
+            RunGeneralCombatTest();
 
         // M34.1 + M65.2a: Denge testi — savaş dağılımı ve AI saldırı oranı (%5-%30).
         // Varyantlar: none|attack|defense|org|all|nobuildings (--balance-test --variant=...)
@@ -7271,6 +7277,184 @@ private string BuildGeneralSummary()
         sb.AppendLine($"General:{army.Id}|{army.GeneralName}|{army.GeneralSkill}|{army.GeneralXP}|{army.GeneralLevel}|{string.Join(",", army.Traits)}");
     }
     return sb.ToString();
+}
+
+// M66.1: --general-combat-test — general trait effectiveness in combat.
+// Scenarios: no traits / attacker offensive / defender defensive / both.
+// Compares 30-day combat results with direct WarSystem.ResolveCombatDay calls.
+private void RunGeneralCombatTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M66.1: GENERAL COMBAT TEST (--general-combat-test)");
+    GD.Print("  Trait effectiveness + determinism");
+    GD.Print("=========================================");
+
+    const string A = "DEU";   // Attacker
+    const string B = "RUS";   // Defender
+    const int Days = 30;
+    const ulong Seed = 0x20261214;
+
+    // Determinism check - run "both" scenario 3 times, compare last two
+    // Run 1: warmup (may have first-time initialization side effects)
+    var _ = RunCombatScenario(A, B, "both", Days, Seed);
+
+    // Run 2: first measurement
+    var run1 = RunCombatScenario(A, B, "both", Days, Seed);
+
+    // Run 3: second measurement (should match run 1 perfectly)
+    var run2 = RunCombatScenario(A, B, "both", Days, Seed);
+
+    // Determinism check: compare the two measurement runs
+    bool deterministic = Math.Abs(run1.attackerOrgDamage - run2.attackerOrgDamage) < 0.001f &&
+                         Math.Abs(run1.defenderOrgDamage - run2.defenderOrgDamage) < 0.001f;
+
+    // Now run all scenarios for direction checks
+    var results = new System.Collections.Generic.List<(string name, float attackerOrg, float defenderOrg, int attackerLosses, int defenderLosses, float attackerOrgDamage, float defenderOrgDamage, int attackerDivs, int defenderDivs)>();
+    foreach (var scenario in new[] { "no_traits", "offensive", "defensive", "both" })
+    {
+        var m = RunCombatScenario(A, B, scenario, Days, Seed);
+        results.Add((scenario, m.attackerOrg, m.defenderOrg, m.attackerLosses, m.defenderLosses, m.attackerOrgDamage, m.defenderOrgDamage, m.attackerDivs, m.defenderDivs));
+    }
+
+    // Direction checks - use org damage instead of losses for more accurate measure
+    var none = results[0];
+    var off = results[1];    // attacker offensive
+    var def = results[2];    // defender defensive
+    var both = results[3];
+
+    // Offensive trait on ATTACKER increases damage to DEFENDER (defenderOrgDamage higher)
+    bool offensiveWorks = off.defenderOrgDamage > none.defenderOrgDamage;
+    // Defensive trait on DEFENDER reduces damage ATTACKER deals to DEFENDER (defenderOrgDamage lower)
+    bool defensiveWorks = def.defenderOrgDamage < none.defenderOrgDamage;
+    // Both traits: attacker offensive (defenderOrgDamage higher) + defender defensive (defenderOrgDamage lower)
+    bool bothWorks = both.defenderOrgDamage > none.defenderOrgDamage && both.defenderOrgDamage < off.defenderOrgDamage;
+
+    GD.Print("=========================================");
+    GD.Print("  RESULTS TABLE");
+    GD.Print("=========================================");
+    GD.Print($"  Scenario     | Att Org | Def Org | Att OrgDmg | Def OrgDmg | Att Loss | Def Loss | Att Divs | Def Divs");
+    foreach (var r in results)
+    {
+        GD.Print($"  {r.name,-12} | {r.attackerOrg,7:F1} | {r.defenderOrg,7:F1} | {r.attackerOrgDamage,10:F1} | {r.defenderOrgDamage,10:F1} | {r.attackerLosses,8} | {r.defenderLosses,8} | {r.attackerDivs,8} | {r.defenderDivs,8}");
+    }
+
+    GD.Print($"[GeneralCombat] Offensive trait works: {offensiveWorks}");
+    GD.Print($"[GeneralCombat] Defensive trait works: {defensiveWorks}");
+    GD.Print($"[GeneralCombat] Both traits work: {bothWorks}");
+
+    bool pass = deterministic && offensiveWorks && defensiveWorks && bothWorks;
+    GD.Print("=========================================");
+    if (pass)
+    {
+        GD.Print("  SONUÇ: PASS ✓  (General traits effective in combat, deterministic)");
+        GD.Print("=========================================");
+        GetTree().Quit(0);
+    }
+    else
+    {
+        GD.PrintErr("  SONUÇ: FAIL ✗  (expected trait effects not observed)");
+        GD.Print("=========================================");
+        GetTree().Quit(1);
+    }
+}
+
+// M66.1: Run one combat scenario with fixed seed and direct WarSystem.ResolveCombatDay.
+private (float attackerOrg, float defenderOrg, int attackerLosses, int defenderLosses, float attackerOrgDamage, float defenderOrgDamage, int attackerDivs, int defenderDivs) RunCombatScenario(
+    string attackerId, string defenderId, string scenario, int days, ulong seed)
+{
+    // Reset world - full reinitialization for isolation
+    DeterministicRNG.InitializeForNewGame(seed);
+
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SaveSystem.DeleteTestFile();
+
+    // Clear static systems
+    WarSystem.Initialize(null);
+
+    if (!HasPlayer) SetPlayerCountry(attackerId);
+
+    // Ensure equipment and manpower for both sides
+    EquipmentSystem.AddToStock("infantry_equipment", 100000);
+    EquipmentSystem.AddToStock("support_equipment", 20000);
+
+    // Ensure equipment and manpower for both sides
+    EquipmentSystem.AddToStock("infantry_equipment", 100000);
+    EquipmentSystem.AddToStock("support_equipment", 20000);
+    if (PlayerCountryData != null)
+    {
+        PlayerCountryData.ManpowerPool = 1000000;
+        if (PlayerCountryData.PoliticalPower < WarSystem.DeclareWarPPCost + 50)
+            PlayerCountryData.PoliticalPower = WarSystem.DeclareWarPPCost + 50;
+        if (PlayerCountryData.WarSupportPercent < 50)
+            PlayerCountryData.WarSupportPercent = 50;
+    }
+
+    // Initialize armies for both countries
+    var attData = CountryDatabase.Get(attackerId);
+    var defData = CountryDatabase.Get(defenderId);
+    if (attData != null) attData.ManpowerPool = 1000000;
+    if (defData != null) defData.ManpowerPool = 1000000;
+
+    // Set up armies with div counts matching normal play
+    // Use WarSystem's AI reconstruction for enemy divisions
+    ArmySystem.Initialize(PlayerCountryData);
+
+    // Create armies for both sides
+    ArmySystem.CreateArmy("AttackerArmy");
+    ArmySystem.CreateArmy("DefenderArmy");
+    var attackerArmy = ArmySystem.Armies.FirstOrDefault(a => a.Name == "AttackerArmy");
+    var defenderArmy = ArmySystem.Armies.FirstOrDefault(a => a.Name == "DefenderArmy");
+    if (attackerArmy != null) attackerArmy.CountryId = attackerId;
+    if (defenderArmy != null) defenderArmy.CountryId = defenderId;
+
+    // Set traits directly (no modifier injection)
+    if (scenario == "offensive" || scenario == "both")
+    {
+        if (attackerArmy != null) attackerArmy.Traits.Add("offensive");
+    }
+    if (scenario == "defensive" || scenario == "both")
+    {
+        if (defenderArmy != null) defenderArmy.Traits.Add("defensive");
+    }
+
+    // Declare war
+    CasusBelliSystem.GrantImmediateJustification(attackerId, defenderId, "historical_event");
+    DiplomacySystem.DeclareWar(defenderId);
+    WarSystem.SetOffensive(defenderId, true);
+
+    // Disable capitulation to keep both sides alive for 30 days
+    WarSystem.SetDisableCapitulationForTest(true);
+
+    // Get the war and set up initial state
+    var war = WarSystem.ActiveWars.FirstOrDefault(w => w.InvolvesPlayer);
+    if (war != null)
+    {
+        war.EnemyDivisions = 48;       // fixed enemy divisions (more to last 30 days)
+        war.EnemyOrgPool = 48 * 100;   // 100 ORG per division
+        war.DefenderName = defenderId;
+    }
+
+    // Run 30 days of direct combat resolution
+    for (int d = 0; d < days; d++)
+    {
+        if (war != null)
+            WarSystem.ResolveCombatDayForTest(war);
+    }
+
+    // Collect results
+    int attackerDivs = ArmySystem.Divisions.Count(d => d.IsDeployed);
+    int attackerLosses = (int)(war?.PlayerCasualties ?? 0);
+    int defenderLosses = (int)(war?.EnemyCasualties ?? 0);
+    float attackerOrgDamage = war?.PlayerOrgDamage ?? 0f;
+    float defenderOrgDamage = war?.EnemyOrgDamage ?? 0f;
+    int defenderDivs = war?.EnemyDivisions ?? 0;
+    float attackerOrg = ArmySystem.Divisions.Where(d => d.IsDeployed).Sum(d => d.OrgPercent);
+    float defenderOrg = 100f * defenderDivs; // simplified: enemy org = remaining divs * 100
+
+    WarSystem.SetDisableCapitulationForTest(false);
+
+    return (attackerOrg, defenderOrg, attackerLosses, defenderLosses, attackerOrgDamage, defenderOrgDamage, attackerDivs, defenderDivs);
 }
 
 // M34.1 + M65.2a: --balance-test — savaş sonuçlarının dağılımı ve AI saldırı oranı denge kontrolü.

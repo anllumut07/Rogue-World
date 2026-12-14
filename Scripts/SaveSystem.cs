@@ -221,6 +221,7 @@ public static class SaveSystem
         public long PlayerCasualties { get; set; }
         public long EnemyCasualties { get; set; }
         public float PlayerOrgDamage { get; set; }
+        public float EnemyOrgDamage { get; set; }
         public bool IsEnded { get; set; }
         public string EndReason { get; set; }
         // M42.1: savaş puanı durumu

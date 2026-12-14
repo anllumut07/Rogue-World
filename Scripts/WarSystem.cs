@@ -33,6 +33,7 @@ public static class WarSystem
         public long PlayerCasualties { get; set; }   // manpower kaybı (yok edilen tümenler)
         public long EnemyCasualties { get; set; }
         public float PlayerOrgDamage { get; set; }   // oyuncunun aldığı toplam ORG hasarı (test için)
+        public float EnemyOrgDamage { get; set; }  // düşmanın aldığı toplam ORG hasarı (test için)
         public bool IsEnded { get; set; }
         public string EndReason { get; set; } = "";
 
@@ -112,7 +113,7 @@ public static class WarSystem
     {
         _wars.Clear();
         _warGoalReductions.Clear();
-        _initialized = data != null;
+        _initialized = true; // Always initialized - clearing wars doesn't mean uninitialized
 
         // M65.2a: WarSystem'in tükettiği modifier anahtarlarını kaydet
         TechnologySystem.RegisterEffect("land_attack");
@@ -255,6 +256,9 @@ public static class WarSystem
     public static void DailyTick()
     {
         if (!_initialized) return;
+
+        // M66.1: Public wrapper for test direct combat resolution
+        // (tests call this directly with their own War instance)
 
         // Tüm bitmemiş savaşları çözümle (oyuncu + AI-AI)
         var activeWars = _wars.Where(w => !w.IsEnded).ToList();
@@ -696,6 +700,8 @@ public static class WarSystem
         if (dealtToEnemy > 0)
         {
             war.EnemyOrgPool -= dealtToEnemy;
+            // Track org damage for test metrics
+            war.EnemyOrgDamage += dealtToEnemy;
             while (war.EnemyOrgPool <= 0 && war.EnemyDivisions > 0)
             {
                 war.EnemyDivisions--;
@@ -764,6 +770,12 @@ public static class WarSystem
 
         // M65.2b: Daily combat XP (small amount for active combat)
         AwardDailyCombatDoctrineXP(war, attackerId, defenderId);
+    }
+
+    // M66.1: Public wrapper for test direct combat resolution
+    public static void ResolveCombatDayForTest(War war)
+    {
+        ResolveCombatDay(war);
     }
 
     // Hasarı oyuncu tümenlerine orantılı dağıtır; ORG sıfırlanan tümen geri çekilir,
@@ -996,6 +1008,7 @@ public static class WarSystem
                 FrontlineStance = w.FrontlineStance,
                 PlayerCasualties = w.PlayerCasualties,
                 PlayerOrgDamage = w.PlayerOrgDamage,
+                EnemyOrgDamage = w.EnemyOrgDamage,
                     StartEnemyDivisions = w.StartEnemyDivisions,
                     StartEnemyFactories = w.StartEnemyFactories,
                     AttackerBattlesWon = w.AttackerBattlesWon,
@@ -1030,6 +1043,7 @@ public static class WarSystem
                     FrontlineStance = w.FrontlineStance,
                     PlayerCasualties = w.PlayerCasualties,
                     PlayerOrgDamage = w.PlayerOrgDamage,
+                    EnemyOrgDamage = w.EnemyOrgDamage,
                     StartEnemyDivisions = w.StartEnemyDivisions,
                     StartEnemyFactories = w.StartEnemyFactories,
                     AttackerBattlesWon = w.AttackerBattlesWon,

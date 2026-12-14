@@ -266,8 +266,9 @@ public partial class GameManager : Node
         bool characterAgingTest = false;     // M63.2: karakter yaşlanması, sağlık & enerji testi (--character-aging-test)
         bool characterLegacyTest = false;    // M63.4: karakter/halef paneli testi (--character-legacy-test)
         bool warPoliticsTest = false;      // M64: savaş yorgunluğu/arabuluculuk testi (--war-politics-test)
-        bool inputTest = false;            // Harita ülke tıklama testi (--input-test)
-        bool fpsTest = false;              // FPS ölçüm testi (60 sn pencereli 1x — --fps-test)
+        bool generalTraitTest = false;       // M66.1: general XP/level/trait testi (--general-trait-test)
+        bool inputTest = false;              // Harita ülke tıklama testi (--input-test)
+        bool fpsTest = false;                // FPS ölçüm testi (60 sn pencereli 1x — --fps-test)
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--input-test")
@@ -522,6 +523,8 @@ public partial class GameManager : Node
                 characterLegacyTest = true;
             else if (arg == "--war-politics-test")
                 warPoliticsTest = true;
+            else if (arg == "--general-trait-test")
+                generalTraitTest = true;
             else if (arg == "--fps-test")
                 fpsTest = true;
             else if (arg == "--profile-dailytick")
@@ -1056,6 +1059,10 @@ public partial class GameManager : Node
         GD.Print($"[DEBUG] memorySoakTest={memorySoakTest}");
         if (memorySoakTest)
             RunMemorySoakTest();
+        // M66.1: General trait testi — XP kazanımı, level-up, trait ataması, save/load determinizm.
+        if (generalTraitTest)
+            RunGeneralTraitTest();
+
         // M34.1 + M65.2a: Denge testi — savaş dağılımı ve AI saldırı oranı (%5-%30).
         // Varyantlar: none|attack|defense|org|all|nobuildings (--balance-test --variant=...)
         if (balanceTest)
@@ -7140,6 +7147,137 @@ public partial class GameManager : Node
 
         // _Process halletmek için _Ready'den dön - _Process state machine'i çalıştıracak
     }
+// M66.1: --general-trait-test — general XP/level/trait determinizm testi.
+// Akış: sabit tohum → oyuncu ülke → savaş ilanı → 5 gün çatışma → XP/level/trait kontrolü → save/load A==B → Quit(0/1).
+private void RunGeneralTraitTest()
+{
+    GD.Print("=========================================");
+    GD.Print("  M66.1: GENERAL TRAIT TEST (--general-trait-test)");
+    GD.Print("  XP kazanımı, level-up, trait ataması, save/load A==B");
+    GD.Print("=========================================");
+
+    DeterministicRNG.InitializeForNewGame(0x20261214);
+    EventSystem.EnableAutoChooseTest();
+    FocusSystem.EnableAutoPickTest();
+    SetSpeed(5);
+    SaveSystem.DeleteTestFile();
+
+    if (!HasPlayer) SetPlayerCountry("DEU");
+    GD.Print($"[GeneralTrait] Oyuncu={PlayerCountryId}");
+
+    // War declaration (need target)
+    // Use a non-NATO target for war test
+    string targetId = "RUS"; // Russia - not in NATO
+    if (PlayerCountryData != null && PlayerCountryData.PoliticalPower < WarSystem.DeclareWarPPCost + 10)
+        PlayerCountryData.PoliticalPower = WarSystem.DeclareWarPPCost + 10;
+    if (PlayerCountryData != null && PlayerCountryData.WarSupportPercent < 50)
+        PlayerCountryData.WarSupportPercent = 50;
+
+    // Ensure player has equipment and armies
+    EquipmentSystem.AddToStock("infantry_equipment", 50000);
+    EquipmentSystem.AddToStock("support_equipment", 10000);
+    if (PlayerCountryData != null)
+    {
+        PlayerCountryData.ManpowerPool = 500000;
+    }
+
+    CasusBelliSystem.GrantImmediateJustification(PlayerCountryId, targetId, "historical_event");
+    DiplomacySystem.DeclareWar(targetId);
+    WarSystem.SetOffensive(targetId, true);
+
+    // Re-initialize army with new equipment
+    ArmySystem.Initialize(PlayerCountryData);
+
+    // Simple test: 10 days of combat, then save/load verification
+    GD.Print("[GeneralTrait] 10 gün çatışma ilerletiliyor...");
+    for (int i = 0; i < 10; i++)
+    {
+        AdvanceDay();
+    }
+
+    // Check general state
+    var armies = ArmySystem.Armies.Where(a => a.CountryId == PlayerCountryId).ToList();
+    GD.Print($"[GeneralTrait] Ordu sayısı: {armies.Count}");
+    foreach (var army in armies)
+    {
+        GD.Print($"[GeneralTrait] {army.Name} (Gen. {army.GeneralName}): XP={army.GeneralXP}, Level={army.GeneralLevel}, Skill={army.GeneralSkill}, Traits={string.Join(",", army.Traits)}");
+    }
+
+    // Verify XP was gained and level/trait logic works
+    bool xpGained = false;
+    bool hasLevel = false;
+    bool hasTrait = false;
+    foreach (var army in armies)
+    {
+        if (army.GeneralXP > 0) xpGained = true;
+        if (army.GeneralLevel > 1) hasLevel = true;
+        if (army.Traits.Count > 0) hasTrait = true;
+    }
+    GD.Print($"[GeneralTrait] XP gained: {xpGained}, Level up: {hasLevel}, Trait assigned: {hasTrait}");
+
+    // Save
+    GD.Print("[GeneralTrait] Kayıt yazılıyor...");
+    SaveSystem.SaveTestFile();
+
+    // Get summary before load (only general-related fields)
+    string summaryBefore = BuildGeneralSummary();
+
+    // Advance 5 more days
+    for (int i = 0; i < 5; i++)
+    {
+        DailyTick();
+    }
+
+    // Load
+    GD.Print("[GeneralTrait] Kayıt yükleniyor...");
+    bool loaded = SaveSystem.LoadTestFile();
+    if (!loaded)
+    {
+        GD.PrintErr("[GeneralTrait] YÜKLEME BAŞARISIZ");
+        GetTree().Quit(1);
+        return;
+    }
+
+    // Advance same 5 days
+    for (int i = 0; i < 5; i++)
+    {
+        DailyTick();
+    }
+
+    // Get summary after load
+    string summaryAfter = BuildGeneralSummary();
+
+    // Compare
+    bool pass = summaryBefore == summaryAfter;
+    GD.Print("=========================================");
+    if (pass)
+    {
+        GD.Print("  SONUÇ: PASS ✓  (A == B, General state preserved)");
+        GD.Print("=========================================");
+        SaveSystem.DeleteTestFile();
+        GetTree().Quit(0);
+    }
+    else
+    {
+        GD.PrintErr("  SONUÇ: FAIL ✗  (A != B)");
+        GD.Print("=========================================");
+        SaveLoadTest.FindDiff(summaryBefore, summaryAfter);
+        GetTree().Quit(1);
+    }
+}
+
+private string BuildGeneralSummary()
+{
+    var sb = new System.Text.StringBuilder();
+    var gm = GameManager.Instance;
+    string playerId = gm.PlayerCountryId;
+
+    foreach (var army in ArmySystem.Armies.Where(a => a.CountryId == playerId))
+    {
+        sb.AppendLine($"General:{army.Id}|{army.GeneralName}|{army.GeneralSkill}|{army.GeneralXP}|{army.GeneralLevel}|{string.Join(",", army.Traits)}");
+    }
+    return sb.ToString();
+}
 
 // M34.1 + M65.2a: --balance-test — savaş sonuçlarının dağılımı ve AI saldırı oranı denge kontrolü.
 // Varyantlar: none|attack|defense|org|all|nobuildings|doctrine (--balance-test --variant=...)

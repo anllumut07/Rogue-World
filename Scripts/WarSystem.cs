@@ -617,6 +617,33 @@ public static class WarSystem
             defE *= OrganizationSystem.GetMilitaryEfficiencyMultiplier(defenderId);
         }
 
+        // M66.1: General Trait modifiers — apply to both player and AI armies
+        // Attacker traits (applies to attacker's attack and defense)
+        var attTraits = ArmySystem.GetGeneralTraitModifiers(attackerId);
+        if (attTraits.TryGetValue("general_attack_bonus", out float attTraitVal))
+        {
+            if (playerIsAttacker) attP *= 1f + attTraitVal;
+            else attE *= 1f + attTraitVal;
+        }
+        if (attTraits.TryGetValue("general_defense_bonus", out attTraitVal))
+        {
+            if (playerIsAttacker) defP *= 1f + attTraitVal;
+            else defE *= 1f + attTraitVal;
+        }
+
+        // Defender traits (applies to defender's attack and defense)
+        var defTraits = ArmySystem.GetGeneralTraitModifiers(defenderId);
+        if (defTraits.TryGetValue("general_attack_bonus", out float defTraitVal))
+        {
+            if (playerIsDefender) attP *= 1f + defTraitVal;
+            else attE *= 1f + defTraitVal;
+        }
+        if (defTraits.TryGetValue("general_defense_bonus", out defTraitVal))
+        {
+            if (playerIsDefender) defP *= 1f + defTraitVal;
+            else defE *= 1f + defTraitVal;
+        }
+
         // --- Şiddet: duruşa göre ---
         float intensity;
         if (war.OffensiveActive) intensity = CombatIntensity;
@@ -699,6 +726,9 @@ public static class WarSystem
         // %20 üstünlük olmadan "berabere" sayılır — gürültüyü puanlamaya yazmayalım.
         if (dealtToEnemy > dealtToPlayer * 1.2f) war.AttackerBattlesWon++;
         else if (dealtToPlayer > dealtToEnemy * 1.2f) war.DefenderBattlesWon++;
+
+        // M66.1: General XP award for player armies in combat
+        AwardGeneralXP(war, playerIsAttacker, playerIsDefender, dealtToEnemy, dealtToPlayer, attP, defE);
 
         // --- Kapitülasyon kontrolleri ---
         if (_disableCapitulationForTest)
@@ -922,6 +952,11 @@ public static class WarSystem
     // OYUNCUNUN bu ülkeyle savaşı (AI-vs-AI değil)
     public static War GetWarWith(string countryId) =>
         _wars.Find(w => !w.IsEnded && w.InvolvesPlayer &&
+            (w.DefenderId == countryId || w.AttackerId == countryId));
+
+    // M66.1: Get any active war involving a country (AI or player)
+    public static War GetWarForCountry(string countryId) =>
+        _wars.Find(w => !w.IsEnded &&
             (w.DefenderId == countryId || w.AttackerId == countryId));
 
     private static float GetAverageGeneralSkill()
@@ -1168,6 +1203,48 @@ public static class WarSystem
         return true;
     }
 
+    // ===== M66.1: General XP from Combat =====
+
+    /// <summary>
+    /// Awards General XP to player armies participating in combat.
+    /// Called from ResolveCombatDay after damage is calculated.
+    /// </summary>
+    private static void AwardGeneralXP(War war, bool playerIsAttacker, bool playerIsDefender,
+        float dealtToEnemy, float dealtToPlayer, float attP, float defE)
+    {
+        if (!ArmySystem.IsInitialized) return;
+
+        // Get player's armies
+        var playerArmies = ArmySystem.Armies.Where(a => a.CountryId == GM.PlayerCountryId && a.DivisionIds.Count > 0).ToList();
+        if (playerArmies.Count == 0) return;
+
+        // Base XP for participating in combat
+        int baseXp = 5;
+
+        // Bonus for active stance
+        int stanceBonus = 0;
+        if (playerIsAttacker && war.OffensiveActive) stanceBonus = 10;
+        else if (playerIsDefender && war.FrontlineStance) stanceBonus = 5;
+
+        // Bonus for combat effectiveness (damage ratio)
+        float damageRatio = dealtToEnemy > 0 && dealtToPlayer > 0
+            ? dealtToEnemy / Math.Max(1f, dealtToPlayer)
+            : 1f;
+        int effectivenessBonus = damageRatio > 1.5f ? 5 : (damageRatio > 1.2f ? 2 : 0);
+
+        int totalXpPerArmy = baseXp + stanceBonus + effectivenessBonus;
+
+        // Award XP to each player army
+        foreach (var army in playerArmies)
+        {
+            bool isAttacker = playerIsAttacker;
+            float dmgDealt = playerIsAttacker ? dealtToEnemy : dealtToPlayer;
+            float dmgTaken = playerIsAttacker ? dealtToPlayer : dealtToEnemy;
+
+            ArmySystem.AddGeneralXP(army.Id, totalXpPerArmy, isAttacker, dmgDealt, dmgTaken);
+        }
+    }
+
     // ===== M65.2b: Doctrine XP from War =====
 
     /// <summary>
@@ -1183,7 +1260,6 @@ public static class WarSystem
 
         // Bonus from casualties inflicted/taken
         int orgDamageDealt = (int)war.PlayerOrgDamage; // This tracks player's org damage
-        int orgDamageTaken = 0; // Would need tracking
 
         int totalXP = baseXP + (occupiedProvinces * 8) + (orgDamageDealt / 20); // Simplified formula
 

@@ -103,6 +103,11 @@ public static class ArmySystem
         public int MovementPathIndex;          // WaypointIds yürütme yolundaki şu anki hedef indeksi
         public float DaysPerProvince = 2f;     // bir ilden diğerine geçiş süresi (oyun günü)
         public float DaysRemainingInHop;       // mevcut hop'ta kalan gün
+
+        // M66.1: General XP, Level, Traits
+        public int GeneralXP { get; set; } = 0;
+        public int GeneralLevel { get; set; } = 1;
+        public List<string> Traits { get; set; } = new(); // Trait ID listesi (max 3)
     }
 
     // Eğitim kuyruğu öğesi
@@ -120,6 +125,51 @@ public static class ArmySystem
     private const float OrgRegenPerDay = 3f;     // ORG günde +3 (maks %100'e kadar)
     private const float HpRegenPerDay = 1f;      // HP günde +1 (ekipman harcar)
     private const int MinOrgFloor = 20;          // şablon ORG floor
+
+    // ===== M66.1: General XP & Level System =====
+    // XP thresholds for levels 1-5 (level 5 = max)
+    private static readonly int[] GeneralXpThresholds = { 0, 100, 250, 450, 700, 1000 };
+    private const int MaxGeneralLevel = 5;
+    private const int MaxTraitsPerGeneral = 3;
+
+    // Trait definitions (ID -> DisplayName)
+    private static readonly Dictionary<string, string> TraitNames = new()
+    {
+        { "offensive", "Offensive Doctrine" },
+        { "defensive", "Defensive Doctrine" },
+        { "logistics", "Logistics Expert" },
+        { "terrain_specialist", "Terrain Specialist" },
+        { "winter_specialist", "Winter Specialist" },
+        { "air_ground_coordination", "Air-Ground Coordination" },
+        { "naval_coordination", "Naval Coordination" },
+        { "trainer", "Trainer" }
+    };
+
+    // Trait effects (key -> value in basis points / 10000)
+    private static readonly Dictionary<string, Dictionary<string, int>> TraitEffects = new()
+    {
+        { "offensive", new Dictionary<string, int> { { "general_attack_bonus", 500 } } },          // +5% attack
+        { "defensive", new Dictionary<string, int> { { "general_defense_bonus", 500 } } },          // +5% defense
+        { "logistics", new Dictionary<string, int> { { "general_supply_bonus", 1000 } } },          // +10% supply
+        { "terrain_specialist", new Dictionary<string, int> { { "general_terrain_attack", 300 }, { "general_terrain_defense", 300 } } }, // +3% each
+        { "winter_specialist", new Dictionary<string, int> { { "general_winter_attrition_reduction", 5000 } } }, // -50% winter attrition
+        { "air_ground_coordination", new Dictionary<string, int> { { "general_air_support_bonus", 1000 } } },    // +10% air mult
+        { "naval_coordination", new Dictionary<string, int> { { "general_naval_attack_bonus", 500 } } },         // +5% naval attack
+        { "trainer", new Dictionary<string, int> { { "general_training_speed", 1500 } } }          // -15% training time
+    };
+
+    // Trait domain mapping for AI selection
+    private static readonly Dictionary<string, string> TraitDomains = new()
+    {
+        { "offensive", "land_attack" },
+        { "defensive", "land_defense" },
+        { "logistics", "supply" },
+        { "terrain_specialist", "land_attack" },
+        { "winter_specialist", "winter" },
+        { "air_ground_coordination", "air" },
+        { "naval_coordination", "naval" },
+        { "trainer", "training" }
+    };
 
     // ===== Senaryo başlangıç verisi (M17.2: army_start.json) =====
     private class ArmyStartData
@@ -342,6 +392,7 @@ public static class ArmySystem
 
         // Tümenleri oluştur
         var army = CreateArmy("1st Army");
+        army.CountryId = data.Id; // Set the country ID for the army
         for (int i = 0; i < actualDivs; i++)
         {
             var div = CreateDivision(template.Id);
@@ -851,6 +902,184 @@ public static class ArmySystem
     {
         return $"{FirstNames[DeterministicRNG.NextInt(0, FirstNames.Length)]} {LastNames[DeterministicRNG.NextInt(0, LastNames.Length)]}";
     }
+
+    // ===== M66.1: General XP, Level-Up & Traits =====
+
+    /// <summary>
+    /// General XP kazanımı - savaş olayından (WarSystem çağırır).
+    /// XP miktarı: ofansif/cephe duruşu, hasar verilen/alınan oranına göre.
+    /// </summary>
+    public static void AddGeneralXP(string armyId, int xp, bool isAttacker, float damageDealt, float damageTaken)
+    {
+        if (!_initialized) return;
+        var army = _armies.Find(a => a.Id == armyId);
+        if (army == null) return;
+
+        // Base XP from combat participation
+        int baseXp = xp;
+
+        // Bonus for active stance
+        if (WarSystem.GetWarWith(army.CountryId) is WarSystem.War war)
+        {
+            if (isAttacker && war.OffensiveActive) baseXp += 10;
+            if (!isAttacker && war.FrontlineStance) baseXp += 5;
+        }
+
+        // Bonus for damage efficiency
+        if (damageDealt > damageTaken * 1.5f) baseXp += 5;
+
+        army.GeneralXP += baseXp;
+        GD.Print($"[Army] General {army.GeneralName} ({army.Id}) kazandı: +{baseXp} XP (toplam: {army.GeneralXP})");
+
+        // Check level up
+        CheckLevelUp(army);
+    }
+
+    /// <summary>
+    /// Seviye atlama kontrolü ve trait ataması.
+    /// </summary>
+    private static void CheckLevelUp(Army army)
+    {
+        int currentLevel = army.GeneralLevel;
+        int newLevel = currentLevel;
+
+        // Find highest level reached
+        for (int lvl = currentLevel + 1; lvl <= MaxGeneralLevel; lvl++)
+        {
+            if (army.GeneralXP >= GeneralXpThresholds[lvl])
+                newLevel = lvl;
+            else
+                break;
+        }
+
+        if (newLevel > currentLevel)
+        {
+            army.GeneralLevel = newLevel;
+            army.GeneralSkill = Math.Min(5, army.GeneralSkill + 1); // +1 skill per level, max 5
+
+            GD.Print($"[Army] General {army.GeneralName} SEVİYE ATLADI! Level {currentLevel} → {newLevel}, Skill {army.GeneralSkill}");
+
+            // Assign trait on level up (max 3 traits total)
+            if (army.Traits.Count < MaxTraitsPerGeneral)
+            {
+                string newTrait = AssignTrait(army);
+                if (!string.IsNullOrEmpty(newTrait))
+                {
+                    army.Traits.Add(newTrait);
+                    GD.Print($"[Army] General {army.GeneralName} yeni trait kazandı: {TraitNames.GetValueOrDefault(newTrait, newTrait)}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deterministik trait ataması - ordunun ülkesine ve domaine göre.
+    /// Oyuncu/AI aynı algoritma kullanır.
+    /// </summary>
+    private static string AssignTrait(Army army)
+    {
+        var availableTraits = TraitNames.Keys.Where(t => !army.Traits.Contains(t)).ToList();
+        if (availableTraits.Count == 0) return "";
+
+        // AI için: ülkenin ihtiyaç duyduğu domain'e göre
+        // Oyuncu için: deterministik (ordunun ID'sine dayalı hash)
+        string neededDomain = GetNeededDomain(army);
+
+        // Filter traits by needed domain if possible
+        var domainTraits = availableTraits.Where(t => TraitDomains.GetValueOrDefault(t) == neededDomain).ToList();
+        var candidates = domainTraits.Count > 0 ? domainTraits : availableTraits;
+
+        // Deterministic selection based on army ID
+        int hash = army.Id.GetHashCode();
+        int index = Math.Abs(hash) % candidates.Count;
+        return candidates[index];
+    }
+
+    /// <summary>
+    /// Ülkenin/ordunun hangi domain'de trait'e ihtiyaç duyduğunu belirle.
+    /// AI için heuristic, oyuncu için deterministik.
+    /// </summary>
+    private static string GetNeededDomain(Army army)
+    {
+        var country = CountryDatabase.Get(army.CountryId);
+        if (country == null) return "land_attack";
+
+        // Heuristic: evaluate country's weaknesses/strengths
+        // Low supply → logistics
+        // Many mountain/forest provinces → terrain_specialist
+        // Cold climate → winter_specialist
+        // Strong air force → air_ground_coordination
+        // Naval focus → naval_coordination
+        // High training queue → trainer
+        // Default: offensive/defensive based on doctrine
+
+        // Simple deterministic: based on country ID hash
+        int hash = army.CountryId.GetHashCode();
+        string[] domains = { "land_attack", "land_defense", "supply", "land_attack", "winter", "air", "naval", "training" };
+        return domains[Math.Abs(hash) % domains.Length];
+    }
+
+    /// <summary>
+    /// Belirli bir ülke için genel trait modifikatörlerini topla (tüm orduların trait'lerinden).
+    /// Tüketiciler (WarSystem, SupplySystem, vb.) bunu çağırır.
+    /// </summary>
+    public static Dictionary<string, float> GetGeneralTraitModifiers(string countryId)
+    {
+        var modifiers = new Dictionary<string, float>();
+
+        foreach (var army in _armies.Where(a => a.CountryId == countryId))
+        {
+            foreach (var traitId in army.Traits)
+            {
+                if (TraitEffects.TryGetValue(traitId, out var effects))
+                {
+                    foreach (var kv in effects)
+                    {
+                        // Convert basis points to float (500 bp = 0.05 = 5%)
+                        float value = kv.Value / 10000f;
+                        modifiers[kv.Key] = modifiers.GetValueOrDefault(kv.Key) + value;
+                    }
+                }
+            }
+        }
+
+        return modifiers;
+    }
+
+    /// <summary>
+    /// Belirli bir ordu için trait modifikatörlerini al.
+    /// </summary>
+    public static Dictionary<string, float> GetArmyTraitModifiers(string armyId)
+    {
+        var modifiers = new Dictionary<string, float>();
+        var army = _armies.Find(a => a.Id == armyId);
+        if (army == null) return modifiers;
+
+        foreach (var traitId in army.Traits)
+        {
+            if (TraitEffects.TryGetValue(traitId, out var effects))
+            {
+                foreach (var kv in effects)
+                {
+                    float value = kv.Value / 10000f;
+                    modifiers[kv.Key] = modifiers.GetValueOrDefault(kv.Key) + value;
+                }
+            }
+        }
+
+        return modifiers;
+    }
+
+    /// <summary>
+    /// Trait ismi al (UI için)
+    /// </summary>
+    public static string GetTraitName(string traitId) =>
+        TraitNames.GetValueOrDefault(traitId, traitId);
+
+    /// <summary>
+    /// Tüm mevcut trait'ler (UI için)
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> AllTraits => TraitNames;
 
     // ===== Getters (UI için) =====
 

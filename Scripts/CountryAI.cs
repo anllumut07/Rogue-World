@@ -224,6 +224,12 @@ public static class CountryAI
                         GD.Print($"[AI] {data.Id}: tümen eğitimi tamamlandı → {st.Divisions} tümen");
                 }
             }
+
+            // M66.1: AI General yönetimi (ayda bir)
+            if (GM.TotalDays % 30 == 0)
+            {
+                TickGenerals(st, data);
+            }
         }
     }
 
@@ -1037,6 +1043,45 @@ public static class CountryAI
         if (IsMajor(data) && (landXP + navalXP + airXP + strategicXP) > 0)
         {
             GD.Print($"[AIDoctrineXP] {data.Id} barışçıl XP: Land={landXP}, Naval={navalXP}, Air={airXP}, Strategic={strategicXP}");
+        }
+    }
+
+    /// <summary>
+    /// M66.1: AI General yönetimi — XP dağıtımı, level-up, trait seçimi.
+    /// Ayda bir çağrılır (DailyTick'te TotalDays % 30 == 0).
+    /// AI orduları savaşta XP kazanır, level atlar, trait seçer.
+    /// </summary>
+    private static void TickGenerals(AIState st, CountryData data)
+    {
+        if (!ArmySystem.IsInitialized) return;
+
+        // Get AI's armies
+        var aiArmies = ArmySystem.Armies.Where(a => a.CountryId == data.Id && a.DivisionIds.Count > 0).ToList();
+        if (aiArmies.Count == 0) return;
+
+        // Check if country is at war
+        var enemiesAtWar = WarSystem.GetEnemiesAtWar(data.Id);
+        bool atWar = enemiesAtWar.Count > 0;
+
+        foreach (var army in aiArmies)
+        {
+            // Base XP from training/peace (small)
+            int baseXp = atWar ? 3 : 1;
+
+            // Award XP to general
+            ArmySystem.AddGeneralXP(army.Id, baseXp, atWar, 10f, 5f);
+
+            // Check for level up and trait assignment (handled in AddGeneralXP -> CheckLevelUp)
+            // AI trait selection is deterministic in ArmySystem.AssignTrait
+        }
+
+        // Log for major countries
+        if (IsMajor(data))
+        {
+            foreach (var army in aiArmies)
+            {
+                GD.Print($"[AIGeneral] {data.Id} ordu {army.Name} (Gen. {army.GeneralName}): XP={army.GeneralXP}, Level={army.GeneralLevel}, Skill={army.GeneralSkill}, Traits={string.Join(",", army.Traits)}");
+            }
         }
     }
 

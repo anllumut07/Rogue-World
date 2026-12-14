@@ -385,7 +385,23 @@ public static class SaveLoadTest
         int playerTpls = ArmySystem.Templates.Count;
         int playerArmys = ArmySystem.Armies.Count;
         int training = ArmySystem.TrainingQueue.Count;
-        sb.AppendLine($"Ordu (oyuncu): tümen={playerDivs}, şablon={playerTpls}, ordu={playerArmys}, eğitim={training}");
+
+        // M66.1: General info
+        int generalCount = 0;
+        int totalGeneralXP = 0;
+        int totalGeneralLevel = 0;
+        int totalTraits = 0;
+        var generalHash = 0;
+        foreach (var a in ArmySystem.Armies.Where(a => a.CountryId == playerId))
+        {
+            generalCount++;
+            totalGeneralXP += a.GeneralXP;
+            totalGeneralLevel += a.GeneralLevel;
+            totalTraits += a.Traits.Count;
+            generalHash = generalHash * 31 + (a.Id + "|" + a.GeneralName + "|" + a.GeneralSkill + "|" + a.GeneralXP + "|" + a.GeneralLevel + "|" + string.Join(",", a.Traits)).GetHashCode();
+        }
+        int avgLevel = generalCount > 0 ? totalGeneralLevel / generalCount : 0;
+        sb.AppendLine($"Ordu (oyuncu): tümen={playerDivs}, şablon={playerTpls}, ordu={playerArmys}, eğitim={training}, generaller={generalCount}, toplamXP={totalGeneralXP}, ortLevel={avgLevel}, toplamTrait={totalTraits}, generalHash={generalHash}");
 
         // --- Diplomasi ---
         int factions = DiplomacySystem.Factions.Count;

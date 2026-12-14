@@ -907,8 +907,12 @@
     "Prerequisites": [
       "cyber_warfare"
     ],
-    "Effects": [],
-    "Modifiers": {}
+    "Effects": [
+      "+5% Land Attack"
+    ],
+    "Modifiers": {
+      "land_attack": 0.05
+    }
   },
   {
     "Id": "autonomous_weapons",
@@ -937,8 +941,12 @@
     "Prerequisites": [
       "combat_drones"
     ],
-    "Effects": [],
-    "Modifiers": {}
+    "Effects": [
+      "+5% Land Attack"
+    ],
+    "Modifiers": {
+      "land_attack": 0.05
+    }
   },
   {
     "Id": "cruise_missiles",
@@ -948,8 +956,12 @@
     "Cost": 200,
     "Description": "Güdümlü füzeler — uzun menzilli, hassas non-nükleer saldırı kapasitesi.",
     "Prerequisites": [],
-    "Effects": [],
-    "Modifiers": {}
+    "Effects": [
+      "+10% Land Attack"
+    ],
+    "Modifiers": {
+      "land_attack": 0.10
+    }
   },
   {
     "Id": "ballistic_missiles",
@@ -961,8 +973,12 @@
     "Prerequisites": [
       "cruise_missiles"
     ],
-    "Effects": [],
-    "Modifiers": {}
+    "Effects": [
+      "+5% Land Attack"
+    ],
+    "Modifiers": {
+      "land_attack": 0.05
+    }
   },
   {
     "Id": "hypersonic_glide_vehicles",

@@ -7181,12 +7181,12 @@ private void RunGeneralTraitTest()
         PlayerCountryData.ManpowerPool = 500000;
     }
 
+    // Initialize army FIRST (before war declaration)
+    ArmySystem.Initialize(PlayerCountryData);
+
     CasusBelliSystem.GrantImmediateJustification(PlayerCountryId, targetId, "historical_event");
     DiplomacySystem.DeclareWar(targetId);
     WarSystem.SetOffensive(targetId, true);
-
-    // Re-initialize army with new equipment
-    ArmySystem.Initialize(PlayerCountryData);
 
     // Simple test: 10 days of combat, then save/load verification
     GD.Print("[GeneralTrait] 10 gün çatışma ilerletiliyor...");
@@ -7219,14 +7219,11 @@ private void RunGeneralTraitTest()
     GD.Print("[GeneralTrait] Kayıt yazılıyor...");
     SaveSystem.SaveTestFile();
 
+    // Advance 5 more days (using AdvanceDaysForTest to properly increment TotalDays)
+    AdvanceDaysForTest(5);
+
     // Get summary before load (only general-related fields)
     string summaryBefore = BuildGeneralSummary();
-
-    // Advance 5 more days
-    for (int i = 0; i < 5; i++)
-    {
-        DailyTick();
-    }
 
     // Load
     GD.Print("[GeneralTrait] Kayıt yükleniyor...");
@@ -7239,10 +7236,7 @@ private void RunGeneralTraitTest()
     }
 
     // Advance same 5 days
-    for (int i = 0; i < 5; i++)
-    {
-        DailyTick();
-    }
+    AdvanceDaysForTest(5);
 
     // Get summary after load
     string summaryAfter = BuildGeneralSummary();

@@ -410,6 +410,7 @@ public static class ArmySystem
             div.CurrentHp = div.MaxHp;
             div.ArmyId = army.Id;
             div.TrainingDaysLeft = 0; // dağıtılmış
+            army.DivisionIds.Add(div.Id); // FIX: Add division to army's division list
         }
 
         _initialized = true;

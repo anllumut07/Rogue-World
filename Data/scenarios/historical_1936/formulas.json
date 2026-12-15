@@ -1,5 +1,6 @@
 {
   "Description": "Historical 1936 scenario: formulas for deriving game values from historical inputs.",
+  "NOTE": "PLACEHOLDER — This file is currently a copy of modern_world/formulas.json. For 1936 historical accuracy, the following values need adjustment: GdpPerCivFactory/GdpPerMilFactory/GdpPerDockyard (1936 economics were different), ManpowerPercent (mobilization was higher), ResourceUnits (different resource classifications), StabilityByRegime/WarSupportByRegime (1936 political landscape), TechnologyLevel thresholds (1936 tech levels), EquipmentStart multipliers (1936 equipment quality). ResearchSlotsByTechLevel and StartingTechEraByTechLevel are 1936-appropriate (tech levels 1-4 map to pre-WWII eras).",
   "CivFactories": {
     "Formula": "CivFactories = GdpBillionUsd / GdpPerCivFactory, min=MinCiv, max=MaxCiv",
     "GdpPerCivFactory": 12,

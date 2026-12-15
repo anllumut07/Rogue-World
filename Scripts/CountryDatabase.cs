@@ -347,6 +347,8 @@ public static class CountryDatabase
     // formulas.json yapısı
     private class Formulas
     {
+        public string Description { get; set; } = "";  // JSON root "Description" alanı
+        public string NOTE { get; set; } = "";         // JSON root "NOTE" alanı
         public CivFactoriesFormula CivFactories { get; set; } = new();
         public MilFactoriesFormula MilFactories { get; set; } = new();
         public DockyardsFormula Dockyards { get; set; } = new();
@@ -359,13 +361,14 @@ public static class CountryDatabase
         public TechnologyLevelFormula TechnologyLevel { get; set; } = new(); // M17.4
         public EquipmentStartFormula EquipmentStart { get; set; } = new();   // M17.4
     }
-    private class CivFactoriesFormula { public double GdpPerCivFactory { get; set; } = 12; public int MinCiv { get; set; } = 2; public int MaxCiv { get; set; } = 150; }
-    private class MilFactoriesFormula { public double GdpPerMilFactory { get; set; } = 6; public int MinMil { get; set; } = 1; public int MaxMil { get; set; } = 80; }
-    private class DockyardsFormula { public double GdpPerDockyard { get; set; } = 60; public int MinDock { get; set; } = 0; public int MaxDock { get; set; } = 30; }
-    private class ManpowerPoolFormula { public double ManpowerPercent { get; set; } = 1.0; }
-    private class StartingDivisionsFormula { public int TroopsPerDivision { get; set; } = 15000; public int MinDivisions { get; set; } = 1; public int MaxDivisions { get; set; } = 120; }
+    private class CivFactoriesFormula { public string Formula { get; set; } = ""; public double GdpPerCivFactory { get; set; } = 12; public int MinCiv { get; set; } = 2; public int MaxCiv { get; set; } = 150; }
+    private class MilFactoriesFormula { public string Formula { get; set; } = ""; public double GdpPerMilFactory { get; set; } = 6; public int MinMil { get; set; } = 1; public int MaxMil { get; set; } = 80; }
+    private class DockyardsFormula { public string Formula { get; set; } = ""; public double GdpPerDockyard { get; set; } = 60; public int MinDock { get; set; } = 0; public int MaxDock { get; set; } = 30; }
+    private class ManpowerPoolFormula { public string Formula { get; set; } = ""; public double ManpowerPercent { get; set; } = 1.0; }
+    private class StartingDivisionsFormula { public string Formula { get; set; } = ""; public int TroopsPerDivision { get; set; } = 15000; public int MinDivisions { get; set; } = 1; public int MaxDivisions { get; set; } = 120; }
     private class PoliticsFormula
     {
+        public string Formula { get; set; } = "";
         public int StartingPP { get; set; } = 30;
         public Dictionary<string, int> StabilityByRegime { get; set; } = new();
         public int WarSupportBase { get; set; } = 15;
@@ -374,6 +377,7 @@ public static class CountryDatabase
     }
     private class ResearchSlotsFormula
     {
+        public string Formula { get; set; } = "";
         public int HighGdpThreshold { get; set; } = 2000;
         public int MediumGdpThreshold { get; set; } = 200;
         public int HighSlots { get; set; } = 4;
@@ -382,6 +386,7 @@ public static class CountryDatabase
     }
     private class DefaultsFormula
     {
+        public string Formula { get; set; } = "";
         public int ActiveMilitaryThousands { get; set; } = 50;
         public double DefenseBudgetPercentGdp { get; set; } = 2.0;
         public string OilClass { get; set; } = "none";
@@ -395,49 +400,63 @@ public static class CountryDatabase
     // M17.4: Teknoloji seviyesi (1-4) — kişi başı GSYİH ve savunma bütçesinden
     private class TechnologyLevelFormula
     {
+        public string Formula { get; set; } = "";
         public double GdpPerCapitaWeight { get; set; } = 1.0;     // GSYİH/kişi (bin $) çarpanı
         public double DefenseBudgetWeight { get; set; } = 2.0;      // Savunma bütçesi % çarpanı
         public int Level4Threshold { get; set; } = 35;
         public int Level3Threshold { get; set; } = 15;
         public int Level2Threshold { get; set; } = 5;
         // Araştırma slotları seviyeye göre (boşsa GDP eşikleri kullanılır)
-        public Dictionary<int, int> ResearchSlotsByTechLevel { get; set; } = new();
+        public Dictionary<string, int> ResearchSlotsByTechLevel { get; set; } = new();
         // M17.4: başlangıç teknolojileri — seviyenin araştırmış sayıldığı Era eşiği
         // (0 = hiçbir teknoloji araştırılmamış başla; boşsa başlangıç teknolojisi yok)
-        public Dictionary<int, int> StartingTechEraByTechLevel { get; set; } = new();
+        public Dictionary<string, int> StartingTechEraByTechLevel { get; set; } = new();
     }
 
     // M17.4: Modern ekipman başlangıcı — tümen sayısı × teknoloji seviyesi çarpanı
     // StockPerDivisionByTechLevel boşsa formül devre dışıdır (eski davranış korunur)
     private class EquipmentStartFormula
     {
+        public string Formula { get; set; } = "";
         public double BaseStockPerDivision { get; set; } = 1.0;    // temel çarpan (1.0 = tam donanım)
-        public Dictionary<int, double> StockPerDivisionByTechLevel { get; set; } = new();
+        public Dictionary<string, double> StockPerDivisionByTechLevel { get; set; } = new();
     }
 
     private static Formulas LoadFormulas()
     {
         // M17.4: formüller senaryo başına bir kez yüklenir (cache)
         if (_formulasCached != null) return _formulasCached;
-        var def = new Formulas();
-        if (string.IsNullOrEmpty(FormulasPath) || !Godot.FileAccess.FileExists(FormulasPath))
+
+        if (string.IsNullOrEmpty(FormulasPath))
         {
-            _formulasCached = def; // default formüller
-            return _formulasCached;
+            throw new System.IO.FileNotFoundException(
+                $"FormulasPath is not set for scenario '{ScenarioSystem.ActiveId}'. " +
+                $"Check ScenarioSystem.ActiveFormulasPath configuration."
+            );
+        }
+        if (!Godot.FileAccess.FileExists(FormulasPath))
+        {
+            throw new System.IO.FileNotFoundException(
+                $"Zorunlu veri dosyası eksik: {FormulasPath} (senaryo: {ScenarioSystem.ActiveId}). " +
+                $"Bu dosya modern senaryo için formül katsayılarını içerir."
+            );
         }
 
         try
         {
             string json = Godot.FileAccess.GetFileAsString(FormulasPath);
-            var loaded = JsonSerializer.Deserialize<Formulas>(json, new JsonSerializerOptions { IncludeFields = true });
-            _formulasCached = loaded ?? def;
+            var loaded = JsonSerializer.Deserialize<Formulas>(json, new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true });
+            _formulasCached = loaded ?? throw new System.InvalidOperationException(
+                $"formulas.json parse edildi ama null döndü: {FormulasPath} (senaryo: {ScenarioSystem.ActiveId})"
+            );
             return _formulasCached;
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not System.IO.FileNotFoundException)
         {
-            GD.PrintErr($"CountryDatabase: formulas.json okunamadı, varsayılan kullanılıyor: {e.Message}");
-            _formulasCached = def;
-            return _formulasCached;
+            throw new System.IO.IOException(
+                $"formulas.json okunamadı/parse edilemedi: {FormulasPath} (senaryo: {ScenarioSystem.ActiveId}). " +
+                $"Hata: {e.Message}", e
+            );
         }
     }
 
@@ -451,7 +470,7 @@ public static class CountryDatabase
         var f = LoadFormulas();
         if (f.EquipmentStart.StockPerDivisionByTechLevel.Count == 0) return 0;
         return f.EquipmentStart.BaseStockPerDivision
-             * f.EquipmentStart.StockPerDivisionByTechLevel.GetValueOrDefault(data.TechLevel, 0);
+             * f.EquipmentStart.StockPerDivisionByTechLevel.GetValueOrDefault(data.TechLevel.ToString(), 0);
     }
 
     // M17.4: Ülkenin teknoloji seviyesi (1-4); klasik senaryoda 1 döner
@@ -469,7 +488,7 @@ public static class CountryDatabase
         if (data == null) return 0;
         var f = LoadFormulas();
         if (f.TechnologyLevel.StartingTechEraByTechLevel.Count == 0) return 0;
-        return f.TechnologyLevel.StartingTechEraByTechLevel.GetValueOrDefault(data.TechLevel, 0);
+        return f.TechnologyLevel.StartingTechEraByTechLevel.GetValueOrDefault(data.TechLevel.ToString(), 0);
     }
 
     private static CountryData DeriveFromCountryInput(CountryInput c, Formulas f, string name, string capital)
@@ -527,7 +546,7 @@ public static class CountryDatabase
         // Araştırma slotları — M17.4: teknoloji seviyesine göre (boşsa GDP eşikleri)
         int rslots;
         if (f.TechnologyLevel.ResearchSlotsByTechLevel.Count > 0)
-            rslots = f.TechnologyLevel.ResearchSlotsByTechLevel.GetValueOrDefault(techLevel, f.ResearchSlots.LowSlots);
+            rslots = f.TechnologyLevel.ResearchSlotsByTechLevel.GetValueOrDefault(techLevel.ToString(), f.ResearchSlots.LowSlots);
         else if (gdp > f.ResearchSlots.HighGdpThreshold) rslots = f.ResearchSlots.HighSlots;
         else if (gdp > f.ResearchSlots.MediumGdpThreshold) rslots = f.ResearchSlots.MediumSlots;
         else rslots = f.ResearchSlots.LowSlots;

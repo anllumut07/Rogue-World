@@ -26,9 +26,7 @@ func _ready() -> void:
 func _setup_title_bar() -> void:
 	UITheme.style_label(panel_title, UITheme.GOLD, UITheme.FONT_TITLE)
 	UITheme.style_button(close_btn, true)
-
-	# Make title bar draggable
-	title_bar.gui_input.connect(_on_title_bar_gui_input)
+	# Title bar drag is handled in _gui_input
 
 func _load_settings() -> void:
 	# Default settings
@@ -348,10 +346,23 @@ func _save_setting(section: String, key: String, value: Variant) -> void:
 	config.set_value(section, key, value)
 	config.save("user://settings.cfg")
 
-func _on_title_bar_gui_input(event: InputEvent) -> void:
+var _dragging: bool = false
+var _drag_start: Vector2 = Vector2.ZERO
+
+func _gui_input(event: InputEvent) -> void:
+	# Handle title bar dragging
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
+		var title_bar_rect = title_bar.get_rect()
+		var local_mouse = get_local_mouse_position()
+		if event.pressed and title_bar_rect.has_point(local_mouse):
+			_dragging = true
+			_drag_start = event.position
 			get_viewport().set_input_as_handled()
+		elif not event.pressed:
+			_dragging = false
+	elif event is InputEventMouseMotion and _dragging:
+		position += event.relative
+		get_viewport().set_input_as_handled()
 
 func _on_reset_pressed() -> void:
 	# Show confirmation dialog

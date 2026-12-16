@@ -58,8 +58,8 @@ func _setup_panel_signals() -> void:
 		if close_btn:
 			close_btn.pressed.connect(_on_panel_close_pressed.bind(panel_name))
 
-	# Backdrop click closes topmost panel
-	panel_backdrop.gui_input.connect(_on_backdrop_gui_input)
+	# Backdrop click closes topmost panel - use viewport input event
+	get_viewport().input_event.connect(_on_viewport_input_event)
 
 	# HUD panel buttons
 	var diplomacy_btn = hud.get_node_or_null("RightSection/PanelButtons/DiplomacyBtn")
@@ -73,10 +73,15 @@ func _setup_panel_signals() -> void:
 func _on_panel_close_pressed(panel_name: String) -> void:
 	close_panel(panel_name)
 
-func _on_backdrop_gui_input(event: InputEvent) -> void:
+func _on_viewport_input_event(event: InputEvent, viewport: Viewport) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# Check if click is on backdrop (not on a panel)
 		if open_panels.size() > 0:
-			close_panel(open_panels[-1])
+			var mouse_pos = get_viewport().get_mouse_position()
+			var top_panel = panels[open_panels[-1]]
+			if not top_panel.get_rect().has_point(top_panel.to_local(mouse_pos)):
+				# Click is outside the top panel, close it
+				close_panel(open_panels[-1])
 
 ## Public API
 

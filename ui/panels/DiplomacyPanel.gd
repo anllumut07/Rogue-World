@@ -20,6 +20,10 @@ var factions_tab: Control = null
 var guarantees_tab: Control = null
 var actions_tab: Control = null
 
+## Drag state
+var _dragging: bool = false
+var _drag_start: Vector2 = Vector2.ZERO
+
 func _ready() -> void:
 	_setup_title_bar()
 	_build_content()
@@ -27,9 +31,7 @@ func _ready() -> void:
 func _setup_title_bar() -> void:
 	UITheme.style_label(panel_title, UITheme.GOLD, UITheme.FONT_TITLE)
 	UITheme.style_button(close_btn, true)
-
-	# Make title bar draggable
-	title_bar.gui_input.connect(_on_title_bar_gui_input)
+	# Title bar drag is handled in _gui_input
 
 func _build_content() -> void:
 	# Create tab container for diplomacy sections
@@ -73,7 +75,7 @@ func _create_relations_tab() -> Control:
 	item_list.theme = UITheme.get_theme()
 	item_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	item_list.select_mode = 0  # SELECT_MODE_SINGLE
+	item_list.select_mode = 0  # SELECT_SINGLE
 	item_list.item_selected.connect(_on_country_selected)
 	container.add_child(item_list)
 
@@ -172,14 +174,20 @@ func _populate_relations(item_list: ItemList) -> void:
 		else:
 			item_list.set_item_custom_bg_color(item_list.get_item_count() - 1, UITheme.RED)
 
-func _on_title_bar_gui_input(event: InputEvent) -> void:
+func _gui_input(event: InputEvent) -> void:
+	# Handle title bar dragging
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			# Start drag
+		var title_bar_rect = title_bar.get_rect()
+		var local_mouse = get_local_mouse_position()
+		if event.pressed and title_bar_rect.has_point(local_mouse):
+			_dragging = true
+			_drag_start = event.position
 			get_viewport().set_input_as_handled()
 		elif not event.pressed:
-			# End drag - position already updated by Godot
-			pass
+			_dragging = false
+	elif event is InputEventMouseMotion and _dragging:
+		position += event.relative
+		get_viewport().set_input_as_handled()
 
 func _on_country_selected(index: int) -> void:
 	var item_list = content.get_node("TabContainer/Relations/ItemList")

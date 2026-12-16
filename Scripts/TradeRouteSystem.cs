@@ -112,6 +112,8 @@ public static class TradeRouteSystem
     // ===== Public API =====
 
     public static IReadOnlyDictionary<string, TradeCorridor> Corridors => _corridors;
+    // Soak test debug
+    public static int GetRouteCount() => _corridors.Count;
     public static IReadOnlyDictionary<string, CorridorIncident> ActiveIncidents => _activeIncidents;
 
     /// <summary>Sistemi başlatır (GameManager._Ready'de çağrılır).</summary>

@@ -94,6 +94,9 @@ public static class CareerEventSystem
     public static int DaysBlockedRemaining => _daysBlockedRemaining;
     public static IReadOnlyList<CareerEventRecord> PastEvents => _pastEvents;
 
+    // Soak test debug
+    public static int GetPastEventsCount() => _pastEvents.Count;
+
     public static void Initialize()
     {
         GD.Print("[CareerEventSystem] Kariyer olay sistemi hazır.");

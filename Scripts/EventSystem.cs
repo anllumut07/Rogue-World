@@ -180,6 +180,10 @@ public static class EventSystem
         return st;
     }
 
+    // Soak test debug
+    public static int GetStatesCount() => _states.Count;
+    public static int GetPendingEventsCount() => _pendingEvents.Count;
+
     // ===== Günlük tick =====
 
     public static void DailyTick()

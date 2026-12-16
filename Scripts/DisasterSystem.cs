@@ -82,6 +82,7 @@ public static class DisasterSystem
 
     private static readonly List<ActiveDisaster> _active = new();     // devam eden afetler
     private static readonly List<DisasterRecord> _history = new();    // geçmiş afet kayıtları
+    private const int MaxDisasterHistory = 500; // Bellek koruması
     private static bool _testMode; // --disaster-test: olasılığı artırır
 
     private static GameManager GM => GameManager.Instance;
@@ -293,6 +294,12 @@ public static class DisasterSystem
             Severity = severity,
             Region = region
         });
+
+        // Cleanup old history (keep last MaxDisasterHistory)
+        if (_history.Count > MaxDisasterHistory)
+        {
+            _history.RemoveRange(0, _history.Count - MaxDisasterHistory);
+        }
 
         // Göstergelere tek seferlik şok uygula (M26.2'de iyileşme gelecek)
         foreach (var kv in def.Impacts)

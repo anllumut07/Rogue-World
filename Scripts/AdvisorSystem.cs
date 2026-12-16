@@ -217,6 +217,9 @@ public static class AdvisorSystem
         return _adviceHistory.TakeLast(count).ToList();
     }
 
+    // Soak test debug
+    public static int GetAdviceHistoryCount() => _adviceHistory.Count;
+
     /// <summary>Cooldown kalan gün sayısı (0 = cooldown yok).</summary>
     public static int GetCooldownDaysRemaining(AdvisorType type)
     {

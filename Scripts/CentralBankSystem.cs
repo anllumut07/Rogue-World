@@ -114,6 +114,7 @@ public static class CentralBankSystem
     private static readonly Dictionary<string, CentralBankState> _centralBanks = new();
     private static readonly Dictionary<string, IMFProgram> _imfPrograms = new();
     private static readonly List<IMFReview> _reviewHistory = new();
+    private const int MaxReviewHistory = 500; // Bellek koruması
     private static bool _initialized = false;
 
     // ===== Public API =====
@@ -121,6 +122,9 @@ public static class CentralBankSystem
     public static IReadOnlyDictionary<string, CentralBankState> CentralBanks => _centralBanks;
     public static IReadOnlyDictionary<string, IMFProgram> IMFPrograms => _imfPrograms;
     public static IReadOnlyList<IMFReview> ReviewHistory => _reviewHistory;
+
+    // Soak test debug
+    public static int GetReviewHistoryCount() => _reviewHistory.Count;
 
     /// <summary>Sistemi başlatır (GameManager._Ready'de çağrılır).</summary>
     public static void Initialize()
@@ -622,6 +626,12 @@ public static class CentralBankSystem
             UnmetConditions = unmetConditions.ToArray(),
             Disbursement = disbursement
         });
+
+        // Cleanup old review history (keep last MaxReviewHistory)
+        if (_reviewHistory.Count > MaxReviewHistory)
+        {
+            _reviewHistory.RemoveRange(0, _reviewHistory.Count - MaxReviewHistory);
+        }
     }
 
     /// <summary>Özet loglar.</summary>

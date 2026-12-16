@@ -72,6 +72,7 @@ public static class WarSystem
     // ===== Durum =====
     private static bool _initialized;
     private static readonly List<War> _wars = new();
+    private const int MaxWarsHistory = 500; // Bellek koruması
 
     // M10: War goal PP indirimleri — hedef ülke id → indirim yüzdesi (0-100).
     // Olay/odak efektleri "war goal" verince o hedefe savaş ilanı ucuzlar.
@@ -420,6 +421,12 @@ public static class WarSystem
 
         // M49.2: işgal kaydı savaşa özgüdür — kapitülasyonda da düşer.
         OccupationSystem.EndWar(war);
+
+        // Cleanup old wars (keep last MaxWarsHistory)
+        if (_wars.Count > MaxWarsHistory)
+        {
+            _wars.RemoveRange(0, _wars.Count - MaxWarsHistory);
+        }
 
         // M42.1: kaybeden tarafı işaretle (savaş puanı)
         if (string.Equals(winnerId, war.AttackerId, StringComparison.OrdinalIgnoreCase))
@@ -865,6 +872,12 @@ public static class WarSystem
         // M49.2: işgal kaydı savaşa özgüdür — savaş bitince düşer.
         OccupationSystem.EndWar(war);
 
+        // Cleanup old wars (keep last MaxWarsHistory)
+        if (_wars.Count > MaxWarsHistory)
+        {
+            _wars.RemoveRange(0, _wars.Count - MaxWarsHistory);
+        }
+
         var loser = CountryDatabase.Get(war.DefenderId);
         var winner = CountryDatabase.Get(war.AttackerId) ?? Player;
 
@@ -918,6 +931,12 @@ public static class WarSystem
 
         // M49.2: işgal kaydı savaşa özgüdür — savaş bitince düşer.
         OccupationSystem.EndWar(war);
+
+        // Cleanup old wars (keep last MaxWarsHistory)
+        if (_wars.Count > MaxWarsHistory)
+        {
+            _wars.RemoveRange(0, _wars.Count - MaxWarsHistory);
+        }
 
         var winner = CountryDatabase.Get(war.DefenderId);
         if (Player != null)

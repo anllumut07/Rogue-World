@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://br6a8w3kunsis"
+
+[deps]
+
+files=["res://QA/memory_soak_windowed_20261210_221355.elapsed.translation", "res://QA/memory_soak_windowed_20261210_221355.pid.translation", "res://QA/memory_soak_windowed_20261210_221355.rss.translation", "res://QA/memory_soak_windowed_20261210_221355.vms.translation", "res://QA/memory_soak_windowed_20261210_221355.phys.translation", "res://QA/memory_soak_windowed_20261210_221355.godot.translation", "res://QA/memory_soak_windowed_20261210_221355.godot.translation", "res://QA/memory_soak_windowed_20261210_221355.godot.translation", "res://QA/memory_soak_windowed_20261210_221355.id.translation", "res://QA/memory_soak_windowed_20261210_221355.frame.translation", "res://QA/memory_soak_windowed_20261210_221355.fps.translation", "res://QA/memory_soak_windowed_20261210_221355.managed.translation", "res://QA/memory_soak_windowed_20261210_221355.gc.translation", "res://QA/memory_soak_windowed_20261210_221355.status.translation"]
+
+source_file="res://QA/memory_soak_windowed_20261210_221355.csv"
+dest_files=["res://QA/memory_soak_windowed_20261210_221355.elapsed.translation", "res://QA/memory_soak_windowed_20261210_221355.pid.translation", "res://QA/memory_soak_windowed_20261210_221355.rss.translation", "res://QA/memory_soak_windowed_20261210_221355.vms.translation", "res://QA/memory_soak_windowed_20261210_221355.phys.translation", "res://QA/memory_soak_windowed_20261210_221355.godot.translation", "res://QA/memory_soak_windowed_20261210_221355.godot.translation", "res://QA/memory_soak_windowed_20261210_221355.godot.translation", "res://QA/memory_soak_windowed_20261210_221355.id.translation", "res://QA/memory_soak_windowed_20261210_221355.frame.translation", "res://QA/memory_soak_windowed_20261210_221355.fps.translation", "res://QA/memory_soak_windowed_20261210_221355.managed.translation", "res://QA/memory_soak_windowed_20261210_221355.gc.translation", "res://QA/memory_soak_windowed_20261210_221355.status.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

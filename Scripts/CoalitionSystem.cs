@@ -128,6 +128,9 @@ public static class CoalitionSystem
     public static IReadOnlyDictionary<string, List<CoalitionAgreement>> CoalitionHistory => _coalitionHistory;
     public static IReadOnlyDictionary<string, NegotiationSession> ActiveNegotiations => _activeNegotiation;
 
+    // Soak test debug
+    public static int GetHistoryCount() => _coalitionHistory.Values.Sum(list => list.Count);
+
     /// <summary>Sistemi başlatır (GameManager._Ready'de çağrılır).</summary>
     public static void Initialize()
     {

@@ -126,6 +126,10 @@ public static class UnexpectedEventSystem
     private static readonly List<UnexpectedEventRecord> _history = new();
     private static bool _testMode; // --unexpected-events-test: olasılığı artırır
 
+    // Bellek koruması: geçmiş kayıtları sınırla
+    private const int MaxHistoryRecords = 500;
+    private const int MaxEventCooldownEntries = 500;
+
     // M26.5: baytaklar, zincirler, haftalık sayaç
     private static readonly Dictionary<string, int> _flags = new(); // flagId → gün
     private static readonly List<PendingChain> _pendingChains = new(); // planlanmış takip olayları
@@ -325,6 +329,14 @@ public static class UnexpectedEventSystem
                 if (DeterministicRNG.NextDouble() >= p) continue;
                 Strike(c.Id, def, currentDay);
                 _eventCooldowns[cooldownKey] = currentDay;
+
+                // Cleanup old cooldowns (keep last MaxEventCooldownEntries)
+                if (_eventCooldowns.Count > MaxEventCooldownEntries)
+                {
+                    var oldestKeys = _eventCooldowns.OrderBy(kv => kv.Value).Take(_eventCooldowns.Count - MaxEventCooldownEntries).Select(kv => kv.Key).ToList();
+                    foreach (var key in oldestKeys) _eventCooldowns.Remove(key);
+                }
+
                 if (isPlayer && def.Significant)
                 {
                     _daysSinceLastPlayerEvent = 0;
@@ -402,6 +414,12 @@ public static class UnexpectedEventSystem
             EventId = def.Id,
             Day = day
         });
+
+        // Cleanup old history (keep last MaxHistoryRecords)
+        if (_history.Count > MaxHistoryRecords)
+        {
+            _history.RemoveRange(0, _history.Count - MaxHistoryRecords);
+        }
 
         // Bayrak: uzun vadeli sonuç
         if (!string.IsNullOrEmpty(def.Flag)) SetFlag(def.Flag, day);
@@ -544,4 +562,9 @@ public static class UnexpectedEventSystem
     public static IReadOnlyList<UnexpectedEventDefinition> Definitions => _definitions;
     public static IReadOnlyList<ActiveUnexpectedEvent> ActiveUnexpectedEvents => _active;
     public static IReadOnlyList<UnexpectedEventRecord> UnexpectedEventHistory => _history;
+
+    // Soak test debug
+    public static int GetEventCooldownsCount() => _eventCooldowns.Count;
+    public static int GetFlagsCount() => _flags.Count;
+    public static int GetPendingChainsCount() => _pendingChains.Count;
 }

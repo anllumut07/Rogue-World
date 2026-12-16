@@ -7173,7 +7173,35 @@ public partial class GameManager : Node
 
                     double yearMs = yearSw.Elapsed.TotalMilliseconds;
                     double msPerTick = yearDays > 0 ? yearMs / yearDays : 0;
-                    GD.Print($"[SoakTest] Yil {year}/{years}: {yearDays} gun, {yearMs:F1} ms, ms/tick={msPerTick:F3}, tarih={CurrentDate:yyyy-MM-dd}");
+
+                    // Per-year memory measurement
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    long yearMemory = GC.GetTotalMemory(false);
+                    double yearMemPct = initialMemory > 0 ? (double)(yearMemory - initialMemory) / initialMemory * 100.0 : 0;
+
+                    // Debug: track collection sizes for major systems
+                    int unexpectedHistory = UnexpectedEventSystem.UnexpectedEventHistory?.Count ?? 0;
+                    int activeUnexpected = UnexpectedEventSystem.ActiveUnexpectedEvents?.Count ?? 0;
+                    int eventCooldowns = UnexpectedEventSystem.GetEventCooldownsCount();
+                    int socialMediaTweets = SocialMediaSystem.GetTweets().Count;
+                    int warsTotal = WarSystem.Wars?.Count ?? 0;
+                    int warsActive = WarSystem.ActiveWars?.Count ?? 0;
+                    int completedMediations = WarPoliticsSystem.CompletedMediations?.Count ?? 0;
+                    int disasterHistory = DisasterSystem.DisasterHistory?.Count ?? 0;
+                    int climateHistory = ClimateSystem.GetHistory()?.Count ?? 0;
+                    int eventStates = EventSystem.GetStatesCount();
+                    int pendingEvents = EventSystem.GetPendingEventsCount();
+                    int tradeRoutes = TradeRouteSystem.GetRouteCount();
+                    int negotiations = NegotiationSystem.History?.Count ?? 0;
+                    int advisorHistory = AdvisorSystem.GetAdviceHistoryCount();
+                    int careerEvents = CareerEventSystem.GetPastEventsCount();
+                    int coalitionHistory = CoalitionSystem.GetHistoryCount();
+                    int centralBankReviews = CentralBankSystem.GetReviewHistoryCount();
+
+                    GD.Print($"[SoakTest] Yil {year}/{years}: {yearDays} gun, {yearMs:F1} ms, ms/tick={msPerTick:F3}, tarih={CurrentDate:yyyy-MM-dd} | Bellek: {yearMemory:N0} bayt (+{yearMemPct:F1}% from start)");
+                    GD.Print($"[SoakTest]   Collections: UnexpHist={unexpectedHistory} ActiveUnexp={activeUnexpected} Cooldowns={eventCooldowns} Tweets={socialMediaTweets} Wars={warsTotal}(A={warsActive}) MedDone={completedMediations} Disaster={disasterHistory} Climate={climateHistory} EventStates={eventStates} PendingEv={pendingEvents} TradeRoutes={tradeRoutes} Negot={negotiations} AdvHist={advisorHistory} CareerEv={careerEvents} CoalHist={coalitionHistory} CBRev={centralBankReviews}");
 
                     if (msPerTick > 50.0)
                         GD.Print($"[SoakTest] UYARI: ms/tick = {msPerTick:F1} > 50 (performans iyileştirmesi gerekebilir)");

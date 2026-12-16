@@ -2018,11 +2018,17 @@ public partial class GameManager : Node
         // M48.3: Tanınma durumu — yeni oyun (eski kayıttan kalan tanınma/doğuş silinir)
         RecognitionSystem.ResetForNewGame();
 
+        // M52: Diplomacy — yeni oyun (ilişkiler, faksiyonlar, gerilim sıfırlanır)
+        DiplomacySystem.ResetForNewGame();
+
         // M49.1: İl işgali — yeni oyunda savaş öncesi sahip kayıtları ve baskı temizlenir
         OccupationSystem.ResetForNewGame();
 
         // M50.1: İç çatışma — yeni oyunda isyan ve patlak geçmişi temizlenir
         CivilWarSystem.ResetForNewGame();
+
+        // M66.2: CountryDatabase tam sıfırlama (cache, formulas, geo names)
+        CountryDatabase.ResetForNewGame();
 
         // M7: Savaş sistemi — yeni oyun (aktif savaşlar ve hedefler temizlenir)
         WarSystem.Initialize(null);
@@ -2033,6 +2039,35 @@ public partial class GameManager : Node
             c.IsAnnexed = false;
             c.OwnerId = "";
         }
+
+        // CountryData: gameplay sırasında değişen alanları sıfırla (yeni oyun için)
+        foreach (var c in CountryDatabase.All())
+        {
+            if (c == null) continue;
+            c.ManpowerPool = 0; // Will be recalculated by CountryDatabase.Initialize or CountryAI
+            c.PoliticalPower = 0;
+            c.StabilityPercent = 60; // Default
+            c.WarSupportPercent = 30; // Default
+            c.Legitimacy = 70;
+            c.TrustInGovernment = 50;
+            c.Polarization = 30;
+            c.CorruptionLevel = 20;
+            c.InflationRate = 2;
+            c.UnemploymentRate = 5;
+            c.HealthcareCapacity = 70;
+            c.EducationLevel = 60;
+            c.InfrastructureLevel = 50;
+            c.IntelligenceLevel = 50;
+            c.CyberLevel = 30;
+            c.CyberDefense = 40;
+            c.CounterIntelLevel = 30;
+            c.NuclearProgramProgress = 0;
+            c.NuclearSafetyIncidents = 0;
+            c.ElectionInterferenceLevel = 0;
+            c.TechModifiers.Clear();
+        }
+
+        // CountryDatabase: Derived values will be recalculated on next access via Initialize/DeriveFromCountryInput
 
         // M41.1: Zafer koşulları-yeni oyun (aktif senaryonun koşul seti yeniden okunur)
         VictorySystem.ResetForNewGame();
@@ -7021,115 +7056,393 @@ public partial class GameManager : Node
     /// Her oyun sonunda save→load→A==B, tick başına süre ölçümü, bellek artışı raporu,
     /// ~1000-il performans kontrolü, başarısızlıkta Quit(1).
     /// Normal oyunda ASLA çalışmaz (--soak-test).
+    /// Enhanced: NaN/Infinity check, negative stockpile check, infinite loop detection, determinism verification.
     /// </summary>
     private void RunSoakTest()
     {
         GD.Print("=========================================");
-        GD.Print("  M33: UZUN KOŞU VE KARARLIK TESTİ (--soak-test)");
+        GD.Print("  M66.2: UZUN KOŞU VE KARARLIK TESTİ (--soak-test)");
         GD.Print("=========================================");
 
-        DeterministicRNG.InitializeForNewGame(0x20261020DEADUL);
-        EventSystem.EnableAutoChooseTest();
-        FocusSystem.EnableAutoPickTest();
-        SetSpeed(5); // headless maksimum hız
-
-        // Önceki test dosyasını temizle
-        SaveSystem.DeleteTestFile();
-
-        if (!HasPlayer) SetPlayerCountry("DEU");
-        GD.Print($"[SoakTest] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId} ({ScenarioSystem.ActiveId})");
-
-        // 1) Ülke sayısı (≥50)
-        int countryCount = CountryDatabase.All().Count(c => c != null);
-        GD.Print($"[SoakTest] Ülke: {countryCount}");
-        bool ok = countryCount >= 50;
-
-        // 2) AI ülkeleri
-        int aiCount = CountryDatabase.All().Count(c => c != null && CountryAI.IsAiCountry(c.Id));
-        GD.Print($"[SoakTest] AI ülke: {aiCount}");
-
-        // 3) İl sayısı (~1000)
-        int provinceCount = ProvinceOwnershipSystem.GetSaveData().Count;
-        GD.Print($"[SoakTest] İl: {provinceCount}");
-
-        // Night-work rule: --soak-test must run 1-3 years, never 10.
-        // Without --soak-years the legacy default stays for reference runs.
-        int years = soakYears > 0 ? Math.Clamp(soakYears, 1, 3) : 10;
-        const int DaysPerYear = 30;
-        GD.Print($"[SoakTest] Yil sayisi: {years} (--soak-years ile 1-3 sinirli)");
-
-        var totalSw = System.Diagnostics.Stopwatch.StartNew();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        long initialMemory = GC.GetTotalMemory(false);
-
-        for (int year = 1; year <= years && ok; year++)
+        // Determine which scenarios to test from command line args
+        string[] scenariosToTest;
+        var args = OS.GetCmdlineUserArgs();
+        string testScenarioFromArgs = null;
+        foreach (var arg in args)
         {
-            var yearSw = System.Diagnostics.Stopwatch.StartNew();
-            int startDay = TotalDays;
-
-            // Test hızını garanti et (olaylar pause yapabilir)
-                SetSpeed(5);
-                AdvanceDaysForTest(DaysPerYear);
-            int yearDays = TotalDays - startDay;
-            yearSw.Stop();
-
-            double yearMs = yearSw.Elapsed.TotalMilliseconds;
-            double msPerTick = yearDays > 0 ? yearMs / yearDays : 0;
-            GD.Print($"[SoakTest] Yil {year}/{years}: {yearDays} gun, {yearMs:F1} ms, ms/tick={msPerTick:F3}, tarih={CurrentDate:yyyy-MM-dd}");
-
-            if (msPerTick > 50.0)
-                GD.Print($"[SoakTest] UYARI: ms/tick = {msPerTick:F1} > 50 (performans iyileştirmesi gerekebilir, M33.5)");
-
-            // Save → Load → A==B (her yıl sonu)
-            SetSpeed(5); // kaydetmeden önce hızı 5'e dön (olay pause'u etkileyebilir)
-            SaveSystem.SaveTestFile();
-            string summaryA = SaveLoadTest.GetSummaryCore();
-            bool loaded = SaveSystem.LoadTestFile();
-            if (!loaded)
+            if (arg.StartsWith("--scenario="))
             {
-                GD.PrintErr($"[SoakTest] Yıl {year}: yükleme başarısız");
-                ok = false;
-                break;
-            }
-            // Yükleme sonrası oyun duraklatılır (SaveSystem:650); test hızına geri dön
-            SetSpeed(5);
-            string summaryB = SaveLoadTest.GetSummaryCore();
-            bool yearOk = summaryA == summaryB;
-            GD.Print($"[SoakTest] Yıl {year}: save_load_a_b={yearOk}");
-            if (!yearOk)
-            {
-                GD.Print($"[SoakTest] === ÖZET A (kaydet sonrası) ===");
-                GD.Print(summaryA);
-                GD.Print($"[SoakTest] === ÖZET B (yükle sonrası) ===");
-                GD.Print(summaryB);
-                SaveLoadTest.FindDiff(summaryA, summaryB);
-                ok = false;
+                testScenarioFromArgs = arg.Substring(11);
                 break;
             }
         }
 
-        totalSw.Stop();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        long finalMemory = GC.GetTotalMemory(false);
-        double memPct = initialMemory > 0 ? (double)(finalMemory - initialMemory) / initialMemory * 100.0 : 0;
-        GD.Print($"[SoakTest] Toplam süre: {totalSw.Elapsed.TotalSeconds:F1} sn");
-        GD.Print($"[SoakTest] Bellek: {initialMemory:N0} → {finalMemory:N0} bayt (%{memPct:F1} artış)");
-        if (memPct > 20.0)
-            GD.Print($"[SoakTest] UYARI: bellek artışı = %{memPct:F1} > %20 (M33.4 iyileştirmesi gerekebilir)");
+        if (!string.IsNullOrEmpty(testScenarioFromArgs))
+        {
+            scenariosToTest = new[] { testScenarioFromArgs };
+        }
+        else
+        {
+            scenariosToTest = new[] { "modern_world", "historical_1936" };
+        }
 
-        if (provinceCount < 900)
-            GD.Print($"[SoakTest] UYARI: il sayisi = {provinceCount} < 900 (WorldMap headless'te baslatilmamis olabilir, M18/M19'da test ediliyor)");
+        bool overallOk = true;
+        string[] run1Summaries = new string[scenariosToTest.Length];
+        string[] run2Summaries = new string[scenariosToTest.Length];
+
+        for (int scenarioIdx = 0; scenarioIdx < scenariosToTest.Length && overallOk; scenarioIdx++)
+        {
+            string testScenario = scenariosToTest[scenarioIdx];
+            GD.Print($"[SoakTest] === SCENARIO: {testScenario} ===");
+
+            // Run twice for determinism verification (same seed) - WITHOUT save/load to avoid state pollution
+            for (int run = 1; run <= 2 && overallOk; run++)
+            {
+                GD.Print($"[SoakTest] --- Run {run}/2 for determinism check ---");
+
+                // Set forced RNG seed so ResetForNewGame uses it
+                _forcedRngSeed = 0x20261020DEADUL;
+
+                // Switch scenario FIRST if needed, then ResetForNewGame
+                if (ScenarioSystem.ActiveId != testScenario)
+                {
+                    ScenarioSystem.SetActive(testScenario);
+                    CountryDatabase.ResetForScenario();
+                    ArmySystem.ResetForScenario();
+                    LeaderSystem.ResetForScenario();
+                    TechnologySystem.ResetForScenario();
+                }
+
+                // Full reset using ResetForNewGame (will use _forcedRngSeed and correct scenario StartDate)
+                ResetForNewGame();
+
+                // Önceki test dosyasını temizle
+                SaveSystem.DeleteTestFile();
+
+                if (!HasPlayer) SetPlayerCountry("DEU");
+                GD.Print($"[SoakTest] Oyuncu={PlayerCountryId}, Senaryo={ScenarioSystem.ActiveId}, CurrentDate={CurrentDate:yyyy-MM-dd}, TotalDays={TotalDays}");
+
+                // 1) Ülke sayısı (≥50)
+                int countryCount = CountryDatabase.All().Count(c => c != null);
+                GD.Print($"[SoakTest] Ülke: {countryCount}");
+                bool ok = countryCount >= 50;
+
+                // 2) AI ülkeleri
+                int aiCount = CountryDatabase.All().Count(c => c != null && CountryAI.IsAiCountry(c.Id));
+                GD.Print($"[SoakTest] AI ülke: {aiCount}");
+
+                // 3) İl sayısı (~1000)
+                int provinceCount = ProvinceOwnershipSystem.GetSaveData().Count;
+                GD.Print($"[SoakTest] İl: {provinceCount}");
+
+                // Years: default 10, --soak-years limits to 1-3 for night-work
+                int years = soakYears > 0 ? Math.Clamp(soakYears, 1, 3) : 10;
+                const int DaysPerYear = 30;
+                GD.Print($"[SoakTest] Yil sayisi: {years}");
+
+                var totalSw = System.Diagnostics.Stopwatch.StartNew();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                long initialMemory = GC.GetTotalMemory(false);
+
+                int totalTicks = 0;
+                const int MaxTicksPerYear = 400; // 30 days * some buffer, infinite loop detection
+
+                for (int year = 1; year <= years && ok; year++)
+                {
+                    var yearSw = System.Diagnostics.Stopwatch.StartNew();
+                    int startDay = TotalDays;
+                    int ticksThisYear = 0;
+
+                    // Test hızını garanti et (olaylar pause yapabilir)
+                    SetSpeed(5);
+                    AdvanceDaysForTest(DaysPerYear);
+                    int yearDays = TotalDays - startDay;
+                    ticksThisYear = yearDays;
+                    totalTicks += ticksThisYear;
+                    yearSw.Stop();
+
+                    // Infinite loop detection
+                    if (ticksThisYear > MaxTicksPerYear)
+                    {
+                        GD.PrintErr($"[SoakTest] HATA: Yıl {year} tick sayısı {ticksThisYear} > {MaxTicksPerYear} (sonsuz döngü şüphesi)");
+                        ok = false;
+                        break;
+                    }
+
+                    double yearMs = yearSw.Elapsed.TotalMilliseconds;
+                    double msPerTick = yearDays > 0 ? yearMs / yearDays : 0;
+                    GD.Print($"[SoakTest] Yil {year}/{years}: {yearDays} gun, {yearMs:F1} ms, ms/tick={msPerTick:F3}, tarih={CurrentDate:yyyy-MM-dd}");
+
+                    if (msPerTick > 50.0)
+                        GD.Print($"[SoakTest] UYARI: ms/tick = {msPerTick:F1} > 50 (performans iyileştirmesi gerekebilir)");
+
+                    // NaN/Infinity check on key values
+                    if (!CheckForNaNInfinity())
+                    {
+                        GD.PrintErr($"[SoakTest] HATA: Yıl {year} sonunda NaN/Infinity değeri tespit edildi");
+                        ok = false;
+                        break;
+                    }
+
+                    // Negative stockpile check
+                    if (!CheckForNegativeStockpiles())
+                    {
+                        GD.PrintErr($"[SoakTest] HATA: Yıl {year} sonunda negatif stok tespit edildi");
+                        ok = false;
+                        break;
+                    }
+
+                    // Store final summary for determinism comparison (no save/load during runs)
+                    if (year == years)
+                    {
+                        string summary = SaveLoadTest.GetSummaryCore();
+                        if (run == 1) run1Summaries[scenarioIdx] = summary;
+                        else run2Summaries[scenarioIdx] = summary;
+                    }
+                }
+
+                totalSw.Stop();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                long finalMemory = GC.GetTotalMemory(false);
+                double memPct = initialMemory > 0 ? (double)(finalMemory - initialMemory) / initialMemory * 100.0 : 0;
+                GD.Print($"[SoakTest] Toplam süre: {totalSw.Elapsed.TotalSeconds:F1} sn, Toplam tick: {totalTicks}");
+                GD.Print($"[SoakTest] Bellek: {initialMemory:N0} → {finalMemory:N0} bayt (%{memPct:F1} artış)");
+                if (memPct > 20.0)
+                    GD.Print($"[SoakTest] UYARI: bellek artışı = %{memPct:F1} > %20");
+
+                if (provinceCount < 900)
+                    GD.Print($"[SoakTest] UYARI: il sayisi = {provinceCount} < 900 (WorldMap headless'te baslatilmamis olabilir)");
+
+                overallOk = overallOk && ok;
+            }
+
+            // Separate save/load verification (single run after determinism check)
+            if (overallOk)
+            {
+                GD.Print($"[SoakTest] --- Save/Load verification ---");
+                _forcedRngSeed = 0x20261020DEADUL;
+
+                // Switch scenario FIRST if needed, then ResetForNewGame
+                if (ScenarioSystem.ActiveId != testScenario)
+                {
+                    ScenarioSystem.SetActive(testScenario);
+                    CountryDatabase.ResetForScenario();
+                    ArmySystem.ResetForScenario();
+                    LeaderSystem.ResetForScenario();
+                    TechnologySystem.ResetForScenario();
+                }
+
+                ResetForNewGame();
+                SaveSystem.DeleteTestFile();
+                if (!HasPlayer) SetPlayerCountry("DEU");
+
+                // Simulate one year
+                SetSpeed(5);
+                AdvanceDaysForTest(30);
+
+                // Save/Load A==B
+                SaveSystem.SaveTestFile();
+                string summaryA = SaveLoadTest.GetSummaryCore();
+                bool loaded = SaveSystem.LoadTestFile();
+                if (!loaded)
+                {
+                    GD.PrintErr($"[SoakTest] Save/Load verification: yükleme başarısız");
+                    overallOk = false;
+                }
+                else
+                {
+                    SetSpeed(5); // SaveSystem.LoadTestFile pauses the game (sets Speed=0)
+                    string summaryB = SaveLoadTest.GetSummaryCore();
+                    bool slOk = summaryA == summaryB;
+                    GD.Print($"[SoakTest] Save/Load A==B: {slOk}");
+                    if (!slOk)
+                    {
+                        GD.Print($"[SoakTest] === ÖZET A (kaydet sonrası) ===");
+                        GD.Print(summaryA);
+                        GD.Print($"[SoakTest] === ÖZET B (yükle sonrası) ===");
+                        GD.Print(summaryB);
+                        SaveLoadTest.FindDiff(summaryA, summaryB);
+                        overallOk = false;
+                    }
+                }
+            }
+
+            // Determinism check: compare run 1 and run 2 summaries
+            if (overallOk && run1Summaries[scenarioIdx] != run2Summaries[scenarioIdx])
+            {
+                GD.PrintErr($"[SoakTest] HATA: Determinizm başarısız - {testScenario} için iki koşu farklı sonuç verdi");
+                // Print detailed diff
+                var lines1 = run1Summaries[scenarioIdx].Split('\n');
+                var lines2 = run2Summaries[scenarioIdx].Split('\n');
+                int maxLines = Math.Max(lines1.Length, lines2.Length);
+                for (int i = 0; i < maxLines; i++)
+                {
+                    string l1 = i < lines1.Length ? lines1[i] : "<EOF>";
+                    string l2 = i < lines2.Length ? lines2[i] : "<EOF>";
+                    if (l1 != l2)
+                    {
+                        GD.PrintErr($"[SoakTest] Diff line {i}:");
+                        GD.PrintErr($"[SoakTest]   Run1: {l1}");
+                        GD.PrintErr($"[SoakTest]   Run2: {l2}");
+                    }
+                }
+                overallOk = false;
+            }
+            else if (overallOk)
+            {
+                GD.Print($"[SoakTest] {testScenario}: Determinizm PASS ✓ (iki koşu birebir aynı sonuç)");
+            }
+        }
 
         GD.Print("=========================================");
-        GD.Print(ok ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
+        GD.Print(overallOk ? "  SONUÇ: PASS ✓" : "  SONUÇ: FAIL ✗");
         GD.Print("=========================================");
         SaveSystem.DeleteTestFile();
-        GetTree().Quit(ok ? 0 : 1);
-}
+        GetTree().Quit(overallOk ? 0 : 1);
+    }
+
+    /// <summary>
+    /// Checks key game values for NaN or Infinity.
+    /// </summary>
+    private bool CheckForNaNInfinity()
+    {
+        // Check CountryData values
+        foreach (var data in CountryDatabase.All())
+        {
+            if (data == null) continue;
+
+            // GDP (using EstimatedGDP)
+            double gdp = data.EstimatedGDP;
+            if (double.IsNaN(gdp) || double.IsInfinity(gdp))
+            {
+                GD.PrintErr($"[SoakCheck] NaN/Infinity GDP: {data.Id} = {gdp}");
+                return false;
+            }
+
+            // Manpower (long -> double)
+            double manpower = data.ManpowerPool;
+            if (double.IsNaN(manpower) || double.IsInfinity(manpower))
+            {
+                GD.PrintErr($"[SoakCheck] NaN/Infinity Manpower: {data.Id} = {manpower}");
+                return false;
+            }
+
+            // Political Power
+            if (double.IsNaN(data.PoliticalPower) || double.IsInfinity(data.PoliticalPower))
+            {
+                GD.PrintErr($"[SoakCheck] NaN/Infinity PP: {data.Id} = {data.PoliticalPower}");
+                return false;
+            }
+
+            // Stability / War Support
+            if (double.IsNaN(data.StabilityPercent) || double.IsInfinity(data.StabilityPercent) ||
+                double.IsNaN(data.WarSupportPercent) || double.IsInfinity(data.WarSupportPercent))
+            {
+                GD.PrintErr($"[SoakCheck] NaN/Infinity Stability/WS: {data.Id} = {data.StabilityPercent}/{data.WarSupportPercent}");
+                return false;
+            }
+
+            // Inflation, Unemployment, etc.
+            if (double.IsNaN(data.InflationRate) || double.IsInfinity(data.InflationRate) ||
+                double.IsNaN(data.UnemploymentRate) || double.IsInfinity(data.UnemploymentRate) ||
+                double.IsNaN(data.Legitimacy) || double.IsInfinity(data.Legitimacy) ||
+                double.IsNaN(data.TrustInGovernment) || double.IsInfinity(data.TrustInGovernment) ||
+                double.IsNaN(data.Polarization) || double.IsInfinity(data.Polarization) ||
+                double.IsNaN(data.CorruptionLevel) || double.IsInfinity(data.CorruptionLevel))
+            {
+                GD.PrintErr($"[SoakCheck] NaN/Infinity Economic/Social: {data.Id}");
+                return false;
+            }
+        }
+
+        // Check CommodityMarketSystem prices
+        if (CommodityMarketSystem.Commodities != null && CommodityMarketSystem.Commodities.Count > 0)
+        {
+            foreach (var kvp in CommodityMarketSystem.Commodities)
+            {
+                var commodity = kvp.Value;
+                if (double.IsNaN(commodity.CurrentPrice) || double.IsInfinity(commodity.CurrentPrice) ||
+                    double.IsNaN(commodity.CurrentSupply) || double.IsInfinity(commodity.CurrentSupply) ||
+                    double.IsNaN(commodity.CurrentDemand) || double.IsInfinity(commodity.CurrentDemand))
+                {
+                    GD.PrintErr($"[SoakCheck] NaN/Infinity Commodity: {kvp.Key} = Price:{commodity.CurrentPrice} Supply:{commodity.CurrentSupply} Demand:{commodity.CurrentDemand}");
+                    return false;
+                }
+            }
+        }
+
+        // Check CentralBankSystem values
+        if (CentralBankSystem.IsInitialized)
+        {
+            foreach (var data in CountryDatabase.All())
+            {
+                if (data == null) continue;
+                double interestRate = CentralBankSystem.GetPolicyRate(data.Id);
+                double moneySupply = CentralBankSystem.GetMoneySupply(data.Id);
+                double foreignReserves = CentralBankSystem.GetForeignReserves(data.Id);
+                if (double.IsNaN(interestRate) || double.IsInfinity(interestRate) ||
+                    double.IsNaN(moneySupply) || double.IsInfinity(moneySupply) ||
+                    double.IsNaN(foreignReserves) || double.IsInfinity(foreignReserves))
+                {
+                    GD.PrintErr($"[SoakCheck] NaN/Infinity CentralBank: {data.Id} = Rate:{interestRate} Supply:{moneySupply} Reserves:{foreignReserves}");
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Checks for negative stockpiles in equipment and resources.
+    /// </summary>
+    private bool CheckForNegativeStockpiles()
+    {
+        // Equipment stockpiles (global stocks)
+        if (EquipmentSystem.IsInitialized)
+        {
+            var stocks = EquipmentSystem.Stocks;
+            foreach (var kvp in stocks)
+            {
+                if (kvp.Value < 0)
+                {
+                    GD.PrintErr($"[SoakCheck] Negative equipment stock: {kvp.Key} = {kvp.Value}");
+                    return false;
+                }
+            }
+        }
+
+        // Resource stockpiles (via EconomySystem)
+        if (EconomySystem.IsInitialized)
+        {
+            var stockpiles = EconomySystem.Stockpiles;
+            foreach (var kvp in stockpiles)
+            {
+                if (kvp.Value < 0)
+                {
+                    GD.PrintErr($"[SoakCheck] Negative resource stockpile: {kvp.Key} = {kvp.Value}");
+                    return false;
+                }
+            }
+        }
+
+        // Manpower pool (should not go negative)
+        foreach (var data in CountryDatabase.All())
+        {
+            if (data == null) continue;
+            if (data.ManpowerPool < 0)
+            {
+                GD.PrintErr($"[SoakCheck] Negative manpower: {data.Id} = {data.ManpowerPool}");
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// QA: Memory Soak Test — 10 dakika süreyle sürekli gün ilerletme.

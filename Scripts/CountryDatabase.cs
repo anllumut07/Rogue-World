@@ -586,6 +586,16 @@ public static class CountryDatabase
         InvalidateAllCache();
     }
 
+    // M66.2: Yeni oyun için tam sıfırlama — cache ve yüklenmiş veriler temizlenir
+    public static void ResetForNewGame()
+    {
+        _byId.Clear();
+        _loaded = false;
+        _formulasCached = null;
+        _geoNames.Clear();
+        InvalidateAllCache();
+    }
+
     // M17.1: Senaryo verisi yükle (ülke gerekmez) — LogLoadCountsForAll için
     public static void LoadScenarioData()
     {

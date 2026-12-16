@@ -373,5 +373,8 @@ public static class DisasterSystem
     public static IReadOnlyList<ActiveDisaster> ActiveDisasters => _active;
     public static IReadOnlyList<DisasterRecord> DisasterHistory => _history;
 
+    // M66.9: Collection size getters for soak test
+    public static int GetHistoryCount() => _history?.Count ?? 0;
+
     public static void EnableTestMode() => _testMode = true;
 }

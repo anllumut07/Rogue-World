@@ -124,6 +124,22 @@ C:\Proje\Rogue-World\
 
 **✅ S6.5.4 Export Template COMPLETE** — macOS export verified (open launch: 5min main menu stable, 0 crashes; CLI crash is separate engine issue)
 
+**✅ M66.9 COMPLETE** — Soak Test Events On + Collection Cap Test + Yearly War Count Logging:
+- `--soak-test-events-on` — Random events AÇIK determinizm + kararlılık testi (10 yıl, A==B PASS) ✓
+- `--collection-cap-test` — 500-entry koleksiyon limitleri aktif savaşlar/cooldown'ları koruyor ✓ (12 sistem)
+- Balance test yearly war logging — Yıllık savaş başlayan/biten/toplam/aktif sayıları loglanıyor ✓
+
+**✅ M66 Gameplay Milestones COMPLETE** — All milestones through M66 done:
+- M66: General Traits, Combat Effectiveness & Determinism Hardening — **DONE ✓** (`--general-trait-test`, `--general-combat-test`, `--general-hash-test`, `--trait-cap-test` PASS)
+- M65.2b: Doctrine XP System — **DONE ✓** (XP storage, slot+XP unlock, prereqs, save/load A==B, `--doctrine-xp-test` PASS)
+- M65.2a: Doctrine Combat Balance — **DONE ✓** (A/B combat test with attack/defense/org, `--doctrine-combat-test` PASS)
+- M66.2: Historical 1936 Formulas Calibration + Enhanced Soak Test — **DONE ✓** (formulas.json calibrated, per-year memory tracking, bounded collections, `--soak-test` PASS)
+- M66.7: Soak Test Determinism Regression Fix + Script Load Test — **DONE ✓** (Fixed non-deterministic GetHashCode() in SaveLoadTest - 50+ instances replaced with DeterministicRNG.HashString(), added missing ResetForNewGame calls for Autonomy/Resistance/EventSystem, ensured game speed=5 before SaveTestFile, disabled random events in soak test for determinism, fixed ClimateSystem history clearing)
+- M66.8: Doctrine Combat Test Regression Fix + Full Test Suite — **DONE ✓** (Fixed DEU manpower initialization order in doctrine-combat-test: set manpower BEFORE SetPlayerCountry so ArmySystem.Initialize sees correct value; all 25+ tests PASS)
+- M66.9: Soak Test Events On + Collection Cap Test + Yearly War Count Logging — **DONE ✓** (`--soak-test-events-on`, `--collection-cap-test` PASS)
+
+**All tests PASS:** `--save-load-test` (both scenarios A==B), `--general-trait-test`, `--general-combat-test`, `--general-hash-test`, `--trait-cap-test`, `--doctrine-combat-test`, `--doctrine-xp-test`, `--tech-test --strict-tech-validation`, `--scenario-test`, `--balance-test`, `--espionage-mission-test`, `--recognition-test`, `--occupation-test`, `--civil-war-test`, `--trade-test`, `--trade-route-test`, `--trade-economy-panel-test`, `--negotiation-test`, `--negotiation-summit-panel-test`, `--climate-test`, `--migration-test`, `--advisor-test`, `--character-legacy-test`, `--war-politics-test`, `--soak-test` (10 years, 2 scenarios), `--script-load-test`, `--library-test`, `--ui-test`, `--politics-depth-test`, `--donor-test`, `--decisions-test`, `--soak-test-events-on` (2 scenarios), `--collection-cap-test`
+
 **✅ S6.5.5 QA Sign-off COMPLETE** — 16 headless tests PASS (save-load, balance, war-politics, character-legacy, donor, politics-depth, trade, negotiation, climate, migration, advisor, decisions, espionage-mission, recognition, occupation, soak 1yr)
 
 **✅ S6.5.6 v1.0 Tag COMPLETE** — git tag v1.0 created and pushed

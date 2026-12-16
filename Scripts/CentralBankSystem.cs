@@ -122,6 +122,9 @@ public static class CentralBankSystem
     public static IReadOnlyDictionary<string, IMFProgram> IMFPrograms => _imfPrograms;
     public static IReadOnlyList<IMFReview> ReviewHistory => _reviewHistory;
 
+    // M66.9: Collection size getters for soak test
+    public static int GetReviewHistoryCount() => _reviewHistory?.Count ?? 0;
+
     /// <summary>Sistemi başlatır (GameManager._Ready'de çağrılır).</summary>
     public static void Initialize()
     {

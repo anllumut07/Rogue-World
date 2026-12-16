@@ -178,6 +178,9 @@ public static class NegotiationSystem
     /// <summary>Sistem hazır mı?</summary>
     public static bool IsInitialized => _initialized;
 
+    // M66.9: Collection size getters for soak test
+    public static int GetActiveCount() => _activeSessions?.Count ?? 0;
+
     /// <summary>
     /// Sistemi başlatır (config yükler).
     /// </summary>

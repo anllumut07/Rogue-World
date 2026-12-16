@@ -708,6 +708,9 @@ public static class ClimateSystem
         return new List<YearlyClimateSnapshot>(_history);
     }
 
+    // M66.9: Collection size getters for soak test
+    public static int GetHistoryCount() => _history?.Count ?? 0;
+
     // ===== Save/Load =====
     public class ClimateSave
     {

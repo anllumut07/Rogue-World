@@ -159,6 +159,9 @@ public static class WarPoliticsSystem
     public static IReadOnlyList<ProxySupport> ActiveProxySupports => _activeProxySupports.Where(p => p.IsActive).ToList();
     public static bool IsInitialized => _initialized;
 
+    // M66.9: Collection size getters for soak test
+    public static int GetCompletedMediationCount() => _completedMediations?.Count ?? 0;
+
     /// <summary>
     /// Ülke için savaş yorgunluğu durumunu alır (yoksa oluşturur).
     /// </summary>

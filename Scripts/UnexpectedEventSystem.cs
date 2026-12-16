@@ -546,4 +546,9 @@ public static class UnexpectedEventSystem
     public static IReadOnlyList<UnexpectedEventRecord> UnexpectedEventHistory => _history;
 
     public static int GetEventCooldownsCount() => _eventCooldowns?.Count ?? 0;
+
+    // M66.9: Collection size getters for soak test
+    public static int GetHistoryCount() => _history?.Count ?? 0;
+    public static int GetActiveCount() => _active?.Count ?? 0;
+    public static int GetCooldownCount() => _eventCooldowns?.Count ?? 0;
 }

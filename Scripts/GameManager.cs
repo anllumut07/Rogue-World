@@ -9538,11 +9538,14 @@ private void RunBalanceOrgOnlyTest()
             if (pct > condFactories.Target) { GD.PrintErr("[ZaferTest] HATA: başlangıçta hedef zaten aşılmış"); ok = false; }
 
             // Hedefi aşacak kadar fabrika ver, tekrar değerlendir
+            // Gereken x: (mine + x) / (world + x) >= target/100  =>  x >= (target*world/100 - mine) / (1 - target/100)
+            double targetRatio = condFactories.Target / 100.0;
+            int needed = world > 0 ? (int)Math.Ceiling((targetRatio * world - mine) / (1.0 - targetRatio)) + 10 : 1000; // +10 buffer
             int before = player.CivFactories;
-            player.CivFactories += (int)(world * condFactories.Target / 100.0) + 100;
+            player.CivFactories += Math.Max(0, needed);
             bool met = VictorySystem.IsSatisfied(condFactories, playerId, 0);
             player.CivFactories = before;
-            GD.Print($"[ZaferTest] Fabrika koşulu sağlandı mı (geçici artış): {met}");
+            GD.Print($"[ZaferTest] Fabrika koşulu sağlandı mı (geçici artış +{Math.Max(0, needed)}): {met}");
             if (!met) { GD.PrintErr("[ZaferTest] HATA: fabrika koşulu beklenendiği gibi sağlanmadı"); ok = false; }
         }
 

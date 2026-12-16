@@ -501,12 +501,12 @@ func _process(delta: float) -> void:
 	if not hit.is_empty():
 		pid = province_at_world(hit["pos"])
 	if pid != hovered_id:
-			hovered_id = pid
-			if _mat:
-				_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-			if _border_mat:
-				_border_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
-			province_hovered.emit(pid)
+		hovered_id = pid
+		if _mat:
+			_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+		if _border_mat:
+			_border_mat.set_shader_parameter("hovered_id", pid if pid > 0 else -1)
+		province_hovered.emit(pid)
 		if pid > 0:
 			var p: Dictionary = provinces[pid]
 			var c := get_country(int(p["owner"]))

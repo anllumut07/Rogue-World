@@ -128,6 +128,8 @@ C:\Proje\Rogue-World\
 
 **✅ S6.5.6 v1.0 Tag COMPLETE** — git tag v1.0 created and pushed
 
+**✅ M66.6: UIManager Backdrop Click Fix COMPLETE** — Fixed root cause: `Viewport.input_event` signal doesn't exist in Godot 4; restored `panel_backdrop.gui_input` with click-outside-panel check. All 16 core tests PASS.
+
 **All tests PASS:** `--save-load-test` (modern_world), `--balance-test`, `--war-politics-test`, `--character-legacy-test`, `--donor-test`, `--politics-depth-test`, `--trade-test`, `--negotiation-test`, `--climate-test`, `--migration-test`, `--advisor-test`, `--decisions-test`, `--espionage-mission-test`, `--recognition-test`, `--occupation-test`, `--soak-test`
 
 **Map System Status:** Stage E Visual Fixes COMPLETE ✓ (2026-12-05) — Blue strips, diagonal cuts, cloud artifacts all fixed.
@@ -471,7 +473,7 @@ C:\Proje\Rogue-World\
 
 **Active Scenario:** `modern_world` only (`historical_1936` removed from game)  
 **Current Branch:** `gece-calisma`  
-**Last Commit:** M64 complete (Savaşın İç Politikaya Etkisi & Arabuluculuk) — WarPoliticsSystem, war_politics.json, War Weariness, Mediation, Proxy Support, Save/Load A==B PASS, --war-politics-test PASS  
+**Last Commit:** M66.6 complete (UIManager Backdrop Click Fix) — Restored panel_backdrop.gui_input signal (Viewport.input_event doesn't exist in Godot 4), all 16 core tests PASS  
 **Map Status:** Working & protected — do NOT modify `world_map/`, `Shaders/`, or `Scripts/WorldMap.cs`  
 **Last Tag:** `v1.0-beta` (created)  
 **Performance:** Frame time ~17-21ms @ 5x, CPU ~45-55%, Memory ~15-25MB/panel (all within targets)  

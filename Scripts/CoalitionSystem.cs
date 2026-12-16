@@ -126,6 +126,8 @@ public static class CoalitionSystem
     // ===== Public API =====
     public static IReadOnlyDictionary<string, CoalitionAgreement> ActiveCoalitions => _activeCoalition;
     public static IReadOnlyDictionary<string, List<CoalitionAgreement>> CoalitionHistory => _coalitionHistory;
+
+    public static int GetHistoryCount() => _coalitionHistory?.Values.Sum(l => l.Count) ?? 0;
     public static IReadOnlyDictionary<string, NegotiationSession> ActiveNegotiations => _activeNegotiation;
 
     /// <summary>Sistemi başlatır (GameManager._Ready'de çağrılır).</summary>

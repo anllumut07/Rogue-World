@@ -114,6 +114,8 @@ public static class TradeRouteSystem
     public static IReadOnlyDictionary<string, TradeCorridor> Corridors => _corridors;
     public static IReadOnlyDictionary<string, CorridorIncident> ActiveIncidents => _activeIncidents;
 
+    public static int GetRouteCount() => _corridors?.Count ?? 0;
+
     /// <summary>Sistemi başlatır (GameManager._Ready'de çağrılır).</summary>
     public static void Initialize()
     {

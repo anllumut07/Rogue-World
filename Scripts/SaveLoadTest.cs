@@ -596,7 +596,10 @@ public static class SaveLoadTest
         if (cultureSave?.Records != null)
         {
             foreach (var r in cultureSave.Records)
-                cultureHash = cultureHash * 31 + (r.ProvinceId + "|" + r.Culture + "|" + r.Population).GetHashCode();
+            {
+                string cultureStr = r.ProvinceId + "|" + r.Culture + "|" + r.Population;
+                cultureHash = cultureHash * 31 + (int)DeterministicRNG.HashString(cultureStr);
+            }
         }
         sb.AppendLine($"KültürKatmanı: kayıt={cultureRecords}, nüfus={culturePopulation}, hash={cultureHash}");
 
@@ -613,10 +616,10 @@ public static class SaveLoadTest
             {
                 econFactories += w.Civ + w.Mil + w.Dock;
                 econPopulation += w.Population;
-                econHash = econHash * 31 +
-                    (w.ProvinceId + "|" + w.CountryId + "|" +
+                string econStr = w.ProvinceId + "|" + w.CountryId + "|" +
                      w.Civ + "/" + w.Mil + "/" + w.Dock + "|" +
-                     w.Steel + "/" + w.Oil + "|" + w.Population).GetHashCode();
+                     w.Steel + "/" + w.Oil + "|" + w.Population;
+                econHash = econHash * 31 + (int)DeterministicRNG.HashString(econStr);
             }
         }
         sb.AppendLine($"İlEkonomisi: kayıt={econRecords}, fabrika={econFactories}, " +
@@ -629,8 +632,10 @@ public static class SaveLoadTest
         if (formableSave?.Pending != null)
         {
             foreach (var p in formableSave.Pending)
-                formableHash = formableHash * 31 +
-                    (p.CountryId + "|" + p.FormableId + "|" + p.DaysElapsed + "|" + p.DaysRequired).GetHashCode();
+            {
+                string formableStr = p.CountryId + "|" + p.FormableId + "|" + p.DaysElapsed + "|" + p.DaysRequired;
+                formableHash = formableHash * 31 + (int)DeterministicRNG.HashString(formableStr);
+            }
         }
         sb.AppendLine($"KurguKurulum: bekleyen={pending}, hash={formableHash}");
 
@@ -641,9 +646,11 @@ public static class SaveLoadTest
         if (releasableSave?.Subjects != null)
         {
             foreach (var s in releasableSave.Subjects)
-                releasableHash = releasableHash * 31 +
-                    (s.CountryId + "|" + s.OverlordId + "|" + s.IsPuppet + "|" + s.FactoriesTaken +
-                     "|" + (s.ProvinceIds?.Length ?? 0)).GetHashCode();
+            {
+                string releasableStr = s.CountryId + "|" + s.OverlordId + "|" + s.IsPuppet + "|" + s.FactoriesTaken +
+                     "|" + (s.ProvinceIds?.Length ?? 0);
+                releasableHash = releasableHash * 31 + (int)DeterministicRNG.HashString(releasableStr);
+            }
         }
         sb.AppendLine($"İlakKayıtları: kayıt={subjects}, hash={releasableHash}");
 
@@ -654,10 +661,12 @@ public static class SaveLoadTest
         if (autonomySave?.Subjects != null)
         {
             foreach (var a in autonomySave.Subjects)
-                autonomyHash = autonomyHash * 31 +
-                    (a.CountryId + "|" + a.OverlordId + "|" + a.Level.ToString("R") +
+            {
+                string autonomyStr = a.CountryId + "|" + a.OverlordId + "|" + a.Level.ToString("R") +
                      "|" + a.LastChangeDay + "|" + a.GrantCount + "|" + a.RevokeCount +
-                     "|" + a.LastDailyDrift.ToString("R")).GetHashCode();
+                     "|" + a.LastDailyDrift.ToString("R");
+                autonomyHash = autonomyHash * 31 + (int)DeterministicRNG.HashString(autonomyStr);
+            }
         }
         sb.AppendLine($"Özerklik: kayıt={autonomyCount}, hash={autonomyHash}");
 
@@ -668,11 +677,13 @@ public static class SaveLoadTest
         if (resistanceSave?.Entries != null)
         {
             foreach (var r in resistanceSave.Entries)
-                resistanceHash = resistanceHash * 31 +
-                    (r.CountryId + "|" + r.OverlordId + "|" + r.Accumulated.ToString("R") +
+            {
+                string resistanceStr = r.CountryId + "|" + r.OverlordId + "|" + r.Accumulated.ToString("R") +
                      "|" + r.LastDailyRate.ToString("R") + "|" + r.StrikeCount +
                      "|" + r.LastStrikeProvinceId + "|" + r.IsOccupied +
-                     "|" + r.OccupiedDays + "|" + r.OccupationRate.ToString("R")).GetHashCode();
+                     "|" + r.OccupiedDays + "|" + r.OccupationRate.ToString("R");
+                resistanceHash = resistanceHash * 31 + (int)DeterministicRNG.HashString(resistanceStr);
+            }
         }
         sb.AppendLine($"Direniş: kayıt={resistanceCount}, hash={resistanceHash}");
 
@@ -685,19 +696,23 @@ public static class SaveLoadTest
         if (occupationSave?.Occupied != null)
         {
             foreach (var o in occupationSave.Occupied)
-                occupationHash = occupationHash * 31 +
-                    (o.ProvinceId + "|" + o.OccupierId + "|" + o.PreWarOwnerId + "|" + o.WarKey +
+            {
+                string occStr = o.ProvinceId + "|" + o.OccupierId + "|" + o.PreWarOwnerId + "|" + o.WarKey +
                      "|" + o.Day + "|" + o.DisruptedCiv + "|" + o.DisruptedMil + "|" + o.DisruptedDock +
                      "|" + o.DisruptedOil + "|" + o.DisruptedRubber + "|" + o.DisruptedSteel +
                      "|" + o.DisruptedAluminum + "|" + o.DisruptedTungsten + "|" + o.DisruptedChromium +
-                     "|" + o.DisruptedPopulation).GetHashCode();
+                     "|" + o.DisruptedPopulation;
+                occupationHash = occupationHash * 31 + (int)DeterministicRNG.HashString(occStr);
+            }
         }
         if (occupationSave?.Pressures != null)
         {
             foreach (var p in occupationSave.Pressures)
-                occupationHash = occupationHash * 31 +
-                    (p.WarKey + "|" + p.Attacker.ToString("R") + "|" + p.Defender.ToString("R") +
-                     "|" + p.Day).GetHashCode();
+            {
+                string pressureStr = p.WarKey + "|" + p.Attacker.ToString("R") + "|" + p.Defender.ToString("R") +
+                     "|" + p.Day;
+                occupationHash = occupationHash * 31 + (int)DeterministicRNG.HashString(pressureStr);
+            }
         }
         sb.AppendLine($"İşgal: il={occupiedCount}, basınç={pressureCount}, hash={occupationHash}");
 
@@ -719,18 +734,21 @@ public static class SaveLoadTest
             {
                 joinedCount += r.JoinedCount;
                 leftCount += r.LeftCount;
-                civilWarHash = civilWarHash * 31 +
-                    (r.CountryId + "|" + r.StartDay + "|" + r.RebelCulture + "|" +
+                string cwStr = r.CountryId + "|" + r.StartDay + "|" + r.RebelCulture + "|" +
                      string.Join(",", r.Provinces ?? Array.Empty<string>()) + "|" +
                      r.RebelCountryId + "|" + r.RebelCountryName + "|" +
                      r.CountrySpawned + "|" + r.SpawnDay + "|" +
-                     r.JoinedCount + "|" + r.LeftCount).GetHashCode();
+                     r.JoinedCount + "|" + r.LeftCount;
+                civilWarHash = civilWarHash * 31 + (int)DeterministicRNG.HashString(cwStr);
             }
         }
         if (civilWarSave?.LastOutbreak != null)
         {
             foreach (var o in civilWarSave.LastOutbreak)
-                civilWarHash = civilWarHash * 31 + (o.CountryId + "|" + o.Day).GetHashCode();
+            {
+                string obStr = o.CountryId + "|" + o.Day;
+                civilWarHash = civilWarHash * 31 + (int)DeterministicRNG.HashString(obStr);
+            }
         }
         sb.AppendLine($"İç çatışma: isyan={rebellionCount}, patlak_geçmişi={outbreakCount}, " +
                       $"katılan={joinedCount}, ayrılan={leftCount}, hash={civilWarHash}");
@@ -744,13 +762,18 @@ public static class SaveLoadTest
         if (recognitionSave?.Births != null)
         {
             foreach (var b in recognitionSave.Births)
-                recognitionHash = recognitionHash * 31 +
-                    (b.CountryId + "|" + b.ParentId + "|" + b.BirthDay + "|" + b.Reason).GetHashCode();
+            {
+                string bStr = b.CountryId + "|" + b.ParentId + "|" + b.BirthDay + "|" + b.Reason;
+                recognitionHash = recognitionHash * 31 + (int)DeterministicRNG.HashString(bStr);
+            }
         }
         if (recognitionSave?.Recognitions != null)
         {
             foreach (var r in recognitionSave.Recognitions)
-                recognitionHash = recognitionHash * 31 + r.GetHashCode();
+            {
+                string rStr = r.ToString(); // Use ToString for deterministic hash
+                recognitionHash = recognitionHash * 31 + (int)DeterministicRNG.HashString(rStr);
+            }
         }
         sb.AppendLine($"Tanınma: doğan={birthCount}, tanınma={recognitionCount}, hash={recognitionHash}");
 
@@ -763,17 +786,26 @@ public static class SaveLoadTest
         if (advisorSave?.ActiveAdvisors != null)
         {
             foreach (var a in advisorSave.ActiveAdvisors)
-                advisorHash = advisorHash * 31 + (a.Type + "|" + a.ProfileId + "|" + a.HiredDay + "|" + a.AdviceCount + "|" + a.LastAdviceDay).GetHashCode();
+            {
+                string aStr = a.Type + "|" + a.ProfileId + "|" + a.HiredDay + "|" + a.AdviceCount + "|" + a.LastAdviceDay;
+                advisorHash = advisorHash * 31 + (int)DeterministicRNG.HashString(aStr);
+            }
         }
         if (advisorSave?.Cooldowns != null)
         {
             foreach (var c in advisorSave.Cooldowns)
-                advisorHash = advisorHash * 31 + (c.Type + "|" + c.DaysRemaining).GetHashCode();
+            {
+                string cStr = c.Type + "|" + c.DaysRemaining;
+                advisorHash = advisorHash * 31 + (int)DeterministicRNG.HashString(cStr);
+            }
         }
         if (advisorSave?.History != null)
         {
             foreach (var h in advisorSave.History)
-                advisorHash = advisorHash * 31 + (h.Type + "|" + h.AdvisorId + "|" + h.Confidence + "|" + h.GeneratedDay + "|" + h.IsUrgent).GetHashCode();
+            {
+                string hStr = h.Type + "|" + h.AdvisorId + "|" + h.Confidence + "|" + h.GeneratedDay + "|" + h.IsUrgent;
+                advisorHash = advisorHash * 31 + (int)DeterministicRNG.HashString(hStr);
+            }
         }
         sb.AppendLine($"Danışmanlar: aktif={activeAdvisors}, cooldown={cooldowns}, geçmiş={historyCount}, hash={advisorHash}");
 
@@ -792,16 +824,16 @@ public static class SaveLoadTest
             if (climateSave.TippingPoints != null)
             {
                 foreach (var tp in climateSave.TippingPoints)
-                    if (tp.Triggered) climateHash ^= tp.Id.GetHashCode();
+                    if (tp.Triggered) climateHash ^= (int)DeterministicRNG.HashString(tp.Id);
             }
             if (climateSave.Countries != null)
             {
                 foreach (var c in climateSave.Countries)
                 {
                     foreach (var p in c.ActivePolicies ?? Enumerable.Empty<string>())
-                        climateHash = climateHash * 31 + p.GetHashCode();
+                        climateHash = climateHash * 31 + (int)DeterministicRNG.HashString(p);
                     foreach (var a in c.SignedAgreements ?? Enumerable.Empty<string>())
-                        climateHash = climateHash * 31 + a.GetHashCode();
+                        climateHash = climateHash * 31 + (int)DeterministicRNG.HashString(a);
                 }
             }
             // M55.3 fix: warming chart history hash
@@ -809,7 +841,7 @@ public static class SaveLoadTest
             {
                 foreach (var h in climateSave.History)
                 {
-                    climateHash = climateHash * 31 + h.Year.GetHashCode();
+                    climateHash = climateHash * 31 + (int)DeterministicRNG.HashString(h.Year.ToString());
                     climateHash = climateHash * 31 + (int)(h.CO2 * 1000);
                     climateHash = climateHash * 31 + (int)(h.Warming * 1000);
                 }
@@ -830,14 +862,14 @@ public static class SaveLoadTest
             {
                 foreach (var c in migrationSave.Countries)
                 {
-                    migrationHash = migrationHash * 31 + c.CountryId.GetHashCode();
+                    migrationHash = migrationHash * 31 + (int)DeterministicRNG.HashString(c.CountryId);
                     migrationHash = migrationHash * 31 + c.RefugeePopulation;
-                    migrationHash = migrationHash * 31 + c.BorderPolicyId.GetHashCode();
+                    migrationHash = migrationHash * 31 + (int)DeterministicRNG.HashString(c.BorderPolicyId);
                     if (c.ActiveCrises != null)
                     {
                         foreach (var cr in c.ActiveCrises)
                         {
-                            migrationHash = migrationHash * 31 + cr.TypeId.GetHashCode();
+                            migrationHash = migrationHash * 31 + (int)DeterministicRNG.HashString(cr.TypeId);
                             migrationHash = migrationHash * 31 + cr.RefugeeCount;
                         }
                     }
@@ -847,8 +879,8 @@ public static class SaveLoadTest
             {
                 foreach (var f in migrationSave.Flows)
                 {
-                    migrationHash = migrationHash * 31 + f.SourceCountryId.GetHashCode();
-                    migrationHash = migrationHash * 31 + f.DestinationCountryId.GetHashCode();
+                    migrationHash = migrationHash * 31 + (int)DeterministicRNG.HashString(f.SourceCountryId);
+                    migrationHash = migrationHash * 31 + (int)DeterministicRNG.HashString(f.DestinationCountryId);
                     migrationHash = migrationHash * 31 + f.AnnualFlow;
                 }
             }
@@ -870,7 +902,8 @@ public static class SaveLoadTest
                 if (p.Status == 1) keptPromises++;      // Fulfilled
                 else if (p.Status == 2) brokenPromises++; // Broken
                 else if (p.Status == 0) activePromiseCount++;  // Active
-                promiseHash = promiseHash * 31 + (p.CountryId + "|" + p.Category + "|" + p.TargetIndicator + "|" + p.TargetValue + "|" + p.Status + "|" + p.CreatedDay + "|" + p.DeadlineDay).GetHashCode();
+                string pStr = p.CountryId + "|" + p.Category + "|" + p.TargetIndicator + "|" + p.TargetValue + "|" + p.Status + "|" + p.CreatedDay + "|" + p.DeadlineDay;
+                promiseHash = promiseHash * 31 + (int)DeterministicRNG.HashString(pStr);
             }
         }
         if (promiseSave?.Credibility != null)
@@ -884,7 +917,8 @@ public static class SaveLoadTest
             {
                 totalCredibility += c.CredibilityScore;
                 credCount++;
-                promiseHash = promiseHash * 31 + (c.CountryId + "|" + c.CredibilityScore + "|" + c.PromisesKept + "|" + c.PromisesBroken).GetHashCode();
+                string cStr = c.CountryId + "|" + c.CredibilityScore + "|" + c.PromisesKept + "|" + c.PromisesBroken;
+                promiseHash = promiseHash * 31 + (int)DeterministicRNG.HashString(cStr);
             }
         }
         double avgCredibility = credCount > 0 ? totalCredibility / credCount : 50.0;
@@ -906,11 +940,15 @@ public static class SaveLoadTest
                 totalSwing += e.TotalSwing;
                 if (Math.Abs(e.TotalSwing) >= DebateSystem.PressPressureThreshold)
                     pressPressureCount++;
-                debateHash = debateHash * 31 + (e.Id + "|" + e.CountryId + "|" + e.OpponentCountryId + "|" + e.Day + "|" + e.TotalSwing.ToString("R") + "|" + e.Outcome + "|" + e.IsCompleted).GetHashCode();
+                string eStr = e.Id + "|" + e.CountryId + "|" + e.OpponentCountryId + "|" + e.Day + "|" + e.TotalSwing.ToString("R") + "|" + e.Outcome + "|" + e.IsCompleted;
+                debateHash = debateHash * 31 + (int)DeterministicRNG.HashString(eStr);
                 if (e.Rounds != null)
                 {
                     foreach (var r in e.Rounds)
-                        debateHash = debateHash * 31 + (r.TopicId + "|" + r.PlayerArgumentId + "|" + r.OpponentArgumentId + "|" + r.SwingEffect.ToString("R")).GetHashCode();
+                    {
+                        string rStr = r.TopicId + "|" + r.PlayerArgumentId + "|" + r.OpponentArgumentId + "|" + r.SwingEffect.ToString("R");
+                        debateHash = debateHash * 31 + (int)DeterministicRNG.HashString(rStr);
+                    }
                 }
             }
             debateCountries = countrySet.Count;
@@ -927,21 +965,24 @@ public static class SaveLoadTest
         {
             foreach (var a in coalitionSave.ActiveCoalitions)
             {
-                coalitionHash = coalitionHash * 31 + (a.Id + "|" + a.CountryId + "|" + a.LeadingPartyId + "|" + string.Join(",", a.PartnerPartyIds) + "|" + a.Status + "|" + a.FormedDay + "|" + a.PolicyPromises.Length + "|" + a.RedLines.Length).GetHashCode();
+                string aStr = a.Id + "|" + a.CountryId + "|" + a.LeadingPartyId + "|" + string.Join(",", a.PartnerPartyIds) + "|" + a.Status + "|" + a.FormedDay + "|" + a.PolicyPromises.Length + "|" + a.RedLines.Length;
+                coalitionHash = coalitionHash * 31 + (int)DeterministicRNG.HashString(aStr);
             }
         }
         if (coalitionSave?.History != null)
         {
             foreach (var a in coalitionSave.History)
             {
-                coalitionHash = coalitionHash * 31 + (a.Id + "|" + a.CountryId + "|" + a.LeadingPartyId + "|" + string.Join(",", a.PartnerPartyIds) + "|" + a.Status + "|" + a.FormedDay + "|" + a.PolicyPromises.Length + "|" + a.RedLines.Length).GetHashCode();
+                string aStr = a.Id + "|" + a.CountryId + "|" + a.LeadingPartyId + "|" + string.Join(",", a.PartnerPartyIds) + "|" + a.Status + "|" + a.FormedDay + "|" + a.PolicyPromises.Length + "|" + a.RedLines.Length;
+                coalitionHash = coalitionHash * 31 + (int)DeterministicRNG.HashString(aStr);
             }
         }
         if (coalitionSave?.Negotiations != null)
         {
             foreach (var n in coalitionSave.Negotiations)
             {
-                coalitionHash = coalitionHash * 31 + (n.Id + "|" + n.CountryId + "|" + n.LeadingPartyId + "|" + string.Join(",", n.InvitedPartyIds) + "|" + n.Status + "|" + n.StartedDay + "|" + n.Offers.Length).GetHashCode();
+                string nStr = n.Id + "|" + n.CountryId + "|" + n.LeadingPartyId + "|" + string.Join(",", n.InvitedPartyIds) + "|" + n.Status + "|" + n.StartedDay + "|" + n.Offers.Length;
+                coalitionHash = coalitionHash * 31 + (int)DeterministicRNG.HashString(nStr);
             }
         }
         sb.AppendLine($"Koalisyon: aktif={activeCoalitions}, geçmiş={coalitionHistory}, müzakere={activeNegotiations}, hash={coalitionHash}");
@@ -959,7 +1000,8 @@ public static class SaveLoadTest
                 if (c.IsInOpposition)
                 {
                     totalOppSupport += c.Support;
-                    oppHash = oppHash * 31 + (c.CountryId + "|" + c.PartyId + "|" + c.IsInOpposition + "|" + c.Support + "|" + c.ParliamentActionsCount + "|" + c.MediaActionsCount + "|" + c.ProtestActionsCount + "|" + c.ScandalsExposed + "|" + c.ElectionCancelled + "|" + c.CoupRisk + "|" + c.CivilWarRisk).GetHashCode();
+                    string cStr = c.CountryId + "|" + c.PartyId + "|" + c.IsInOpposition + "|" + c.Support + "|" + c.ParliamentActionsCount + "|" + c.MediaActionsCount + "|" + c.ProtestActionsCount + "|" + c.ScandalsExposed + "|" + c.ElectionCancelled + "|" + c.CoupRisk + "|" + c.CivilWarRisk;
+                    oppHash = oppHash * 31 + (int)DeterministicRNG.HashString(cStr);
                 }
             }
         }
@@ -975,14 +1017,16 @@ public static class SaveLoadTest
         {
             foreach (var c in commoditySave.Commodities.OrderBy(x => x.Id))
             {
-                commodityHash = commodityHash * 31 + (c.Id + "|" + c.CurrentPrice.ToString("R") + "|" + c.CurrentSupply.ToString("R") + "|" + c.CurrentDemand.ToString("R")).GetHashCode();
+                string cStr = c.Id + "|" + c.CurrentPrice.ToString("R") + "|" + c.CurrentSupply.ToString("R") + "|" + c.CurrentDemand.ToString("R");
+                commodityHash = commodityHash * 31 + (int)DeterministicRNG.HashString(cStr);
             }
         }
         if (commoditySave?.ActiveShocks != null)
         {
             foreach (var s in commoditySave.ActiveShocks.OrderBy(x => x.Id))
             {
-                commodityHash = commodityHash * 31 + (s.Id + "|" + s.Multiplier.ToString("R") + "|" + s.RemainingDays).GetHashCode();
+                string sStr = s.Id + "|" + s.Multiplier.ToString("R") + "|" + s.RemainingDays;
+                commodityHash = commodityHash * 31 + (int)DeterministicRNG.HashString(sStr);
             }
         }
         double oilPrice = commoditySave?.Commodities?.FirstOrDefault(c => c.Id == "oil")?.CurrentPrice ?? 0.0;
@@ -1004,12 +1048,18 @@ public static class SaveLoadTest
             if (bilateralSave.Agreements != null)
             {
                 foreach (var a in bilateralSave.Agreements.OrderBy(x => x.Id))
-                    bilateralHash = bilateralHash * 31 + (a.Id + "|" + a.Type + "|" + a.CountryA + "|" + a.CountryB + "|" + a.Active + "|" + a.DaySigned + "|" + a.DurationDays).GetHashCode();
+                {
+                    string aStr = a.Id + "|" + a.Type + "|" + a.CountryA + "|" + a.CountryB + "|" + a.Active + "|" + a.DaySigned + "|" + a.DurationDays;
+                    bilateralHash = bilateralHash * 31 + (int)DeterministicRNG.HashString(aStr);
+                }
             }
             if (bilateralSave.Embargoes != null)
             {
                 foreach (var e in bilateralSave.Embargoes.OrderBy(x => x.Id))
-                    bilateralHash = bilateralHash * 31 + (e.Id + "|" + e.Type + "|" + e.InitiatorId + "|" + e.TargetId + "|" + e.Active + "|" + e.DayStarted + "|" + e.DurationDays).GetHashCode();
+                {
+                    string eStr = e.Id + "|" + e.Type + "|" + e.InitiatorId + "|" + e.TargetId + "|" + e.Active + "|" + e.DayStarted + "|" + e.DurationDays;
+                    bilateralHash = bilateralHash * 31 + (int)DeterministicRNG.HashString(eStr);
+                }
             }
         }
         sb.AppendLine($"İkiliTicaret: anlaşma={agrCount}, tarife={tariffCount}, ambargo={embargoCount}, uyuşmazlık={disputeCount}, hash={bilateralHash}");
@@ -1024,12 +1074,18 @@ public static class SaveLoadTest
             if (tradeRouteSave.Corridors != null)
             {
                 foreach (var c in tradeRouteSave.Corridors.OrderBy(x => x.Id))
-                    tradeRouteHash = tradeRouteHash * 31 + (c.Id + "|" + c.Type + "|" + c.OriginCountryId + "|" + c.DestinationCountryId + "|" + c.Status + "|" + c.SecurityLevel.ToString("R") + "|" + c.CurrentEfficiency.ToString("R")).GetHashCode();
+                {
+                    string cStr = c.Id + "|" + c.Type + "|" + c.OriginCountryId + "|" + c.DestinationCountryId + "|" + c.Status + "|" + c.SecurityLevel.ToString("R") + "|" + c.CurrentEfficiency.ToString("R");
+                    tradeRouteHash = tradeRouteHash * 31 + (int)DeterministicRNG.HashString(cStr);
+                }
             }
             if (tradeRouteSave.ActiveIncidents != null)
             {
                 foreach (var i in tradeRouteSave.ActiveIncidents.OrderBy(x => x.Id))
-                    tradeRouteHash = tradeRouteHash * 31 + (i.Id + "|" + i.CorridorId + "|" + i.Reason + "|" + i.Severity.ToString("R") + "|" + i.DayStarted + "|" + i.DurationDays).GetHashCode();
+                {
+                    string iStr = i.Id + "|" + i.CorridorId + "|" + i.Reason + "|" + i.Severity.ToString("R") + "|" + i.DayStarted + "|" + i.DurationDays;
+                    tradeRouteHash = tradeRouteHash * 31 + (int)DeterministicRNG.HashString(iStr);
+                }
             }
         }
         sb.AppendLine($"TicaretKoridorları: koridor={corridorCount}, olay={incidentCount}, hash={tradeRouteHash}");
@@ -1045,12 +1101,18 @@ public static class SaveLoadTest
             if (centralBankSave.CentralBanks != null)
             {
                 foreach (var b in centralBankSave.CentralBanks.OrderBy(x => x.CountryId))
-                    centralBankHash = centralBankHash * 31 + (b.CountryId + "|" + b.PolicyRate.ToString("R") + "|" + b.ForeignReserves.ToString("R") + "|" + b.ExchangeRate.ToString("R") + "|" + b.Stance).GetHashCode();
+                {
+                    string bStr = b.CountryId + "|" + b.PolicyRate.ToString("R") + "|" + b.ForeignReserves.ToString("R") + "|" + b.ExchangeRate.ToString("R") + "|" + b.Stance;
+                    centralBankHash = centralBankHash * 31 + (int)DeterministicRNG.HashString(bStr);
+                }
             }
             if (centralBankSave.IMFPrograms != null)
             {
                 foreach (var p in centralBankSave.IMFPrograms.OrderBy(x => x.Id))
-                    centralBankHash = centralBankHash * 31 + (p.Id + "|" + p.Type + "|" + p.Active + "|" + p.TotalAmount.ToString("R") + "|" + p.DisbursedAmount.ToString("R") + "|" + p.CompletedReviews).GetHashCode();
+                {
+                    string pStr = p.Id + "|" + p.Type + "|" + p.Active + "|" + p.TotalAmount.ToString("R") + "|" + p.DisbursedAmount.ToString("R") + "|" + p.CompletedReviews;
+                    centralBankHash = centralBankHash * 31 + (int)DeterministicRNG.HashString(pStr);
+                }
             }
         }
         double avgPolicyRate = centralBankSave?.CentralBanks?.Average(b => b.PolicyRate) ?? 0.0;
@@ -1073,9 +1135,13 @@ public static class SaveLoadTest
                     if (s.ItemsOnTable != null)
                     {
                         foreach (var i in s.ItemsOnTable.OrderBy(x => x.Type.ToString()))
-                            itemsHash = itemsHash * 31 + (i.Type + "|" + i.BaseValue + "|" + i.TargetCountryId).GetHashCode();
+                        {
+                            string iStr = i.Type + "|" + i.BaseValue + "|" + i.TargetCountryId;
+                            itemsHash = itemsHash * 31 + (int)DeterministicRNG.HashString(iStr);
+                        }
                     }
-                    negotiationHash = negotiationHash * 31 + (s.Id + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.State + "|" + s.AcceptanceScore.ToString("R") + "|" + itemsHash).GetHashCode();
+                    string sStr = s.Id + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.State + "|" + s.AcceptanceScore.ToString("R") + "|" + itemsHash;
+                    negotiationHash = negotiationHash * 31 + (int)DeterministicRNG.HashString(sStr);
                 }
             }
             if (negotiationSave.History != null)
@@ -1086,9 +1152,13 @@ public static class SaveLoadTest
                     if (s.ItemsOnTable != null)
                     {
                         foreach (var i in s.ItemsOnTable.OrderBy(x => x.Type.ToString()))
-                            itemsHash = itemsHash * 31 + (i.Type + "|" + i.BaseValue + "|" + i.TargetCountryId).GetHashCode();
+                        {
+                            string iStr = i.Type + "|" + i.BaseValue + "|" + i.TargetCountryId;
+                            itemsHash = itemsHash * 31 + (int)DeterministicRNG.HashString(iStr);
+                        }
                     }
-                    negotiationHash = negotiationHash * 31 + (s.Id + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.State + "|" + s.AcceptanceScore.ToString("R") + "|" + itemsHash).GetHashCode();
+                    string sStr = s.Id + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.State + "|" + s.AcceptanceScore.ToString("R") + "|" + itemsHash;
+                    negotiationHash = negotiationHash * 31 + (int)DeterministicRNG.HashString(sStr);
                 }
             }
         }
@@ -1103,7 +1173,8 @@ public static class SaveLoadTest
         {
             foreach (var s in negotiationSave2.SecretAgreements.OrderBy(x => x.Id))
             {
-                secretHash = secretHash * 31 + (s.Id + "|" + s.Type + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.Active + "|" + s.IsLeaked + "|" + s.StartDay).GetHashCode();
+                string sStr = s.Id + "|" + s.Type + "|" + s.InitiatorId + "|" + s.TargetId + "|" + s.Active + "|" + s.IsLeaked + "|" + s.StartDay;
+                secretHash = secretHash * 31 + (int)DeterministicRNG.HashString(sStr);
             }
         }
         sb.AppendLine($"GizliAnlaşmalar: toplam={secretCount}, sızdırılan={leakedCount}, hash={secretHash}");
@@ -1119,7 +1190,8 @@ public static class SaveLoadTest
             {
                 if (hs?.State != null)
                 {
-                    agingHash = agingHash * 31 + (hs.CountryId + "|" + hs.State.Age + "|" + hs.State.Health + "|" + hs.State.Energy + "|" + hs.State.Stress + "|" + hs.State.YearsInOffice + "|" + hs.State.HasChronicCondition + "|" + hs.State.ChronicConditionId + "|" + hs.State.ChronicConditionSeverity + "|" + hs.State.History.Count).GetHashCode();
+                    string hsStr = hs.CountryId + "|" + hs.State.Age + "|" + hs.State.Health + "|" + hs.State.Energy + "|" + hs.State.Stress + "|" + hs.State.YearsInOffice + "|" + hs.State.HasChronicCondition + "|" + hs.State.ChronicConditionId + "|" + hs.State.ChronicConditionSeverity + "|" + hs.State.History.Count;
+                    agingHash = agingHash * 31 + (int)DeterministicRNG.HashString(hsStr);
                 }
             }
         }
@@ -1135,21 +1207,24 @@ public static class SaveLoadTest
         {
             foreach (var c in successionSave.Candidates.OrderBy(x => x.CountryId).ThenBy(x => x.Id))
             {
-                successionHash = successionHash * 31 + (c.Id + "|" + c.CountryId + "|" + c.Age + "|" + c.Origin + "|" + c.Loyalty + "|" + c.Competence + "|" + c.Popularity + "|" + c.IsDesignated + "|" + c.TrainingLevel).GetHashCode();
+                string cStr = c.Id + "|" + c.CountryId + "|" + c.Age + "|" + c.Origin + "|" + c.Loyalty + "|" + c.Competence + "|" + c.Popularity + "|" + c.IsDesignated + "|" + c.TrainingLevel;
+                successionHash = successionHash * 31 + (int)DeterministicRNG.HashString(cStr);
             }
         }
         if (successionSave?.ActiveProcesses != null)
         {
             foreach (var p in successionSave.ActiveProcesses.OrderBy(x => x.CountryId).ThenBy(x => x.Id))
             {
-                successionHash = successionHash * 31 + (p.Id + "|" + p.CountryId + "|" + p.LeaderId + "|" + p.HeirId + "|" + p.Status + "|" + p.TrainingProgress + "|" + p.StartDay + "|" + p.IsCompleted).GetHashCode();
+                string pStr = p.Id + "|" + p.CountryId + "|" + p.LeaderId + "|" + p.HeirId + "|" + p.Status + "|" + p.TrainingProgress + "|" + p.StartDay + "|" + p.IsCompleted;
+                successionHash = successionHash * 31 + (int)DeterministicRNG.HashString(pStr);
             }
         }
         if (successionSave?.CompletedProcesses != null)
         {
             foreach (var p in successionSave.CompletedProcesses.OrderBy(x => x.CountryId).ThenBy(x => x.Id))
             {
-                successionHash = successionHash * 31 + (p.Id + "|" + p.CountryId + "|" + p.LeaderId + "|" + p.HeirId + "|" + p.Status + "|" + p.CompletionReason + "|" + p.CompletedDay).GetHashCode();
+                string pStr = p.Id + "|" + p.CountryId + "|" + p.LeaderId + "|" + p.HeirId + "|" + p.Status + "|" + p.CompletionReason + "|" + p.CompletedDay;
+                successionHash = successionHash * 31 + (int)DeterministicRNG.HashString(pStr);
             }
         }
         sb.AppendLine($"HalefSistemi: aday={candidateCount}, aktif_süreç={activeProcessCount}, tamamlanan={completedProcessCount}, hash={successionHash}");

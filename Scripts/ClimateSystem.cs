@@ -209,6 +209,7 @@ public static class ClimateSystem
         _yearCounter = 0;
         _nextCopYear = _settings?.CopFrequencyYears ?? 1;
         _countryStates.Clear();
+        _history.Clear(); // Clear history for determinism
 
         // Tipping point'leri sıfırla
         if (_settings?.TippingPoints != null)

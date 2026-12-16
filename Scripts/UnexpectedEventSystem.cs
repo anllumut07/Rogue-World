@@ -544,4 +544,6 @@ public static class UnexpectedEventSystem
     public static IReadOnlyList<UnexpectedEventDefinition> Definitions => _definitions;
     public static IReadOnlyList<ActiveUnexpectedEvent> ActiveUnexpectedEvents => _active;
     public static IReadOnlyList<UnexpectedEventRecord> UnexpectedEventHistory => _history;
+
+    public static int GetEventCooldownsCount() => _eventCooldowns?.Count ?? 0;
 }

@@ -98,6 +98,7 @@ public static class EventSystem
     private static readonly Dictionary<string, CountryEventState> _states = new();
     private static readonly List<PendingEvent> _pendingEvents = new(); // bekleyen olaylar (UI'ya gönderilmeden önce)
     private static bool _autoChooseTest = false; // --event-test / --event-auto: popup yerine ilk seçenek
+    private static bool _disableRandomEvents = false; // --soak-test: determinizm için rastgele olayları kapat
 
     private static GameManager GM => GameManager.Instance;
 
@@ -179,6 +180,10 @@ public static class EventSystem
         _states[countryId] = st;
         return st;
     }
+
+    // ===== Public count methods for soak test =====
+    public static int GetStatesCount() => _states?.Count ?? 0;
+    public static int GetPendingEventsCount() => _pendingEvents?.Count ?? 0;
 
     // ===== Günlük tick =====
 
@@ -281,8 +286,11 @@ public static class EventSystem
     private static bool CheckRandomTrigger(GameEvent evt)
     {
         if (evt.Trigger.ChancePerDay <= 0) return false;
+        if (_disableRandomEvents) return false; // Soak test determinizm: rastgele olayları kapat
         return DeterministicRNG.NextDouble() < evt.Trigger.ChancePerDay;
     }
+
+    public static void SetDisableRandomEvents(bool disable) => _disableRandomEvents = disable;
 
     // Olayı kuyruğa ekle
     private static void QueueEvent(CountryEventState st, GameEvent evt)

@@ -217,6 +217,8 @@ public static class AdvisorSystem
         return _adviceHistory.TakeLast(count).ToList();
     }
 
+    public static int GetAdviceHistoryCount() => _adviceHistory?.Count ?? 0;
+
     /// <summary>Cooldown kalan gün sayısı (0 = cooldown yok).</summary>
     public static int GetCooldownDaysRemaining(AdvisorType type)
     {

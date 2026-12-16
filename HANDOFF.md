@@ -29,6 +29,8 @@
 
 **Tek cümle özet:** Tüm 6 test lokasyonunda (Kuzey/Güney Kutbu, Ekvator/Afrika, Madagaskar, Türkiye, Brezilya) 3 zoom seviyesinde sınır çizgileri görünüyor, ülke/eyalet ayrımı (kalın/ince çizgi) net, kutup artefakti YOK, hover/seçim doğru çalışıyor.
 
+**CLI Launch Crash (separate issue):** Running the executable directly from Terminal (`./Rogue World` or `dotnet run`) crashes ~3-5s after "[Bootstrap] Main menu loaded successfully" with `mutex lock failed: Invalid argument`. **This does NOT occur when launched via `open` / double-click / Finder.**
+
 ### 2. macOS Release Export (gl_compatibility)
 
 - **Export:** `/tmp/RogueWorld_export/RogueWorld.app` oluşturuldu ✅
@@ -92,6 +94,58 @@ Her dış iddia için URL + ≤15 kelimelik alıntı eklendi. Tabloda iki sütun
 | **10 Yıl** | %268,8 artış, 7.7 sn | %268,9 artış, 7.5 sn | Border etkisiz |
 
 **Çıkarım:** Bellek artışı border shader'dan DEĞİL, v1.0 baseline'inden geliyor. Yeni branch'te (infra-v1.1) test edilip en büyük 3 aday sistem tespit edilmesi gerekiyor. 8 GB RAM'de risk: 10 yıl soak'ta ~7.5 sn, %268 artış → ~1.5-2 GB RAM kullanım olabilir (tam ölçüm yapılmadı).
+
+---
+
+## F) v1.0 RELEASE (origin/gece-calisma'dan)
+
+**Next Steps (from origin/gece-calisma):**
+1. ✅ Editor test passed: START GAME → ScenarioSelectPanel → game.tscn flow works, MainMenu disappears
+2. ✅ macOS export CLI-launch crash is a separate engine-level issue; documented in release notes as non-user-facing
+3. ✅ v1.0 tag created and pushed
+4. ✅ Release package created: `~/Desktop/RogueBuild/RogueWorld-v1.0-macOS.zip` (216 MB)
+
+**Git:**
+- `Scripts/Bootstrap.cs` fixed (AddChild instead of Root.AddChild)
+- Committed and pushed to `gece-calisma`
+- Tagged `v1.0` and pushed to origin
+
+**Current Status:**
+**v1.0 RELEASE COMPLETE** ✓
+- All S6.5 milestones complete
+- All 16 headless tests PASS
+- macOS export verified (open launch: stable 5+ min)
+- v1.0 tag created and pushed
+- Release package created
+
+---
+
+## G) Research Phase (Post-v1.0) — Validation from origin/gece-calisma
+
+### Category 01: Harita — ✅ COMPLETED + VALIDATED (2026-12-09)
+**Output:** `docs/research/01_harita.md` (detailed comparison + validation)
+**Index:** `docs/research/INDEX.md` updated
+
+**Validation Results:**
+
+| Finding | Original Status | **Validated Status** | Evidence |
+|---------|----------------|---------------------|----------|
+| P0-1: Shader uniform sizes | P0 Critical | **FALSE ALARM** | Runtime `set_shader_parameter` overrides all 3 uniforms in `_build_terrain()` (world_map.gd:307-309, 342-343) |
+| P0-2: CPU/GPU world_size mismatch | P0 Critical | **THEORETICAL — VISUAL UNVERIFIED** | CPU=108.0, GPU default=85.2, but runtime override sets 108.0; mesh 3× taller + UV clamp; no visual test (xvfb unavailable) |
+| Province ID CPU→GPU | P1 High | **VERIFIED (code-level)** | Both use identical RG8 decode: `R*255 + G*255*256`; max ID 65535 > 4608 provinces |
+| HoI4 source numbers | P1/P2 | **PARTIALLY VERIFIED** | world_meta.json matches code; HoI4 refs are community-sourced (no official docs) |
+
+**Key Findings (Post-Validation):**
+1. **P0-1 FALSE ALARM:** Shader defaults are stale but overridden at runtime. GPU uses correct values from world_meta.json.
+2. **P0-2 THEORETICAL:** CPU/GPU world_size mismatch exists in defaults but runtime override works. Mesh 3× taller with UV clamping handles poles. **Visual verification pending** (editor test needed for poles/equator/Madagascar).
+3. **Province ID reading VERIFIED:** CPU (world_data.gd) and GPU (terrain.gdshader) use identical RG8 decode logic.
+4. **Sources:** RogueWorld data (world_meta.json) is internally consistent. HoI4 numbers from wiki/forums (no official technical docs).
+
+**Düzeltme Gerekli mi?**
+- P0-1/P0-2: **NO** — runtime overrides work correctly
+- Shader defaults update: **OPTIONAL CLEANUP** (editor preview only, low risk)
+
+**Next:** Category 02 (İnşaat ve Altyapı) — waiting for "devam".
 
 ---
 

@@ -2024,6 +2024,10 @@ public partial class GameManager : Node
         // M49.1: İl işgali — yeni oyunda savaş öncesi sahip kayıtları ve baskı temizlenir
         OccupationSystem.ResetForNewGame();
 
+        // M45.2/45.3: Özerklik ve Direniş sistemleri — yeni oyunda state sıfırlanır
+        AutonomySystem.ResetForNewGame();
+        ResistanceSystem.ResetForNewGame();
+
         // M50.1: İç çatışma — yeni oyunda isyan ve patlak geçmişi temizlenir
         CivilWarSystem.ResetForNewGame();
 
@@ -2092,6 +2096,9 @@ public partial class GameManager : Node
 
         // M26.4: Beklenmedik olay durumu sıfırlanır (yeni oyun → eski aktif/geçmiş olaylar silinir).
         UnexpectedEventSystem.ResetForNewGame();
+
+        // M17.1: EventSystem sıfırlanıyor (ateşlenen olaylar, bekleyen olaylar, state'ler)
+        EventSystem.ResetForScenario();
 
         // M29.1: Casusluk v2 — casus listesini yeni oyun için sıfırla.
         EspionageSystem.ResetForNewGame();
@@ -7271,6 +7278,7 @@ public partial class GameManager : Node
                 // Simulate one year
                 SetSpeed(5);
                 AdvanceDaysForTest(30);
+                SetSpeed(5); // Ensure speed is 5 after events may have paused
 
                 // Save/Load A==B
                 SaveSystem.SaveTestFile();

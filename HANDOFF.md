@@ -29,6 +29,8 @@
 
 **Tek cümle özet:** Tüm 6 test lokasyonunda (Kuzey/Güney Kutbu, Ekvator/Afrika, Madagaskar, Türkiye, Brezilya) 3 zoom seviyesinde sınır çizgileri görünüyor, ülke/eyalet ayrımı (kalın/ince çizgi) net, kutup artefakti YOK, hover/seçim doğru çalışıyor.
 
+**CLI Launch Crash (separate issue):** Running the executable directly from Terminal (`./Rogue World` or `dotnet run`) crashes ~3-5s after "[Bootstrap] Main menu loaded successfully" with `mutex lock failed: Invalid argument`. **This does NOT occur when launched via `open` / double-click / Finder.**
+
 ### 2. macOS Release Export (gl_compatibility)
 
 - **Export:** `/tmp/RogueWorld_export/RogueWorld.app` oluşturuldu ✅
@@ -73,66 +75,3 @@ Her dış iddia için URL + ≤15 kelimelik alıntı eklendi. Tabloda iki sütun
 - `dotnet build` — 0 hata, 29 uyarı (eski DTO field uyarıları)
 - `--save-load-test --scenario=modern_world` — **A == B determinizm PASS**
 - `--balance-test` — **PASS**
-- `--scenario-test` — **PASS**
-
-**v1.0 Save Uyumluluk Testi:** v1.0 tag'inde `--save-load-test` çalıştırılarak `test_save.json` oluşturuldu (60.5 MB). Bu kayıt feature/infra-v1.1 dalında yüklendi — **hata vermedi, veriler başarıyla yüklendi**. Yeni `InfrastructureLevel` alanı eksik kayıtta varsayılan 0 olarak yüklendi (primitive int, null coalescing gerekmez).
-
-**Oyuncu Açısından Değişen Şey (Tek Cümle):** Henüz GÖRÜNÜR bir değişiklik yok — altyapı inşası yine etkisiz (TODO M7), ama `InfrastructureLevel` verisi artık il bazında saklanıyor, save/load ediliyor ve ülke toplamından illere dağıtılıyor; Step 3 (ApplyBuildCompletion efekti) sonrası oyuncu ProductionPanel/MapTooltip'te il altyapı seviyesini görecek ve fabrika slotu artışı hissedecek.
-
----
-
-## E) BELLEK (soak %268 artış analizi)
-
-**Durum:** v1.0'da %268 bellek artışı tespit edildi. Pencereli release build'i başlatıp 10 dk 5x hız test edilmesi planlandı ancak **yapılmadı** (C-D adımları öncelikliydi).
-
-**Mevcut Bilgi (Soak Test Karşılaştırma):**
-| Test | v1.0 (tag) | feature/border-sdf | Değerlendirme |
-|------|------------|--------------------|---------------|
-| **1 Yıl** | %268,3 artış, 3.5 sn | %268,2 artış, 3.4 sn | Border etkisiz |
-| **10 Yıl** | %268,8 artış, 7.7 sn | %268,9 artış, 7.5 sn | Border etkisiz |
-
-**Çıkarım:** Bellek artışı border shader'dan DEĞİL, v1.0 baseline'inden geliyor. Yeni branch'te (infra-v1.1) test edilip en büyük 3 aday sistem tespit edilmesi gerekiyor. 8 GB RAM'de risk: 10 yıl soak'ta ~7.5 sn, %268 artış → ~1.5-2 GB RAM kullanım olabilir (tam ölçüm yapılmadı).
-
----
-
-## GÜNCELLEMELER
-
-### HANDOFF.md
-- ✅ A-B-D bölümleri eklendi/güncellendi
-- ✅ C kategorisi TAMAMLANDI
-- ✅ D kategorisi Step 1-2 TAMAMLANDI
-- ✅ E kategorisi BEKLEMEDE (manuel soak test gerektirir)
-
-### INDEX.md (docs/research/)
-- ✅ Category 01 validation sonucu eklendi (P0-1 FALSE ALARM, P0-2 DOĞRULANDI)
-- ✅ Category 02, 03 kaynak doğrulama sonuçları eklendi
-- ✅ P0_P1_UNIFIED_TABLE.md kaynak özeti eklendi
-
-### Git Push
-- `feature/border-sdf`: border shader commit'i push edildi
-- `feature/dev-screenshot`: screenshot hook + border merge commit'i push edildi
-- `feature/research`: HANDOFF.md güncellemesi push edildi
-- `feature/infra-v1.1`: **InfrastructureLevel step 1-2 commit'i push edildi**
-
----
-
-## ÖZET (10 Satır)
-
-1. **Border SDF shader** (feature/border-sdf): 6 stil (province/country/glow/pulse/dashed/animated), SDF tabanlı, v1.0'dan ayrı dalda.
-2. **Dev screenshot hook** (feature/dev-screenshot): --shot-out/--shot-after/--cam/--shot-borders flag'leri, 203 ülke init'atlası fast path.
-3. **Görsel doğrulama:** 6 lokasyon × 3 zoom = 18 test, hepsi PASS — çizgiler görünüyor, ülke/eyalet ayrımı var, kutup artefakti YOK.
-4. **Export test:** macOS .app gl_compatibility'de shader hatası YOK, stabil açılıyor.
-5. **Soak test:** v1.0 vs border-sdf %268 bellek artışı ve ~7.5sn (10 yıl) — **border etkisiz**, v1.0'dan gelen baseline.
-6. **Kaynak doğrulama (C):** 29 sayfa çekildi (jina.ai), 26 başarılı, 3 erişilemedi — HoI4/CK3/Vic3 tabloları URL+alıntıyla güncellendi, P0_P1_UNIFIED_TABLE eklendi.
-7. **İlk düzeltme (D):** feature/infra-v1.1 dalı v1.0'dan açıldı, INFRASTRUCTURE_TODO_PLAN.md Adım 1-2 uygulandı — InfrastructureLevel alanı + il dağıtımı + save/load, tüm testler PASS, v1.0 save uyumlu.
-8. **Tüm dallar push edildi:** feature/border-sdf, feature/dev-screenshot, feature/research, feature/infra-v1.1.
-9. **Kategori 04 (Askeri) bekliyor:** "devam" komutuyla başlanacak.
-10. **v1.0 tag/ana dal DOKUNMADI** — tüm işlemler feature/* dallarında.
-
----
-
-## YAPILMADI ADIMLAR (Eksik Kalanlar)
-
-1. **E) Bellek Analizi (Soak Test Otomasyonu):** Pencereli release build (~/Desktop/RogueBuild/RogueWorld.app) başlatıp 10 dk 5x hız oynatıp, her 30 sn'de RSS (ps -o rss=) kaydedip tablo oluşturmak. Artış sürekli mi (sızıntı) yoksa platoya mı oturdu? Sürekliyse en büyük 3 aday sistem listesi. 8 GB RAM riski. (Manuel test/otomasyon gerektirdiği için atlandı)
-2. **INFRASTRUCTURE_TODO_PLAN.md Adım 3-7:** ApplyBuildCompletion efekti, FactoryW bonusu, SupplyNetworkManager entegrasyonu, Motorized hız bonusu, UI göstergesi. (Sadece Step 1-2 yapıldı, M7 milestone kapsamında devam edilecek)
-3. **Category 04 (Askeri) Araştırması:** Henüz başlanmadı.

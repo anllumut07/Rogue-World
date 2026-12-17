@@ -51,6 +51,10 @@ package-lock.json
 Godot_v4.7.2-stable_mono_win64/
 Godot_mono.app/
 
+# Accidental copy of HOI4 extracted data (large, not project data)
+~/
+hoi4_extracted/
+
 # Local scripts and config
 setup.bat
 start-claude.bat

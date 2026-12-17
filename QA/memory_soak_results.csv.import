@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cm2s7yetq7810"
+
+[deps]
+
+files=["res://QA/memory_soak_results.elapsed.translation", "res://QA/memory_soak_results.pid.translation", "res://QA/memory_soak_results.rss.translation", "res://QA/memory_soak_results.vms.translation", "res://QA/memory_soak_results.phys.translation", "res://QA/memory_soak_results.godot.translation", "res://QA/memory_soak_results.godot.translation", "res://QA/memory_soak_results.godot.translation", "res://QA/memory_soak_results.id.translation", "res://QA/memory_soak_results.frame.translation", "res://QA/memory_soak_results.fps.translation", "res://QA/memory_soak_results.status.translation"]
+
+source_file="res://QA/memory_soak_results.csv"
+dest_files=["res://QA/memory_soak_results.elapsed.translation", "res://QA/memory_soak_results.pid.translation", "res://QA/memory_soak_results.rss.translation", "res://QA/memory_soak_results.vms.translation", "res://QA/memory_soak_results.phys.translation", "res://QA/memory_soak_results.godot.translation", "res://QA/memory_soak_results.godot.translation", "res://QA/memory_soak_results.godot.translation", "res://QA/memory_soak_results.id.translation", "res://QA/memory_soak_results.frame.translation", "res://QA/memory_soak_results.fps.translation", "res://QA/memory_soak_results.status.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

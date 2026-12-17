@@ -716,6 +716,31 @@ public static class SaveLoadTest
         }
         sb.AppendLine($"İşgal: il={occupiedCount}, basınç={pressureCount}, hash={occupationHash}");
 
+        // M67: Occupation Compliance & Collaboration özeti
+        double avgCompliance = 0.0;
+        double avgCollaboration = 0.0;
+        double totalSuppression = 0.0;
+        double avgEfficiency = 0.0;
+        int complianceCount = 0;
+        if (occupationSave?.Occupied != null)
+        {
+            foreach (var o in occupationSave.Occupied)
+            {
+                avgCompliance += o.Compliance;
+                avgCollaboration += o.Collaboration;
+                complianceCount++;
+                totalSuppression += OccupationSystem.GetRequiredSuppression(o.ProvinceId);
+                avgEfficiency += OccupationSystem.GetGarrisonEfficiency(o.ProvinceId);
+            }
+        }
+        if (complianceCount > 0)
+        {
+            avgCompliance /= complianceCount;
+            avgCollaboration /= complianceCount;
+            avgEfficiency /= complianceCount;
+        }
+        sb.AppendLine($"İşgal Uyum: ort_compliance={avgCompliance:F1}, ort_collab={avgCollaboration:F1}, baskın_toplam={totalSuppression:F1}, verimlilik_ort={avgEfficiency:F2}");
+
         // M50.1: İç çatışma özeti. İsyanın illeri ve patlak geçmişi de A==B
         // karşılaştırmasına girer — isyan save/load sonrası başka bir bölgeye
         // kayarsa (yani seçim deterministik değilse) test bunu yakalar.

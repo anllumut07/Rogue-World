@@ -242,6 +242,7 @@ public partial class GameManager : Node
         bool m48IntegrationTest = false;     // M48.4: M48 zinciri Save/Load entegrasyonu (--m48-integration-test)
         bool occupationTest = false;         // M49.1: il işgali ve cephe ilerlemesi (--occupation-test)
         bool occupationAdminTest = false;    // M49.3: işgal yönetimi — çıkarım, direniş, serbest bırakma isteği
+        bool occupationComplianceTest = false; // M67: uyum/işbirliği sistemi testi (--occupation-compliance-test)
         bool civilWarTest = false;           // M50.1: İç çatışma — çöküş puanı ve isyan ili seçimi
         bool formablePanelTest = false;      // M44.5: kurgu ülke paneli testi (--formable-panel-test)
         bool advisorTest = false;            // M53: danışman ekibi testi (--advisor-test)
@@ -474,6 +475,8 @@ public partial class GameManager : Node
                 occupationTest = true;
             else if (arg == "--occupation-admin-test")
                 occupationAdminTest = true;
+            else if (arg == "--occupation-compliance-test")
+                occupationComplianceTest = true;
             else if (arg == "--civil-war-test")
                 civilWarTest = true;
             else if (arg == "--formable-panel-test")
@@ -1193,6 +1196,10 @@ public partial class GameManager : Node
         if (occupationAdminTest)
             RunOccupationAdminTest();
 
+        // M67: Occupation Compliance/Collaboration — uyum/işbirliği büyümesi, save/load.
+        if (occupationComplianceTest)
+            RunOccupationComplianceTest();
+
         // M50.1: İç çatışma — çöküş puanı, eşik aşımı ve isyan ili seçimi.
         if (civilWarTest)
             RunCivilWarTest();
@@ -1744,6 +1751,8 @@ public partial class GameManager : Node
         // M49.1: Savaş il seviyesine insin — cephe ilerlesin, iller el değiştirsin.
         // Savaş sistemi soyut aşınmayı yönetir; bu adım haritadaki sonucu yazar.
         ProfileDailyTickSystem("Occupation", () => OccupationSystem.AdvanceAll());
+        // M67: Compliance/Collaboration günlük güncelleme (AdvanceAll'den SONRA)
+        ProfileDailyTickSystem("OccupationCompliance", () => OccupationSystem.AdvanceCompliance(TotalDays));
 
         // M12: Ocak 1'de otomatik kayıt (yeni yılın ilk günü)
         if (CurrentDate.Month == 1 && CurrentDate.Day == 1)
@@ -2037,6 +2046,8 @@ public partial class GameManager : Node
 
         // M49.1: İl işgali — yeni oyunda savaş öncesi sahip kayıtları ve baskı temizlenir
         OccupationSystem.ResetForNewGame();
+        // M67: Compliance/Collaboration — yeni oyunda uyum/işbirliği sıfırlanır
+        OccupationSystem.ResetCompliance();
 
         // M45.2/45.3: Özerklik ve Direniş sistemleri — yeni oyunda state sıfırlanır
         AutonomySystem.ResetForNewGame();

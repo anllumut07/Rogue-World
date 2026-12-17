@@ -1,5 +1,5 @@
 {
-  "Version": 1,
+  "Version": 2,
   "Settings": {
     "PressureCost": 400.0,
     "MaxDailyProvinces": 8,
@@ -12,6 +12,36 @@
     "ResistancePerDayCap": 6.0,
     "LandBackDemandThreshold": 40.0,
     "StrikeFactoryDamage": 1,
-    "StrikeStabilityLoss": 0.25
+    "StrikeStabilityLoss": 0.25,
+
+    "ComplianceGrowthBase": 0.05,
+    "ComplianceGrowthMin": -100.0,
+    "ComplianceGrowthMax": 100.0,
+    "ComplianceGrowthAtPeace": 0.15,
+    "ComplianceGrowthHasClaim": 0.08,
+    "ComplianceGrowthHasCore": 0.12,
+    "ComplianceDecayAtMax": -0.02,
+    "ComplianceDecayPerExileLegitimacy": -0.001,
+
+    "ResistanceTargetBase": 50.0,
+    "ResistanceTargetModifierPerCompliance": -0.4,
+    "ResistanceTargetModifierHasClaim": -10.0,
+    "ResistanceTargetModifierHasCore": -15.0,
+    "ResistanceTargetModifierAtPeace": -20.0,
+    "ResistanceTargetMinFloor": 5.0,
+
+    "CollaborationGrowthBase": 0.03,
+    "CollaborationGrowthMax": 100.0,
+    "SurrenderLimitReductionPerCollaboration": 0.5,
+    "CompliancePerCollaborationAtCapitulation": 0.8,
+
+    "SuppressionFactorPerResistance": 0.8,
+    "SuppressionLowerCap": 10.0,
+    "SuppressionUpperCap": 100.0,
+    "GarrisonManpowerEfficiencyExponent": 0.7,
+    "GarrisonEquipmentEfficiencyExponent": 0.5,
+    "GarrisonManpowerLossRateOnStrike": 0.02,
+    "GarrisonEquipmentLossRateOnStrike": 0.015,
+    "MaxGarrisonHardnessOnStrike": 0.9
   }
 }

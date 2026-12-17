@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 
 // HOI4 tarzı ülke verisi: 1936 başlangıç değerleri.

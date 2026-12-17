@@ -24,7 +24,7 @@ using System.Text.Json;
 /// Baskı ve hedef seçimi RNG kullanmaz; hedefler il kimliğine göre sıralanır,
 /// böylece aynı durum her zaman aynı sonucu verir (save/load A==B).
 /// </summary>
-public static class OccupationSystem
+public static partial class OccupationSystem
 {
     /// <summary>Ele geçirilmiş bir ilin kaydı.</summary>
     public class Occupation
@@ -418,7 +418,10 @@ public static class OccupationSystem
         string key = WarKeyOf(war);
         foreach (var kv in _occupations.ToList())
             if (string.Equals(kv.Value.WarKey, key, StringComparison.Ordinal))
+            {
                 _occupations.Remove(kv.Key);
+                OnProvinceLiberated(kv.Key);
+            }
     }
 
     /// <summary>
@@ -432,7 +435,10 @@ public static class OccupationSystem
             live.Add(WarKeyOf(war));
         foreach (var kv in _occupations.ToList())
             if (!live.Contains(kv.Value.WarKey))
+            {
                 _occupations.Remove(kv.Key);
+                OnProvinceLiberated(kv.Key);
+            }
     }
 
     /// <summary>Tek savaşı bir gün ilerletir.</summary>
@@ -597,6 +603,9 @@ public static class OccupationSystem
         CaptureDisruption(provinceId, occupierId, record);
         _occupations[provinceId] = record;
 
+        // M67: Compliance/Collaboration kaydı oluştur
+        OnProvinceOccupied(provinceId, occupierId, preWarOwnerId);
+
         GD.Print($"[Occupation] {provinceId}: {preWarOwnerId} → {occupierId} " +
                  $"(işgal, savaş günü {warDay})");
     }
@@ -698,13 +707,15 @@ public static class OccupationSystem
     {
         if (string.IsNullOrEmpty(provinceId)) return;
         _occupations.Remove(provinceId);
+        OnProvinceLiberated(provinceId);
     }
 
     /// <summary>İli savaş öncesi sahibine döndürür ve kaydı siler.</summary>
-    private static void Liberate(string provinceId, string rightfulOwnerId)
+    public static void Liberate(string provinceId, string rightfulOwnerId)
     {
         ProvinceOwnershipSystem.SetProvinceOwner(provinceId, rightfulOwnerId);
         _occupations.Remove(provinceId);
+        OnProvinceLiberated(provinceId);
         GD.Print($"[Occupation] {provinceId}: {rightfulOwnerId} tarafından geri kazanıldı");
     }
 

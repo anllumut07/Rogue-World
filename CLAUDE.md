@@ -53,7 +53,7 @@ After EVERY completed milestone or stage, when build is 0 errors/0 warnings and 
 2. `git branch --show-current` → verify on `gece-calisma`
 3. `git log --oneline -8` → recent history
 4. `dotnet build` → verify clean build
-5. Check `TODO.md` for the last completed milestone and continue from the next unchecked gameplay task one by one (currently starting at **Milestone 60**; `S6.5` export/audio/QA tasks wait until gameplay milestones and audio assets are ready)
+5. Check `TODO.md` for the last completed milestone and continue from the next unchecked gameplay task one by one (currently starting at **Milestone 67**; `S6.5` export/audio/QA tasks wait until gameplay milestones and audio assets are ready)
 
 ## Session End Protocol
 
@@ -106,3 +106,12 @@ After every completed task:
 - **godot-mcp ve godot-agent-kit** are Claude Code's MCP servers. **NEVER stop them with pkill/kill**.
 - When starting tests, **record the PID**; during cleanup, **only stop PIDs you started yourself**. Do NOT use `pkill -f` patterns.
 - List running Godot processes before starting tests (for reporting, not killing). Check if godot-mcp and godot-agent-kit are running; if not, only report — do NOT attempt to restart them.
+
+## Lisans ve Kaynak Kuralları (M67+)
+
+- **HOI4 dosyalarından isim/sayı/formül/ID/metin ALINMAZ** — sadece genel mekanik fikri alınır.
+- Ticari oyun exe/binary decompile YASAK (REA/Ghidra/Hopper/IDA vb.).
+- Yeni sistemler **yalnızca `docs/design/` altındaki ORIJİNAL belgelerine** dayanır.
+- Eksik bilgi için kullanıcıya sorulur; tahminle doldurulmaz.
+- Mevcut `Data/map/hoi4_style/` ve `Data/hoi4_imported/` — **yayın öncesi orijinal veriyle değiştirilecek** (plan: `docs/design/original_map_data.md`).
+- `CREDITS.md` her dış asset için kaynak/lisans içermeli.

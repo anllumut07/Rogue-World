@@ -73,6 +73,7 @@ public static class SaveSystem
         public ReleasableSave Releasable { get; set; } // M44.4: ilhak/kukla kayıtları
         public RecognitionSave Recognition { get; set; } // M48.3: yeni doğan ülkelerin tanınması
         public OccupationSave Occupation { get; set; } // M49.1: savaşta ele geçirilen iller + baskı
+        public OccupationComplianceSave OccupationCompliance { get; set; } // M67: uyum/işbirliği
         public AutonomySave Autonomy { get; set; } // M45.2: bağımlı özerklik seviyeleri
         public ResistanceSave Resistance { get; set; } // M45.3: il bazlı direniş durumu
         public CivilWarSave CivilWar { get; set; } // M50.1: aktif isyanlar ve patlak geçmişi
@@ -416,6 +417,12 @@ public static class SaveSystem
         public int DisruptedTungsten { get; set; }
         public int DisruptedChromium { get; set; }
         public long DisruptedPopulation { get; set; }
+
+        // M67: Compliance (Uyum) & Collaboration (İşbirliği)
+        public double Compliance { get; set; }
+        public double Collaboration { get; set; }
+        public long LastComplianceTick { get; set; }
+        public long LastCollaborationTick { get; set; }
     }
     public class OccupationPressureEntry
     {
@@ -423,6 +430,22 @@ public static class SaveSystem
         public double Attacker { get; set; }
         public double Defender { get; set; }
         public long Day { get; set; }
+    }
+
+    // ===== M67: Occupation Compliance & Collaboration DTOs =====
+    public class OccupationComplianceSave
+    {
+        public OccupationComplianceEntry[] Entries { get; set; }
+    }
+    public class OccupationComplianceEntry
+    {
+        public string ProvinceId { get; set; }
+        public string OccupierId { get; set; }
+        public string PreWarOwnerId { get; set; }
+        public double Compliance { get; set; }
+        public double Collaboration { get; set; }
+        public long LastComplianceTick { get; set; }
+        public long LastCollaborationTick { get; set; }
     }
 
     // ===== Özerklik DTOs (M45.2) =====
@@ -789,6 +812,7 @@ public static class SaveSystem
             Releasable = ReleasableSystem.GetSaveData(), // M44.4: ilhak/kukla kayıtları
             Recognition = RecognitionSystem.GetSaveData(), // M48.3: tanınma kayıtları
             Occupation = OccupationSystem.GetSaveData(), // M49.1: işgal kayıtları + baskı
+            OccupationCompliance = OccupationSystem.GetComplianceSaveData(), // M67: uyum/işbirliği
             Autonomy = AutonomySystem.GetSaveData(), // M45.2: özerklik seviyeleri
             Resistance = ResistanceSystem.GetSaveData(), // M45.3: direniş durumu
             CivilWar = CivilWarSystem.GetSaveData(), // M50.1: isyan durumu
@@ -984,6 +1008,8 @@ public static class SaveSystem
                 ReleasableSystem.LoadSaveData(save.Releasable); // M44.4: ilhak/kukla kayıtları
                 RecognitionSystem.LoadSaveData(save.Recognition); // M48.3: tanınma kayıtları
                 OccupationSystem.LoadSaveData(save.Occupation); // M49.1: işgal + baskı durumu
+                if (save.OccupationCompliance != null)
+                    OccupationSystem.LoadComplianceSaveData(save.OccupationCompliance); // M67: uyum/işbirliği
                 AutonomySystem.LoadSaveData(save.Autonomy); // M45.2: özerklik seviyeleri
                 ResistanceSystem.LoadSaveData(save.Resistance); // M45.3: direniş durumu
             CivilWarSystem.LoadSaveData(save.CivilWar); // M50.1: isyan durumu

@@ -60,6 +60,15 @@ public static class CountryDatabase
         return id != null && _byId.TryGetValue(Normalize(id), out var data) ? data : null;
     }
 
+    /// <summary>Ülke şu an savaştamı?</summary>
+    public static bool IsAtWar(string countryId)
+    {
+        if (string.IsNullOrEmpty(countryId)) return false;
+        return WarSystem.ActiveWars.Any(w => !w.IsEnded &&
+            (string.Equals(w.AttackerId, countryId, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(w.DefenderId, countryId, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public static CountryData GetOrCreate(string id, string name)
     {
         EnsureLoaded();

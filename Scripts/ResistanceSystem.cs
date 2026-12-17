@@ -135,6 +135,16 @@ public static class ResistanceSystem
     /// <summary>Birikmiş baskı (kayıt yoksa 0).</summary>
     public static double Accumulated(string countryId) => Get(countryId)?.Accumulated ?? 0.0;
 
+    /// <summary>İl için direniş seviyesi (0-100).</summary>
+    public static double GetResistance(string provinceId)
+    {
+        if (string.IsNullOrEmpty(provinceId)) return 0.0;
+        // Province'ın hangi ülkeye ait olduğunu bul, o ülkenin accumulated resistance'ını döndür
+        var owner = ProvinceOwnershipSystem.GetProvinceOwner(provinceId);
+        if (string.IsNullOrEmpty(owner)) return 0.0;
+        return Accumulated(owner);
+    }
+
     // ===== M49.3: İşgal direnci =====
 
     /// <summary>
@@ -163,7 +173,13 @@ public static class ResistanceSystem
         state.Accumulated = Math.Clamp(state.Accumulated + amount, 0.0, S.MaxAccumulated);
 
         // Bağımlılık kaydı olmayan halk için eylem özel yolla çözülür.
-        if (state.Accumulated >= S.MaxAccumulated * S.StrikeChanceThreshold)
+        // M67: Compliance (uyum) eşiği azaltır — uyum yüksekse daha az eylem
+        // Kullanım: ülke bazlı ortalama compliance (yeni OccupationCompliance)
+        double avgCompliance = OccupationSystem.GetAverageCompliance(countryId);
+        double complianceThresholdReduction = avgCompliance * 0.005; // Config placeholder: 0.5% per % compliance
+        double effectiveThreshold = Math.Max(0.1, S.StrikeChanceThreshold - complianceThresholdReduction);
+
+        if (state.Accumulated >= S.MaxAccumulated * effectiveThreshold)
             ResolveOccupationStrike(countryId, state);
     }
 
@@ -298,7 +314,13 @@ public static class ResistanceSystem
             state.LastDailyRate = rate;
             state.Accumulated = Math.Clamp(state.Accumulated + rate, 0.0, S.MaxAccumulated);
 
-            if (state.Accumulated >= S.MaxAccumulated * S.StrikeChanceThreshold)
+            // M67: Compliance (uyum) eşiği azaltır
+            // Kullanım: ülke bazlı ortalama compliance (yeni OccupationCompliance)
+            double avgCompliance = OccupationSystem.GetAverageCompliance(record.CountryId);
+            double complianceThresholdReduction = avgCompliance * 0.005; // Config placeholder
+            double effectiveThreshold = Math.Max(0.1, S.StrikeChanceThreshold - complianceThresholdReduction);
+
+            if (state.Accumulated >= S.MaxAccumulated * effectiveThreshold)
                 ResolveStrike(record, state);
         }
     }

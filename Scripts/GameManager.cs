@@ -89,8 +89,10 @@ public partial class GameManager : Node
     // M13.3: Harita görünüm modu sistemi test durumu (--map-mode-test).
     private bool mapModeTest = false;
 
-    // --soak-years=N: soak testi yıl sayısı (0 = varsayılan 10 yıl, 1-3 = gece çalışması sınırı).
+    // --soak-years=N: soak testi yıl sayısı (0 = varsayılan 10 yıl, 1-10 = manuel override).
     private int soakYears = 0;
+    // --soak-quick: 1 yıllık hızlı soak testi (CI/iterate için), ciktida "QUICK" yazar.
+    private bool soakQuick = false;
 
     // Memory Soak Test state machine (--memory-soak-test)
     private enum MemorySoakState { Idle, Running, Done, Failed }
@@ -420,6 +422,8 @@ public partial class GameManager : Node
                 soakTest = true;
             else if (arg == "--soak-test-events-on")
                 soakTestEventsOn = true;
+            else if (arg == "--soak-quick")
+                soakQuick = true;
             else if (arg.StartsWith("--soak-years=") &&
                      int.TryParse(arg.Substring(13), out var sy))
                 soakYears = sy;
@@ -7180,10 +7184,19 @@ public partial class GameManager : Node
                 int provinceCount = ProvinceOwnershipSystem.GetSaveData().Count;
                 GD.Print($"[SoakTest] İl: {provinceCount}");
 
-                // Years: default 10, --soak-years limits to 1-3 for night-work
-                int years = soakYears > 0 ? Math.Clamp(soakYears, 1, 3) : 10;
+                // Years: default 10, --soak-years allows 1-10, --soak-quick forces 1 year
+                int years;
+                if (soakQuick)
+                {
+                    years = 1;
+                    GD.Print($"[SoakTest] Yil sayisi: {years} (QUICK mode)");
+                }
+                else
+                {
+                    years = soakYears > 0 ? Math.Clamp(soakYears, 1, 10) : 10;
+                    GD.Print($"[SoakTest] Yil sayisi: {years}");
+                }
                 const int DaysPerYear = 30;
-                GD.Print($"[SoakTest] Yil sayisi: {years}");
 
                 var totalSw = System.Diagnostics.Stopwatch.StartNew();
                 GC.Collect();
@@ -7449,16 +7462,26 @@ public partial class GameManager : Node
                 SaveSystem.DeleteTestFile();
                 if (!HasPlayer) SetPlayerCountry("DEU");
 
-                // Simulate 10 game years (default), or fewer if --soak-years specified
-                int years = 10;
-                var args2 = OS.GetCmdlineUserArgs();
-                foreach (var arg in args2)
+                // Simulate 10 game years (default), or fewer if --soak-years specified, --soak-quick forces 1 year
+                int years;
+                if (soakQuick)
                 {
-                    if (arg.StartsWith("--soak-years=") && int.TryParse(arg.Substring(13), out var sy))
+                    years = 1;
+                    GD.Print($"[SoakTestEventsOn] Yil sayisi: {years} (QUICK mode)");
+                }
+                else
+                {
+                    years = 10;
+                    var args2 = OS.GetCmdlineUserArgs();
+                    foreach (var arg in args2)
                     {
-                        years = Math.Clamp(sy, 1, 10);
-                        break;
+                        if (arg.StartsWith("--soak-years=") && int.TryParse(arg.Substring(13), out var sy))
+                        {
+                            years = Math.Clamp(sy, 1, 10);
+                            break;
+                        }
                     }
+                    GD.Print($"[SoakTestEventsOn] Yil sayisi: {years}");
                 }
 
                 var totalSw = System.Diagnostics.Stopwatch.StartNew();

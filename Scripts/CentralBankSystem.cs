@@ -114,6 +114,7 @@ public static class CentralBankSystem
     private static readonly Dictionary<string, CentralBankState> _centralBanks = new();
     private static readonly Dictionary<string, IMFProgram> _imfPrograms = new();
     private static readonly List<IMFReview> _reviewHistory = new();
+    private const int MaxReviewHistory = 200; // Bellek koruması: 200 kayıt
     private static bool _initialized = false;
 
     // ===== Public API =====
@@ -625,6 +626,10 @@ public static class CentralBankSystem
             UnmetConditions = unmetConditions.ToArray(),
             Disbursement = disbursement
         });
+
+        // Cap review history to prevent unbounded growth
+        if (_reviewHistory.Count > MaxReviewHistory)
+            _reviewHistory.RemoveRange(0, _reviewHistory.Count - MaxReviewHistory);
     }
 
     /// <summary>Özet loglar.</summary>
@@ -875,6 +880,9 @@ public static class CentralBankSystem
                     Disbursement = Math.Max(0, r.Disbursement)
                 });
             }
+            // Cap loaded review history
+            if (_reviewHistory.Count > MaxReviewHistory)
+                _reviewHistory.RemoveRange(0, _reviewHistory.Count - MaxReviewHistory);
         }
 
         GD.Print($"[CentralBankSystem] State yüklendi — Merkez Bankası: {_centralBanks.Count}, IMF Programı: {_imfPrograms.Count}");

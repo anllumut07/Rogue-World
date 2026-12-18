@@ -97,6 +97,8 @@ public static class EventSystem
     private static readonly Dictionary<string, GameEvent> _eventsById = new();
     private static readonly Dictionary<string, CountryEventState> _states = new();
     private static readonly List<PendingEvent> _pendingEvents = new(); // bekleyen olaylar (UI'ya gönderilmeden önce)
+    private const int MaxEventStates = 200; // Bellek koruması: ülke başına state
+    private const int MaxPendingEvents = 500; // Bellek koruması: bekleyen olaylar
     private static bool _autoChooseTest = false; // --event-test / --event-auto: popup yerine ilk seçenek
     private static bool _disableRandomEvents = false; // --soak-test: determinizm için rastgele olayları kapat
 
@@ -178,6 +180,14 @@ public static class EventSystem
 
         st = new CountryEventState { CountryId = countryId };
         _states[countryId] = st;
+
+        // Cap states to prevent unbounded growth
+        if (_states.Count > MaxEventStates)
+        {
+            var keysToRemove = _states.Keys.Take(_states.Count - MaxEventStates).ToList();
+            foreach (var k in keysToRemove) _states.Remove(k);
+        }
+
         return st;
     }
 
@@ -297,6 +307,11 @@ public static class EventSystem
     {
         st.FiredEventIds.Add(evt.Id);
         _pendingEvents.Add(new PendingEvent { Event = evt, CountryId = st.CountryId });
+
+        // Cap pending events to prevent unbounded growth
+        if (_pendingEvents.Count > MaxPendingEvents)
+            _pendingEvents.RemoveRange(0, _pendingEvents.Count - MaxPendingEvents);
+
         GD.Print($"[Event] Tetiklendi: {evt.Name} ({evt.Id}) — kuyruğa eklendi");
     }
 

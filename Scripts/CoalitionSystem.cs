@@ -121,6 +121,7 @@ public static class CoalitionSystem
     private static CoalitionConfig _config = new();
     private static readonly Dictionary<string, CoalitionAgreement> _activeCoalition = new(); // countryId -> agreement
     private static readonly Dictionary<string, List<CoalitionAgreement>> _coalitionHistory = new(); // countryId -> history
+    private const int MaxHistoryPerCountry = 20; // Ülke başına koalisyon geçmişi limiti
     private static readonly Dictionary<string, NegotiationSession> _activeNegotiation = new(); // countryId -> session
 
     // ===== Public API =====
@@ -715,6 +716,9 @@ public static class CoalitionSystem
 
         _activeCoalition[session.CountryId] = agreement;
         _coalitionHistory[session.CountryId].Add(agreement);
+        // Cap history per country
+        if (_coalitionHistory[session.CountryId].Count > MaxHistoryPerCountry)
+            _coalitionHistory[session.CountryId].RemoveRange(0, _coalitionHistory[session.CountryId].Count - MaxHistoryPerCountry);
         session.ResultCoalitionId = agreement.Id;
 
         GD.Print($"[CoalitionSystem] {session.CountryId}: KOALİSYON KURULDU — Başkan: {session.LeadingPartyId}, Ortaklar: {string.Join(", ", acceptedPartyIds)}, Bakanlıklar: {agreement.MinistryAllocations.Count}, Vaatler: {agreement.PolicyPromises.Count}, Kırmızı Çizgiler: {agreement.RedLines.Count}");
@@ -1259,6 +1263,10 @@ public static class CoalitionSystem
                     CollapseReason = ad.CollapseReason
                 });
             }
+            // Cap loaded history per country
+            foreach (var kv in _coalitionHistory)
+                if (kv.Value.Count > MaxHistoryPerCountry)
+                    kv.Value.RemoveRange(0, kv.Value.Count - MaxHistoryPerCountry);
         }
 
         if (data.Negotiations != null)

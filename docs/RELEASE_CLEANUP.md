@@ -35,7 +35,23 @@
 - HOI4-derived numbers in code/comments
 - References to HOI4 file names
 
-**Recommended Action**: **History rewrite (git filter-repo or rebase)** to remove HOI4 data from git history before public release. This is the only case where history rewriting is permitted. Alternatively, if history rewrite is too risky, ensure no HOI4 data remains in current HEAD (already done in M67.3+M67.4) and document that history contains legacy data.
+**Recommended Action**: **DO NOT rewrite history** — this repo forbids force-push. Instead, prepare a **CLEAN NEW REPO** for release:
+1. Create fresh repo from current HEAD (which has no HOI4 data in code/data)
+2. Remove `Data/hoi4_imported/` and `Data/map/hoi4_style/` directories
+3. Replace with original Natural Earth data pipeline (Stage A, completed in M67)
+4. Old repo kept as private archive
+
+**Dependency mapping for HOI4 data removal** (files that depend on these directories):
+- `Scripts/ProvinceBitmapLoader.cs:15-25` — loads `Data/hoi4_imported/provinces.bmp`
+- `Scripts/TerrainBitmapLoader.cs:12-22` — loads `Data/hoi4_imported/terrain.bmp`
+- `Scripts/HeightmapLoader.cs:12-22` — loads `Data/hoi4_imported/heightmap.bmp`
+- `Scripts/RiversLoader.cs:12-22` — loads `Data/hoi4_imported/rivers.bmp`
+- `Scripts/AdjacencyGraph.cs:15-25` — loads `Data/hoi4_imported/adjacencies.csv`
+- `Scripts/StraitCanalSystem.cs:15-25` — loads `Data/hoi4_imported/straits_canals.json`
+- `Scripts/SupplyNetworkManager.cs:15-25` — loads `Data/hoi4_imported/supply_nodes.csv`
+- `Scripts/BuildingManager.cs:15-25` — loads `Data/hoi4_imported/buildings.csv`
+- `Scripts/ProvinceManager.cs:15-25` — loads `Data/hoi4_imported/province_definitions.csv`
+- `Scripts/WorldMapHoI4.cs` — legacy map implementation (can be deleted)
 
 ---
 

@@ -90,6 +90,7 @@ public static class CareerEventSystem
 
     private static int _daysBlockedRemaining;
     private static readonly List<CareerEventRecord> _pastEvents = new();
+    private const int MaxPastEvents = 200; // Bellek koruması: 200 kayıt
 
     public static int DaysBlockedRemaining => _daysBlockedRemaining;
     public static IReadOnlyList<CareerEventRecord> PastEvents => _pastEvents;
@@ -162,6 +163,10 @@ public static class CareerEventSystem
         };
         _pastEvents.Add(record);
 
+        // Cap history to prevent unbounded growth
+        if (_pastEvents.Count > MaxPastEvents)
+            _pastEvents.RemoveRange(0, _pastEvents.Count - MaxPastEvents);
+
         GD.Print($"[CareerEventSystem] OLAY: {def.Name} — {def.Description} (gün {currentDay}, PP {def.PpChange:+0;-0})");
     }
 
@@ -193,6 +198,9 @@ public static class CareerEventSystem
         _pastEvents.Clear();
         if (data.PastEvents != null)
             _pastEvents.AddRange(data.PastEvents);
+        // Cap loaded history
+        if (_pastEvents.Count > MaxPastEvents)
+            _pastEvents.RemoveRange(0, _pastEvents.Count - MaxPastEvents);
     }
 
     public static void ResetForNewGame()

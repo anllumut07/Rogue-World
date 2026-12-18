@@ -7196,7 +7196,9 @@ public partial class GameManager : Node
                     years = soakYears > 0 ? Math.Clamp(soakYears, 1, 10) : 10;
                     GD.Print($"[SoakTest] Yil sayisi: {years}");
                 }
-                const int DaysPerYear = 30;
+                const int DaysPerYear = 360;
+
+                GD.Print($"[SoakTest] Yil tanimi: 1 yil = {DaysPerYear} gun{ (soakQuick ? " (QUICK mode)" : "") }");
 
                 var totalSw = System.Diagnostics.Stopwatch.StartNew();
                 GC.Collect();
@@ -7483,6 +7485,8 @@ public partial class GameManager : Node
                     }
                     GD.Print($"[SoakTestEventsOn] Yil sayisi: {years}");
                 }
+                const int DaysPerYearEventsOn = 360;
+                GD.Print($"[SoakTestEventsOn] Yil tanimi: 1 yil = {DaysPerYearEventsOn} gun{ (soakQuick ? " (QUICK mode)" : "") }");
 
                 var totalSw = System.Diagnostics.Stopwatch.StartNew();
                 long initialMemory = GC.GetTotalMemory(false);
@@ -7521,7 +7525,7 @@ public partial class GameManager : Node
 
                     // Set speed to 5 and run one year (360 days at 1x = 1 year)
                     SetSpeed(5);
-                    for (int day = 0; day < 360; day++)
+                    for (int day = 0; day < DaysPerYearEventsOn; day++)
                     {
                         TotalDays++;
                         DailyTick();

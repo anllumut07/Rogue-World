@@ -2,7 +2,7 @@
 
 **Durum:** 📋 **TASARIM AŞAMASI** — Kod henüz yazılmamış  
 **Kapsam:** `EspionageSystem` derinleştirmesi — bölge bazlı istihbarat ağı, ajans seviyesi, tespit riski  
-**Kural:** Tüm isimler, rakamlar, formüller **ORJİNALDİR** — HOI4'ten sadece genel mekanik fikri alınır
+**Kural:** Tüm isimler, rakamlar, formüller **ORJİNALDİR** — genel strateji oyunu troplarından esinlenilmiştir
 
 ---
 
@@ -272,7 +272,7 @@ if Critical:    AgencyXP -= XPPerCritical; AgencyLevel--; DetectionRisk = 1.0;
 ## 8. Lisans ve Orijinallik
 
 - **Mekanik fikir:** "İstihbarat ağı kurma, bölge bazlı yayılma, tespit riski yönetimi" — genel strateji oyunu tropları, serbest.
-- **Tüm sayısal değerler, formül yapıları, katsayı isimleri, eşikler:** Rogue World orijinal tasarımı, **HOI4 sayısal değerlerine bakılmamıştır**.
+- **Tüm sayısal değerler, formül yapıları, katsayı isimleri, eşikler:** Rogue World orijinal tasarımıdır.
 - **Tasarım yöntemi:** Önce "Hedef cümlesi" → sonra "Mantık" → en son "Katsayı" (Design Targets tablolarında belgelenmiştir).
 
 ---

@@ -124,6 +124,7 @@ public static class UnexpectedEventSystem
 
     private static readonly List<ActiveUnexpectedEvent> _active = new();
     private static readonly List<UnexpectedEventRecord> _history = new();
+    private const int MaxHistoryEntries = 500; // Bellek koruması: 500 kayıt
     private static bool _testMode; // --unexpected-events-test: olasılığı artırır
 
     // M26.5: baytaklar, zincirler, haftalık sayaç
@@ -133,8 +134,9 @@ public static class UnexpectedEventSystem
     private static int _weekIndex = -1; // currentDay / 7; -1 = henüz ilk tick yok
     private static int _daysSinceLastPlayerEvent; // oyuncu ülkesinde son olaydan geçen gün
 
-    // Olay soğuma süresi (ülke+olay bazlı): aynı olayın aynı ülkeye çok sık gelmesini engelle
+    // Olay soğuma süresi (ülke+olaj bazlı): aynı olayın aynı ülkeye çok sık gelmesini engelle
     private static readonly Dictionary<string, int> _eventCooldowns = new(); // "countryId|eventId" -> gün
+    private const int MaxEventCooldownEntries = 500; // Bellek koruması: 500 girdi
     private const int DefaultCooldownDays = 30; // Varsayılan 30 gün soğuma
 
     private static GameManager GM => GameManager.Instance;
@@ -325,6 +327,14 @@ public static class UnexpectedEventSystem
                 if (DeterministicRNG.NextDouble() >= p) continue;
                 Strike(c.Id, def, currentDay);
                 _eventCooldowns[cooldownKey] = currentDay;
+
+                // Cap cooldowns to prevent unbounded growth
+                if (_eventCooldowns.Count > MaxEventCooldownEntries)
+                {
+                    var keysToRemove = _eventCooldowns.Keys.Take(_eventCooldowns.Count - MaxEventCooldownEntries).ToList();
+                    foreach (var k in keysToRemove) _eventCooldowns.Remove(k);
+                }
+
                 if (isPlayer && def.Significant)
                 {
                     _daysSinceLastPlayerEvent = 0;
@@ -376,6 +386,14 @@ public static class UnexpectedEventSystem
                     {
                         Strike(playerId, def, currentDay);
                         _eventCooldowns[$"{playerId}|{def.Id}"] = currentDay;
+
+                        // Cap cooldowns to prevent unbounded growth
+                        if (_eventCooldowns.Count > MaxEventCooldownEntries)
+                        {
+                            var keysToRemove = _eventCooldowns.Keys.Take(_eventCooldowns.Count - MaxEventCooldownEntries).ToList();
+                            foreach (var k in keysToRemove) _eventCooldowns.Remove(k);
+                        }
+
                         _daysSinceLastPlayerEvent = 0;
                         _eventsThisWeek++;
                         GD.Print($"[UnexpectedEvent] Haftalık garanti tetiklendi: {def.Name} ({def.Id}) — ülke={playerId}");
@@ -402,6 +420,10 @@ public static class UnexpectedEventSystem
             EventId = def.Id,
             Day = day
         });
+
+        // Cap history to prevent unbounded growth
+        if (_history.Count > MaxHistoryEntries)
+            _history.RemoveRange(0, _history.Count - MaxHistoryEntries);
 
         // Bayrak: uzun vadeli sonuç
         if (!string.IsNullOrEmpty(def.Flag)) SetFlag(def.Flag, day);

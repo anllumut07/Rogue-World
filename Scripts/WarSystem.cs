@@ -93,6 +93,12 @@ public static class WarSystem
         _disableCapitulationForTest = false;
     }
 
+    public static void ResetForNewGame()
+    {
+        _wars.Clear();
+        GD.Print("[WarSystem] Yeni oyun için sıfırlandı.");
+    }
+
     public static void SetDisableCapitulationForTest(bool disable)
     {
         _disableCapitulationForTest = disable;

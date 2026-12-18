@@ -44,18 +44,18 @@ public static partial class OccupationSystem
         public double ComplianceGrowthBase = 0.05;
         public double ComplianceGrowthMin = -100.0;
         public double ComplianceGrowthMax = 100.0;
-        public double ComplianceGrowthAtPeace = 0.15;
-        public double ComplianceGrowthHasClaim = 0.08;
-        public double ComplianceGrowthHasCore = 0.12;
-        public double ComplianceDecayAtMax = -0.02;
-        public double ComplianceDecayPerExileLegitimacy = -0.001;
+        public double ComplianceGrowthAtPeace = 0.18;
+        public double ComplianceGrowthHasClaim = 0.09;
+        public double ComplianceGrowthHasCore = 0.14;
+        public double ComplianceDecayAtMax = -0.018;
+        public double ComplianceDecayPerExileLegitimacy = -0.0012;
 
         // Resistance (Direniş) hedefi — compliance'a bağlı
         public double ResistanceTargetBase = 50.0;
-        public double ResistanceTargetModifierPerCompliance = -0.4;
-        public double ResistanceTargetModifierHasClaim = -10.0;
-        public double ResistanceTargetModifierHasCore = -15.0;
-        public double ResistanceTargetModifierAtPeace = -20.0;
+        public double ResistanceTargetModifierPerCompliance = -0.38;
+        public double ResistanceTargetModifierHasClaim = -12.0;
+        public double ResistanceTargetModifierHasCore = -18.0;
+        public double ResistanceTargetModifierAtPeace = -22.0;
         public double ResistanceTargetMinFloor = 5.0;
 
         // Collaboration (İşbirliği)
@@ -65,14 +65,14 @@ public static partial class OccupationSystem
         public double CompliancePerCollaborationAtCapitulation = 0.8;
 
         // Suppression (Baskı) ve Garrison (Garnizon)
-        public double SuppressionFactorPerResistance = 0.8;
-        public double SuppressionLowerCap = 10.0;
-        public double SuppressionUpperCap = 100.0;
-        public double GarrisonManpowerEfficiencyExponent = 0.7;
-        public double GarrisonEquipmentEfficiencyExponent = 0.5;
-        public double GarrisonManpowerLossRateOnStrike = 0.02;
-        public double GarrisonEquipmentLossRateOnStrike = 0.015;
-        public double MaxGarrisonHardnessOnStrike = 0.9;
+        public double SuppressionFactorPerResistance = 0.85;
+        public double SuppressionLowerCap = 8.0;
+        public double SuppressionUpperCap = 120.0;
+        public double GarrisonManpowerEfficiencyExponent = 0.65;
+        public double GarrisonEquipmentEfficiencyExponent = 0.45;
+        public double GarrisonManpowerLossRateOnStrike = 0.018;
+        public double GarrisonEquipmentLossRateOnStrike = 0.014;
+        public double MaxGarrisonHardnessOnStrike = 0.88;
     }
 
     private class OccupationComplianceDataFile
@@ -298,6 +298,10 @@ public static partial class OccupationSystem
     /// Bu yöntem ülke-bazlı veriden il bazlı TAHMİN üretir — gerçek veri eklendiğinde
     /// tamamen yeniden yazılacak. Şimdilik compliance/collaboration hesaplamalarında
     /// proxy olarak kullanılır.
+    ///
+    /// Formula: Lojistik (sigmoid) eğri — HOI4'ün (1-d^2)*(1-e^3) yapısından FARKLI.
+    /// efficiency = 1 / (1 + exp(-k * (score - midpoint)))
+    /// score = manpower_score * w1 + equipment_score * w2
     /// </remarks>
     public static double GetGarrisonEfficiency(string provinceId)
     {
@@ -314,11 +318,19 @@ public static partial class OccupationSystem
         double manpowerPerProvince = (double)occupier.ManpowerPool / occupiedCount;
         double equipmentProxy = (double)occupier.TotalFactories / Math.Max(1, occupiedCount);
 
-        // Verimlilik = (manpower^exp1 * equipment^exp2) — katsayılar JSON'dan
-        double manpowerEff = Math.Pow(Math.Min(manpowerPerProvince / 50000.0, 20.0), CS.GarrisonManpowerEfficiencyExponent);
-        double equipmentEff = Math.Pow(Math.Min(equipmentProxy / 5.0, 20.0), CS.GarrisonEquipmentEfficiencyExponent);
+        // Normalize edilmiş skorlar (0-1 arası)
+        double manpowerScore = Math.Clamp(manpowerPerProvince / 80000.0, 0.0, 1.0);
+        double equipmentScore = Math.Clamp(equipmentProxy / 10.0, 0.0, 1.0);
 
-        double efficiency = (manpowerEff * equipmentEff) / 400.0; // 0-1 arası normalize
+        // Ağırlıklı bileşik skor (manpower %60, equipment %40)
+        double compositeScore = manpowerScore * 0.6 + equipmentScore * 0.4;
+
+        // Lojistik (sigmoid) eğri — HOI4'ün (1-d^2)*(1-e^3) yapısından FARKLI
+        // midpoint=0.5, steepness=8.0 (katsayılar JSON'dan da okunabilir)
+        double k = 8.0;
+        double midpoint = 0.5;
+        double efficiency = 1.0 / (1.0 + Math.Exp(-k * (compositeScore - midpoint)));
+
         return Math.Clamp(efficiency, 0.0, 1.0);
     }
 

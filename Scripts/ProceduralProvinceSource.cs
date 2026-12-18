@@ -98,7 +98,11 @@ public class ProceduralProvinceSource : IProvinceSource
         }
 
         int totalLinks = 0;
-        foreach (var p in provinces) totalLinks += p.NeighborIds.Count;
+        foreach (var p in provinces)
+        {
+            p.NeighborIds.Sort(StringComparer.Ordinal);
+            totalLinks += p.NeighborIds.Count;
+        }
         GD.Print($"[ProceduralProvinceSource] Komşuluk grafi hazır: {provinces.Count} il, {totalLinks / 2} yönsüz bağlantı");
 
         // M38.3: ülke sınırlarını aşan deniz/liman bağlantıları (kara kenar paylaşımından bağımsız).

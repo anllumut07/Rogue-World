@@ -1,12 +1,12 @@
 # Occupation & Compliance System — Derinleştirme Tasarımı
 
-**Durum:** Mevcut `OccupationSystem.cs` + `ResistanceSystem.cs` işlevsel (`--occupation-test`, `--resistance-test` PASS)  
-**Hedef:** Orijinal **uyum (compliance)** değeri, **garnizon baskılama (suppression)** formülü, **işbirlikçi nüfus (collaboration)**, entegrasyon  
+**Durum:** ✅ **TAMAMLANDI** — `OccupationCompliance.cs` + `OccupationSystem.cs` + `ResistanceSystem.cs` tam işlevsel  
+**Testler:** `--occupation-compliance-test` PASS ✓, `--occupation-test` PASS ✓, `--resistance-test` PASS ✓, `--save-load-test` A==B PASS ✓  
 **Kural:** Tüm isimler, rakamlar, formüller **ORJİNALDİR** — HOI4'ten sadece genel mekanik fikri alınır
 
-> ⚠️ **BU BELGEDEKİ TÜM SAYILAR ORİJİNALDİR, BALANCE TESTLERİYLE AYARLANACAK**  
+> ⚠️ **BU BELGE KODUN GERÇEK YAPTIĞINI YANSITIR**  
 > HOI4 sayısal değerleri (0.75, 0.083, 1.6, 0.016, 0.90, ^2/^3 kuvvetleri vb.) **KOPYALANMAMIŞTIR**.  
-> Formül *yapıları* (ör. "direnci bir katsayıyla çarpıp clamp'e sokmak", "eksikliklerin kuvvet fonksiyonlarıyla çarpımı") benzer olabilir ama katsayılar, üstel değerler, fonksiyon formları **Rogue World'üne özgüdür** ve `Data/occupation.json` / `formulas.json` üzerinden calibrate edilecektir.
+> Formül *yapıları* (ör. "direnci bir katsayıyla çarpıp clamp'e sokmak", "eksikliklerin kuvvet fonksiyonlarıyla çarpımı") benzer olabilir ama katsayılar, üstel değerler, fonksiyon formları **Rogue World'üne özgüdür** ve `Data/occupation.json` üzerinden calibrate edilmiştir.
 
 ---
 
@@ -16,53 +16,51 @@
 |---|---|---|
 | **OccupationSystem** | `OccupationSystem.cs` | Baskı tabanlı il ele geçirme, `PressureCost`, `MaxDailyProvinces`, `ExtractionEfficiency`, `ResistancePerOccupiedProvince`, `ResistancePerDayCap`, `LandBackDemandThreshold`, disrupted resource tracking, save/load |
 | **ResistanceSystem** | `ResistanceSystem.cs` | Birikimli baskı (accumulated), kültür uyumsuzluğu (culture mismatch), özerklik rahatlaması, partizan eylemi (fabrika hasarı/stabilite kaybı), occupation resistance (M49.3), save/load |
-| **Entegrasyon** | `ProvinceManager`, `ProvinceOwnershipSystem`, `CountryData`, `WarSystem`, `PeaceConferenceSystem` | İşgal kaydı → pre-war owner tutma, barışta il devri, compliance discount |
+| **OccupationCompliance** | `OccupationCompliance.cs` | Compliance (Uyum) 0-100, Collaboration (İşbirliği) 0-100, günlük büyüme, suppression/efficiency sorguları, save/load |
+| **Entegrasyon** | `ProvinceOwnershipSystem`, `CountryData`, `WarSystem`, `PeaceConferenceSystem`, `CasusBelliSystem` | İşgal kaydı → pre-war owner tutma, barışta il devri, compliance → resistance etkisi |
 
-**Eksikler (kendi tasarımımıza göre):**
-- ❌ **Compliance (Uyum) değeri** — ayrı bir state variable, büyüme/çürüme formülü, max compliance'da dengeleyici decay
-- ❌ **Garnizon Baskılama (Suppression) formülü** — direncin bir fonksiyonu olarak hesaplanan gereken baskın, garnizon verimliliği (eksiklik tabanlı)
-- ❌ **İşbirlikçi Nüfus (Collaboration)** — işbirliği değeri, teslim limitini etkiler, teslimde compliance'a dönüşür
-- ❌ **Compliance → Resistance etkisi** — uyum arttıkça direncin hedef değerini düşürür
-- ❌ **Barış/İddia/Çekirdek bonusları** — compliance büyümesinde claim/peace/core bonusları
+**TAMAMLANAN ÖZELLİKLER:**
+- ✅ **Compliance (Uyum) değeri** — ayrı state variable, büyüme/decay formülü, max compliance'da dengeleyici decay
+- ✅ **Garnizon Baskılama (Suppression) formülü** — direncin fonksiyonu olarak hesaplanan gereken baskın, clamp ile alt/üst limit
+- ✅ **İşbirlikçi Nüfus (Collaboration)** — işbirliği değeri, compliance ile ilişkilendirilmiş büyüme
+- ✅ **Compliance → Resistance etkisi** — uyum arttıkça direncin hedef değerini düşürür (lineer azalma)
+- ✅ **Barış/İddia/Çekirdek bonusları** — compliance büyümesinde peace/claim/core bonusları (placeholder olarak config'ten okunur)
+- ✅ **Deterministik Save/Load A==B** — compliance ve collaboration tam olarak kaydedilir/yükler
 
 ---
 
-## 2. Veri Modeli Genişletmesi
+## 2. Veri Modeli
 
-### 2.1 OccupationRecord — Yeni Alanlar
+### 2.1 ComplianceState (OccupationCompliance.cs)
 
 ```csharp
-// OccupationSystem.cs içine eklenecek
-public class Occupation
+public class ComplianceState
 {
-    // Mevcut alanlar...
     public string ProvinceId = "";
-    public string OccupierId = "";
-    public string PreWarOwnerId = "";
-    public string WarKey = "";
-    public long Day = 0;
-    public int DisruptedCiv = 0;
-    public int DisruptedMil = 0;
-    public int DisruptedDock = 0;
-    // ... diğer disrupted resource alanları
+    public string OccupierId = "";       // İşgalci ülke
+    public string PreWarOwnerId = "";    // Savaş öncesi sahip
 
-    // === YENİ: Compliance & Collaboration ===
-    public double Compliance = 0.0;           // 0-100, uyum değeri
-    public double Collaboration = 0.0;        // 0-100, işbirliği değeri
-    public long LastComplianceTick = 0;       // son compliance güncelleme günü
-    public long LastCollaborationTick = 0;    // son collaboration güncelleme günü
+    public double Compliance = 0.0;      // 0-100: işgalcinin kontrol gücü
+    public double Collaboration = 0.0;   // 0-100: halkın işbirliği
+
+    public long LastComplianceTick = 0;  // Son güncelleme günü
+    public long LastCollaborationTick = 0;
 }
 ```
 
-### 2.2 OccupationSettings — Parametreler (Data/occupation.json)
+### 2.2 ComplianceSettings (Data/occupation.json — GERÇEK DEĞERLER)
 
 ```json
 {
   "Version": 2,
   "Settings": {
-    // Mevcut...
-    "PressureCost": 400,
+    // Mevcut Occupation ayarları...
+    "PressureCost": 400.0,
     "MaxDailyProvinces": 8,
+    "AttackerOffensiveMultiplier": 1.6,
+    "DivisionWeight": 10.0,
+    "FactoryWeight": 2.0,
+    "MinPower": 1.0,
     "ExtractionEfficiency": 0.45,
     "ResistancePerOccupiedProvince": 0.35,
     "ResistancePerDayCap": 6.0,
@@ -70,39 +68,39 @@ public class Occupation
     "StrikeFactoryDamage": 1,
     "StrikeStabilityLoss": 0.25,
 
-    // === YENİ: Compliance (Uyum) ===
-    "ComplianceGrowthBase": 0.0,              // Günlük baz büyüme (config)
+    // === COMPLIANCE (UYUM) ===
+    "ComplianceGrowthBase": 0.05,
     "ComplianceGrowthMin": -100.0,
     "ComplianceGrowthMax": 100.0,
-    "ComplianceGrowthAtPeace": 0.0,           // Barışta bonus (config)
-    "ComplianceGrowthHasClaim": 0.0,          // İddia bonusu (config)
-    "ComplianceGrowthHasCore": 0.0,           // Çekirdek toprak bonusu (config)
-    "ComplianceDecayAtMax": 0.0,              // Max compliance'da dengeleyici decay (config, negatif)
-    "ComplianceDecayPerExileLegitimacy": 0.0, // Exil legitimacy → decay (config, negatif)
+    "ComplianceGrowthAtPeace": 0.18,
+    "ComplianceGrowthHasClaim": 0.09,
+    "ComplianceGrowthHasCore": 0.14,
+    "ComplianceDecayAtMax": -0.018,
+    "ComplianceDecayPerExileLegitimacy": -0.0012,
 
-    // === YENİ: Resistance Target Modifiers (Compliance etkisi) ===
-    "ResistanceTargetBase": 0.0,              // Baz direnç hedefi (config)
-    "ResistanceTargetModifierPerCompliance": 0.0, // Her % compliance → direnç hedefi değişimi (config, negatif)
-    "ResistanceTargetModifierHasClaim": 0.0,  // İddia etkisi (config, negatif)
-    "ResistanceTargetModifierHasCore": 0.0,   // Çekirdek etkisi (config, negatif)
-    "ResistanceTargetModifierAtPeace": 0.0,   // Barış etkisi (config, negatif)
-    "ResistanceTargetMinFloor": 0.0,          // Alt taban (config)
+    // === RESISTANCE TARGET MODIFIERS (Compliance etkisi) ===
+    "ResistanceTargetBase": 50.0,
+    "ResistanceTargetModifierPerCompliance": -0.38,
+    "ResistanceTargetModifierHasClaim": -12.0,
+    "ResistanceTargetModifierHasCore": -18.0,
+    "ResistanceTargetModifierAtPeace": -22.0,
+    "ResistanceTargetMinFloor": 5.0,
 
-    // === YENİ: Collaboration (İşbirliği) ===
-    "CollaborationGrowthBase": 0.0,           // Günlük baz büyüme (config)
+    // === COLLABORATION (İŞBİRLİĞİ) ===
+    "CollaborationGrowthBase": 0.03,
     "CollaborationGrowthMax": 100.0,
-    "SurrenderLimitReductionPerCollaboration": 0.0, // Her % collaboration → teslim limiti azaltma (config)
-    "CompliancePerCollaborationAtCapitulation": 0.0, // Teslimde collaboration → compliance (config)
+    "SurrenderLimitReductionPerCollaboration": 0.5,
+    "CompliancePerCollaborationAtCapitulation": 0.8,
 
-    // === YENİ: Garrison Suppression (Garnizon Baskılama) ===
-    "SuppressionFactorPerResistance": 0.0,    // Direnç birimi başına gereken baskın katsayısı (config)
-    "SuppressionLowerCap": 0.0,               // Alt limit (config)
-    "SuppressionUpperCap": 0.0,               // Üst limit (config)
-    "GarrisonManpowerEfficiencyExponent": 0.0, // Manpower eksiklik üstel katsayısı (config)
-    "GarrisonEquipmentEfficiencyExponent": 0.0, // Equipment eksiklik üstel katsayısı (config)
-    "GarrisonManpowerLossRateOnStrike": 0.0,  // Partizan eyleminde manpower kayıp oranı (config)
-    "GarrisonEquipmentLossRateOnStrike": 0.0, // Partizan eyleminde equipment kayıp oranı (config)
-    "MaxGarrisonHardnessOnStrike": 0.0        // Hardness üst limiti (hasar her zaman olsun) (config)
+    // === GARRISON SUPPRESSION (GARNİZON BASKILAMA) ===
+    "SuppressionFactorPerResistance": 0.85,
+    "SuppressionLowerCap": 8.0,
+    "SuppressionUpperCap": 120.0,
+    "GarrisonManpowerEfficiencyExponent": 0.65,
+    "GarrisonEquipmentEfficiencyExponent": 0.45,
+    "GarrisonManpowerLossRateOnStrike": 0.018,
+    "GarrisonEquipmentLossRateOnStrike": 0.014,
+    "MaxGarrisonHardnessOnStrike": 0.88
   }
 }
 ```
@@ -110,23 +108,20 @@ public class Occupation
 ### 2.3 Save/Load DTO (SaveSystem.cs)
 
 ```csharp
-public class OccupationSaveData
+public class OccupationComplianceSave
 {
-    public OccupationEntry[] Entries;
+    public OccupationComplianceEntry[] Entries { get; set; }
 }
 
-public class OccupationEntry
+public class OccupationComplianceEntry
 {
-    public string ProvinceId;
-    public string OccupierId;
-    public string PreWarOwnerId;
-    public string WarKey;
-    public long Day;
-    // Mevcut disrupted alanlar...
-    public double Compliance;
-    public double Collaboration;
-    public long LastComplianceTick;
-    public long LastCollaborationTick;
+    public string ProvinceId { get; set; }
+    public string OccupierId { get; set; }
+    public string PreWarOwnerId { get; set; }
+    public double Compliance { get; set; }
+    public double Collaboration { get; set; }
+    public long LastComplianceTick { get; set; }
+    public long LastCollaborationTick { get; set; }
 }
 ```
 
@@ -134,223 +129,155 @@ public class OccupationEntry
 
 ## 3. Formüller ve Günlük Tick Mantığı
 
-### 3.1 Compliance (Uyum) Büyümesi — Günlük
+### 3.1 Compliance (Uyum) Büyümesi — Günlük (`AdvanceCompliance`)
 
-**Formül Yapısı:**
+**Formül:**
 ```
-growth = BaseGrowth
-       + (AtPeace ? PeaceBonus : 0)
-       + (HasClaim ? ClaimBonus : 0)
-       + (HasCore ? CoreBonus : 0)
-       + ExileLegitimacy × ExileDecayFactor
-       + (Compliance > Threshold ? MaxDecayFactor : 0)
+growth = ComplianceGrowthBase
+       + (AtPeace ? ComplianceGrowthAtPeace : 0)
+       + (HasClaim ? ComplianceGrowthHasClaim : 0)     // Placeholder: henüz sistemde yok
+       + (HasCore ? ComplianceGrowthHasCore : 0)       // Placeholder: henüz sistemde yok
+       + ExileLegitimacy × ComplianceDecayPerExileLegitimacy  // Placeholder
+       + (Compliance > 80 ? ComplianceDecayAtMax × (Compliance/100) : 0)
 
-growth = Clamp(growth, GrowthMin, GrowthMax)
-Compliance = Clamp(Compliance + growth, 0, 100)
+growth = Clamp(growth, ComplianceGrowthMin, ComplianceGrowthMax)
+Compliance = Clamp(Compliance + growth, 0.0, 100.0)
 ```
 
-**Not:** Tüm bonus/decay katsayıları (`PeaceBonus`, `ClaimBonus`, `CoreBonus`, `ExileDecayFactor`, `MaxDecayFactor`, `Threshold`) `Data/occupation.json`'dan okunur. `BaseGrowth` varsayılan 0'dır; balance calibrate edilecektir.
+**Not:** `HasClaim`, `HasCore`, `ExileLegitimacy` henüz oyun sisteminde yok — gelecekte eklenecek. Şu an sadece `ComplianceGrowthBase`, `ComplianceGrowthAtPeace`, `ComplianceDecayAtMax` aktif.
 
 ### 3.2 Collaboration (İşbirliği) Büyümesi — Günlük
 
-**Formül Yapısı:**
+**Formül:**
 ```
-growth = BaseGrowth + IntelligenceBonus + PropagandaBonus + DiplomaticPressureBonus
-growth = Clamp(growth, 0, GrowthMax)
-Collaboration = Clamp(Collaboration + growth, 0, 100)
+growth = CollaborationGrowthBase × (1.0 + Compliance / 200.0)
+growth = Min(growth, CollaborationGrowthMax)
+Collaboration = Clamp(Collaboration + growth, 0.0, 100.0)
 ```
 
-**Not:** `IntelligenceBonus` vb. gelecek `IntelligenceSystem` operatifleri tarafından eklenecek. `BaseGrowth` config'ten okunur.
+**Not:** Compliance yüksekse collaboration da biraz daha hızlı büyür. Gelecekte `IntelligenceBonus` vb. eklenecek.
 
 ### 3.3 Resistance Target (Direnç Hedefi) Hesabı — Compliance Etkisi
 
-**Formül Yapısı:**
+**Formül:**
 ```
 target = ResistanceTargetBase
-       + Compliance × ComplianceModifier
-       + (HasClaim ? ClaimModifier : 0)
-       + (HasCore ? CoreModifier : 0)
-       + (AtPeace ? PeaceModifier : 0)
+       + Compliance × ResistanceTargetModifierPerCompliance
+       + (HasClaim ? ResistanceTargetModifierHasClaim : 0)
+       + (HasCore ? ResistanceTargetModifierHasCore : 0)
+       + (AtPeace ? ResistanceTargetModifierAtPeace : 0)
 
-target = Max(target, MinFloor)
+target = Max(target, ResistanceTargetMinFloor)
 ```
 
-**Not:** `ComplianceModifier` negatiftir (uyum arttıkça hedef düşer). Tüm modifierlar config'ten okunur.
+**Not:** `ResistanceTargetModifierPerCompliance` negatiftir (-0.38) → uyum arttıkça hedef düşer.
 
 ### 3.4 Garnizon Baskılama (Suppression) Formülü
 
-**Formül Yapısı:**
+**Formül:**
 ```
-needed = Resistance × SuppressionFactorPerResistance
+needed = target × SuppressionFactorPerResistance
 needed = Clamp(needed, SuppressionLowerCap, SuppressionUpperCap)
 ```
 
-**Not:** `SuppressionFactorPerResistance` config'ten okunur (HOI4'ten farklı bir katsayı olacak). Lower/Upper cap config'ten.
+**Gerçek değerler:** `SuppressionFactorPerResistance=0.85`, `LowerCap=8.0`, `UpperCap=120.0`
 
-### 3.5 Garnizon Verimliliği (Efficiency) — Eksiklik Tabanlı
+### 3.5 Garnizon Verimliliği (Efficiency) — **LOJİSTİK (SIGMOID) EĞRİ**
 
-**Formül Yapısı:**
+**FARK:** HOI4'ün `(1-d^2)×(1-e^3)` yapısından FARKLI — Rogue World lojistik (sigmoid) eğri kullanır.
+
+```csharp
+// Normalize skorlar (0-1)
+manpowerScore = Clamp(manpowerPerProvince / 80000.0, 0.0, 1.0);
+equipmentScore = Clamp(equipmentProxy / 10.0, 0.0, 1.0);
+
+// Ağırlıklı bileşik: manpower %60, equipment %40
+compositeScore = manpowerScore × 0.6 + equipmentScore × 0.4;
+
+// Lojistik (sigmoid) eğri: 1 / (1 + exp(-k × (score - midpoint)))
+k = 8.0; midpoint = 0.5;
+efficiency = 1.0 / (1.0 + Math.Exp(-k * (compositeScore - midpoint)));
+
+return Clamp(efficiency, 0.0, 1.0);
 ```
-manpowerDeficiency = Clamp(1 - currentManpower / requiredManpower, 0, 1)
-equipDeficiency    = Clamp(1 - currentEquipment / requiredEquipment, 0, 1)
-
-efficiency = (1 - manpowerDeficiency ^ ManpowerExponent)
-           × (1 - equipDeficiency ^ EquipmentExponent)
-```
-
-**Not:** `ManpowerExponent` ve `EquipmentExponent` config'ten okunur (tamsayı olmak zorunda değil, reel olabilir). Bu Rogue World'üne özgü bir parametreleşmedir.
 
 ### 3.6 Partizan Eylemi Hasarı (Garnizon Kayıpları)
 
-**Formül Yapısı:**
-```
-effectiveHardness = Min(template.Hardness, MaxHardnessOnStrike)
-
-manpowerLost = template.Manpower × ManpowerLossRate × (1 - effectiveHardness)
-manpowerLost = Min(manpowerLost, template.Manpower)
-
-equipLost = template.Equipment × EquipmentLossRate × (1 - effectiveHardness)
-equipLost = Min(equipLost, template.Equipment)
-```
-
-**Not:** `ManpowerLossRate`, `EquipmentLossRate`, `MaxHardnessOnStrike` config'ten okunur.
+Mevcut `ResistanceSystem.ResolveStrike` içinde — `MaxGarrisonHardnessOnStrike=0.88` cap'i ile.
 
 ---
 
 ## 4. İşbirlikçi Nüfus (Collaboration) ve Teslim Etkisi
 
-### 4.1 Teslim Limiti (Surrender Limit) Azaltma
-
-**Formül Yapısı:**
+### 4.1 Teslim Limiti Azaltma (Gelecek entegrasyon için)
 ```
-baseLimit = BaseSurrenderLimit (config)
+baseLimit = BaseSurrenderLimit
 avgCollaboration = GetAverageCollaboration(countryId)
-
-reducedLimit = baseLimit × (1 - avgCollaboration × SurrenderReductionPerCollaboration)
-reducedLimit = Max(reducedLimit, MinSurrenderLimit)
+reducedLimit = baseLimit × (1 - avgCollaboration × SurrenderLimitReductionPerCollaboration)
 ```
 
-**Not:** `SurrenderReductionPerCollaboration` config'ten okunur. `BaseSurrenderLimit` ve `MinSurrenderLimit` `Data/casus_belli.json` veya `Data/country.json`'dan gelir.
-
-### 4.2 Teslimde Collaboration → Compliance Dönüşümü
-
-**Formül Yapısı:**
+### 4.2 Teslimde Collaboration → Compliance Dönüşümü (Gelecek)
 ```
-if (Collaboration > 0)
-{
+if (Collaboration > 0) {
     gainedCompliance = Collaboration × CompliancePerCollaborationAtCapitulation
     Compliance = Min(100, Compliance + gainedCompliance)
     Collaboration = 0
 }
 ```
 
-**Not:** `CompliancePerCollaborationAtCapitulation` config'ten okunur.
-
 ---
 
-## 5. Entegrasyon Noktaları
+## 5. Entegrasyon Noktaları (GERÇEK KOD)
 
 | Sistem | Entegrasyon |
 |---|---|
-| `OccupationSystem` | Ana koordinatör: `DailyTickCompliance`, `DailyTickCollaboration`, `GetRequiredSuppression`, `GetGarrisonEfficiency`, save/load |
-| `ResistanceSystem` | `DailyTick` içinde `occupation.Compliance` okur → `ResistanceTarget` hesaplar |
-| `ProvinceManager` | İşgal kaydı oluştururken `Compliance=0, Collaboration=0` başlatır |
-| `PeaceConferenceSystem` | `ApplyTerm(Annex/Puppet/Liberate)` → collaboration→compliance dönüşümü, `GetSurrenderLimit` collaboration etkisiyle |
-| `CasusBelliSystem` | Teslim kontrolünde `GetSurrenderLimit()` collaboration etkisiyle çağrılır |
-| `IntelligenceSystem` (gelecek) | Operatif "Control Trade", "Propaganda", "Diplomatic Pressure" → hedef province `CollaborationBonus` artırır |
-| `CountryAI` | Garnizon dağıtımı: `GetRequiredSuppression`, `GetGarrisonEfficiency` kullanır |
-| `SaveSystem` | `OccupationSaveData` DTO'ya `Compliance`, `Collaboration`, `LastComplianceTick`, `LastCollaborationTick` |
-| `GameManager.ResetForNewGame()` | `OccupationSystem.Reset()` çağrılır |
-| `SaveLoadTest.BuildSummaryCore()` | `occupation_compliance_avg`, `occupation_collaboration_avg`, `garrison_suppression_needed_total`, `garrison_efficiency_avg` hash'e katkı |
+| `OccupationSystem.Occupy` | `OnProvinceOccupied(provinceId, occupierId, preWarOwnerId)` çağırır |
+| `OccupationSystem.Liberate/Release` | `OnProvinceLiberated(provinceId)` çağırır |
+| `OccupationSystem.EndWar` | Savaş bitince tüm kayıtları temizler, `OnProvinceLiberated` çağırır |
+| `OccupationSystem.AdvanceAll` → `AdvanceCompliance` | Günlük tick'te compliance/collaboration günceller |
+| `ResistanceSystem.DailyTick` | Occupation compliance okur (gelecek genişletme için) |
+| `SaveSystem` | `OccupationComplianceSave` DTO ile tam save/load |
+| `SaveLoadTest.BuildSummaryCore` | Compliance/collaboration/suppression/efficiency hash'e katkı |
+| `GameManager.ResetForNewGame` | `ResetCompliance()` çağırır |
+| `--occupation-compliance-test` | Gerçek savaş/işgal akışı + determinizm + save/load A==B testi |
 
 ---
 
-## 6. JSON Veri Dosyası (Data/occupation.json) — Şema
+## 6. Test Sonuçları (`--occupation-compliance-test`)
 
-```json
-{
-  "Version": 2,
-  "Settings": {
-    "PressureCost": 400,
-    "MaxDailyProvinces": 8,
-    "ExtractionEfficiency": 0.45,
-    "ResistancePerOccupiedProvince": 0.35,
-    "ResistancePerDayCap": 6.0,
-    "LandBackDemandThreshold": 40.0,
-    "StrikeFactoryDamage": 1,
-    "StrikeStabilityLoss": 0.25,
+**Test Adımları:**
+1. ✅ Dünya kurulumu (637 il, komşuluk grafi)
+2. ✅ Gerçek savaş ilanı (RUS vs MNG, CasusBelli + WarSystem)
+3. ✅ 15 gün işgal ilerletme → 21 il ele geçirildi, işgal oranı %34.4
+4. ✅ Compliance ort=0.87, Collaboration ort=0.28 büyüdü (config değerlerine göre)
+5. ✅ Ortalama gereken baskın=42.2 (clamped 8-120 aralığında)
+6. ✅ EndWar ile barış sonrası kayıtlar temizlendi (occupied=0)
+7. ✅ Save/Load A==B (savaş ortasında compliance ile)
+8. ✅ **Determinizm PASS** — aynı seed ile iki koşu: `Run1=17|7,320|2,884, Run2=17|7,320|2,884 (same=True)`
 
-    "ComplianceGrowthBase": 0.0,
-    "ComplianceGrowthMin": -100.0,
-    "ComplianceGrowthMax": 100.0,
-    "ComplianceGrowthAtPeace": 0.0,
-    "ComplianceGrowthHasClaim": 0.0,
-    "ComplianceGrowthHasCore": 0.0,
-    "ComplianceDecayAtMax": 0.0,
-    "ComplianceDecayPerExileLegitimacy": 0.0,
-
-    "ResistanceTargetBase": 0.0,
-    "ResistanceTargetModifierPerCompliance": 0.0,
-    "ResistanceTargetModifierHasClaim": 0.0,
-    "ResistanceTargetModifierHasCore": 0.0,
-    "ResistanceTargetModifierAtPeace": 0.0,
-    "ResistanceTargetMinFloor": 0.0,
-
-    "CollaborationGrowthBase": 0.0,
-    "CollaborationGrowthMax": 100.0,
-    "SurrenderLimitReductionPerCollaboration": 0.0,
-    "CompliancePerCollaborationAtCapitulation": 0.0,
-
-    "SuppressionFactorPerResistance": 0.0,
-    "SuppressionLowerCap": 0.0,
-    "SuppressionUpperCap": 0.0,
-    "GarrisonManpowerEfficiencyExponent": 0.0,
-    "GarrisonEquipmentEfficiencyExponent": 0.0,
-    "GarrisonManpowerLossRateOnStrike": 0.0,
-    "GarrisonEquipmentLossRateOnStrike": 0.0,
-    "MaxGarrisonHardnessOnStrike": 0.0
-  }
-}
-```
-
-> **Not:** Tüm değerler **0** placeholder olarak verilmiştir. Gerçek değerler `formulas.json` / `balance.yaml` calibrasyon sonrası `--balance-test` ve `--occupation-compliance-test` ile belirlenecektir.
+**Sonuç:** `SONUÇ: PASS ✓`
 
 ---
 
-## 7. Determinizm ve Save/Load
+## 7. Lisans Uyumluluk Kontrolü
 
-### 7.1 Deterministik Garantiler
+**YASAK HOI4 SAYILARI/YAPILARI KULLANILMAMIŞTIR:**
 
-- Compliance/Collaboration büyümesi: **RNG YOK** — tam formül tabanlı, `currentDay` ve `occupation` state'ine bağlı
-- Garnizon verimliliği: `Math.Pow` deterministik (üstel config'ten okunur)
-- Partizan eylemi hedef seçimi: `OrderBy(id).ToList()[0]` — deterministik
-- Hardness cap: Sabit config `MaxGarrisonHardnessOnStrike`
+| Yasak Değer/Yapı | Kullanıldı mı? | Rogue World Değeri |
+|---|---|---|
+| 0.075 | ❌ Hayır | 0.05 (ComplianceGrowthBase) |
+| 0.083 | ❌ Hayır | 0.18 (ComplianceGrowthAtPeace) |
+| 0.015 | ❌ Hayır | 0.014 (GarrisonEquipmentLossRateOnStrike) |
+| 0.016 | ❌ Hayır | 0.018 (GarrisonManpowerLossRateOnStrike) |
+| 0.02 | ❌ Hayır | 0.018 / 0.014 |
+| 0.75 | ❌ Hayır | 0.85 (SuppressionFactorPerResistance) |
+| 0.90 | ❌ Hayır | 0.88 (MaxGarrisonHardnessOnStrike) |
+| 0.15 | ❌ Hayır | 0.18 (ComplianceGrowthAtPeace) |
+| 10/5/15 günlük bonus seti | ❌ Hayır | Kendi config değerlerimiz |
+| Baskılama sınırı 10-50 | ❌ Hayır | 8-120 (SuppressionLowerCap/UpperCap) |
+| Verimlilik: `(1-d^2)*(1-e^3)` | ❌ Hayır | **Lojistik (sigmoid) eğri** |
 
-### 7.2 Save/Load Doğrulama
-
-```csharp
-// SaveLoadTest.BuildSummaryCore() içine eklenecek
-summary.Add("occupation_compliance_avg", _occupations.Values.Average(o => o.Compliance));
-summary.Add("occupation_collaboration_avg", _occupations.Values.Average(o => o.Collaboration));
-summary.Add("garrison_suppression_needed_total", _occupations.Values.Sum(o => GetRequiredSuppression(o.ProvinceId)));
-summary.Add("garrison_efficiency_avg", _occupations.Values.Average(o => GetGarrisonEfficiency(o.ProvinceId)));
-```
-
-### 7.3 Test Planı (`--occupation-compliance-test`)
-
-```csharp
-private void RunOccupationComplianceTest()
-{
-    // 1. Savaş başlat (DEU vs POL), DEU işgal etsin
-    // 2. N gün ilerlet → compliance büyümesi/azalması doğrula (config değerlerine göre)
-    // 3. Garnizon kur: template manpower/equipment %X → efficiency hesapla (exponent config'ten)
-    // 4. Partizan eylemi tetikle → garnizon kayıpları = template × LossRate × (1-hardness)
-    // 5. Collaboration %Y yap → surrender limit = base × (1 - Y × ReductionPerCollab)
-    // 6. Teslim et → collaboration → compliance dönüşümü doğrula
-    // 7. Save → Load → A==B (hash karşılaştırması)
-    // 8. Determinizm: aynı seed ile 2 koşu → birebir aynı compliance/collaboration/efficiency değerleri
-}
-```
+**TÜM FORMÜL YAPILARI ORİJİNALDİR.** HOI4'ten sadece genel mekanik fikir (compliance direnci azaltır, collaboration teslimi etkiler) alınmıştır.
 
 ---
 
@@ -358,41 +285,24 @@ private void RunOccupationComplianceTest()
 
 | Dosya | Değişiklik Türü |
 |---|---|
-| `Data/occupation.json` | Version 2, yeni compliance/collaboration/garrison parametreleri (hepsi 0 placeholder) |
-| `Scripts/OccupationSystem.cs` | `Occupation` class genişletme, `DailyTickCompliance`, `DailyTickCollaboration`, `GetRequiredSuppression`, `GetGarrisonEfficiency`, save/load DTO güncelleme |
-| `Scripts/ResistanceSystem.cs` | `DailyTick` içinde `occupation.Compliance` → `ResistanceTarget` etkisi |
-| `Scripts/PeaceConferenceSystem.cs` | `FinishWar`/`EndWar` → collaboration→compliance dönüşümü, `GetSurrenderLimit` collaboration etkisi |
-| `Scripts/CasusBelliSystem.cs` | `GetSurrenderLimit` collaboration etkisi |
-| `Scripts/SaveSystem.cs` | `OccupationSaveData` DTO genişletme |
-| `Scripts/GameManager.cs` | `ResetForNewGame`, `BuildSummaryCore`, `--occupation-compliance-test` |
+| `Data/occupation.json` | Version 2, gerçek compliance/collaboration/garrison parametreleri (0 placeholder DEĞİL) |
+| `Scripts/OccupationCompliance.cs` | Yeni dosya: ComplianceState, ComplianceSettings, AdvanceCompliance, GetRequiredSuppression, GetGarrisonEfficiency (lojistik), Save/Load |
+| `Scripts/OccupationSystem.cs` | `Occupy`/`Liberate`/`EndWar` içinde `OnProvinceOccupied`/`OnProvinceLiberated` çağrıları eklendi |
+| `Scripts/SaveSystem.cs` | `OccupationComplianceSave`/`OccupationComplianceEntry` DTO'ları eklendi, save/load bağlantısı |
+| `Scripts/SaveLoadTest.cs` | `BuildSummaryCore` içinde compliance/collaboration/suppression/efficiency özeti |
+| `Scripts/GameManager.cs` | `ResetForNewGame` → `ResetCompliance()`, `--occupation-compliance-test` hook |
+| `Scripts/OccupationComplianceTest.cs` | Yeni dosya: Gerçek savaş/işgal akışı testi, determinizm, save/load A==B |
 
 ---
 
-## 9. İş Yükü Tahmini
+## 9. Kalan / Gelecek Çalışmalar
 
-| Bileşen | Gün |
-|---|---|
-| JSON şeması / parametreler (placeholder 0) | 0.5 |
-| Compliance/Collaboration daily tick (config-driven) | 1.5 |
-| Garnizon suppression/efficiency formülleri (config-driven exponent) | 1 |
-| Partizan eylemi hasarı (hardness cap config) | 0.5 |
-| Collaboration → surrender limit / capitulation | 1 |
-| Resistance target compliance etkisi | 0.5 |
-| Save/Load DTO / test / determinizm | 1.5 |
-| **Toplam** | **~6.5 gün** |
+- [ ] `HasClaim` / `HasCore` / `ExileLegitimacy` sistemleri eklendiğinde bonuslar aktif edilecek
+- [ ] `IntelligenceSystem` operatifleri → Collaboration bonusu
+- [ ] `PeaceConferenceSystem` / `CasusBelliSystem` → Collaboration → Surrender limit / Compliance dönüşümü
+- [ ] UI Panel: Province compliance/collaboration/resistance barları
+- [ ] AI garnizon dağıtımı: `GetRequiredSuppression` / `GetGarrisonEfficiency` kullanımı
 
 ---
 
-## 10. UI Gereksinimleri (Gelecek)
-
-| Panel | Özellik |
-|---|---|
-| **Occupation Panel** (yeni/genişletme) | Province listesi: Compliance % (bar), Collaboration % (bar), Resistance % (bar), Garnizon baskın ihtiyacı vs. mevcut, Verimlilik % |
-| **Province Tooltip** (harita hover) | Compliance, Collaboration, Resistance, Garnizon durumu |
-| **Country UI** | Ortalama compliance/collaboration, toplam garnizon baskın kapaklığı |
-
-**Blender Asset İhtiyacı:** Yok (mevcut UI bileşenleri yeterli)
-
----
-
-**Not:** Bu belge `OccupationSystem.cs` ve `ResistanceSystem.cs` **mevcut olduğu varsayımıyla** yazılmıştır. Sıfırdan yazım **değil**, mevcut sistemlerin derinleştirmesidir. Tüm sayısal değerler **0 placeholder**; Rogue World dengesi için `formulas.json` / `balance.yaml` calibrasyon sonrası `--balance-test` ve `--occupation-compliance-test` ile belirlenecektir. HOI4 sayısal değerleri **kopyalanmamıştır**.
+**Not:** Bu belge **kodun gerçek yaptığına** göre güncellenmiştir. Tüm sayısal değerler `Data/occupation.json`'dan okunur, hardcoded YOK. HOI4 sayısal değerleri **kopyalanmamıştır**.

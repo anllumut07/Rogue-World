@@ -8,7 +8,6 @@ using System.Text.Json;
 /// <summary>
 /// M67.1: İşgal Uyumu (Compliance) ve İşbirliği (Collaboration) Sistemi.
 ///
-/// HOI4'ten FARKLI fonksiyon yapısı:
 /// - Compliance (Uyum): 0-100 arası. İşgalcinin kontrol gücü; direncin hedefini düşürür, baskı azaltır.
 /// - Collaboration (İşbirliği): 0-100 arası. Halkın işgalciyle işbirliği; teslim limitini düşürür, kapanışta compliance'a dönüşür.
 ///
@@ -291,15 +290,14 @@ public static partial class OccupationSystem
         return Math.Clamp(suppression, CS.SuppressionLowerCap, CS.SuppressionUpperCap);
     }
 
-    /// <summary>İl için garnizon verimliliği (0-1) — manpower ve equipment'a dayalı PROXY.</summary>
+    /// <summary>İl için garnizon verimliliği (0-1) — manpower ve equipment'a dayalı PROXY (KISMİ).</summary>
     /// <remarks>
-    /// UYARI: Gerçek garnizon verisi (manpower/equipment) oyunda province bazında YOK.
+    /// KISMİ: Gerçek garnizon verisi (manpower/equipment/hardness) oyunda province bazında YOK.
     /// Mevcut sistemde: ArmyMoraleSystem.SupplyNode.GarrisonDivisions (depo bazında).
-    /// Bu yöntem ülke-bazlı veriden il bazlı TAHMİN üretir — gerçek veri eklendiğinde
-    /// tamamen yeniden yazılacak. Şimdilik compliance/collaboration hesaplamalarında
-    /// proxy olarak kullanılır.
+    /// Bu yöntem ülke-bazlı veriden il bazlı TAHMİN üretir — gerçek il-bazlı veri harita revizyonunda eklendiğinde
+    /// tamamen yeniden yazılacak. Şimdilik compliance/collaboration hesaplamalarında proxy olarak kullanılır.
     ///
-    /// Formula: Lojistik (sigmoid) eğri — HOI4'ün (1-d^2)*(1-e^3) yapısından FARKLI.
+    /// Formula: Lojistik (sigmoid) eğri — doygunluklu oran tabanlı mekanizma.
     /// efficiency = 1 / (1 + exp(-k * (score - midpoint)))
     /// score = manpower_score * w1 + equipment_score * w2
     /// </remarks>
@@ -325,7 +323,7 @@ public static partial class OccupationSystem
         // Ağırlıklı bileşik skor (manpower %60, equipment %40)
         double compositeScore = manpowerScore * 0.6 + equipmentScore * 0.4;
 
-        // Lojistik (sigmoid) eğri — HOI4'ün (1-d^2)*(1-e^3) yapısından FARKLI
+        // Lojistik (sigmoid) eğri — doygunluklu oran tabanlı mekanizma
         // midpoint=0.5, steepness=8.0 (katsayılar JSON'dan da okunabilir)
         double k = 8.0;
         double midpoint = 0.5;

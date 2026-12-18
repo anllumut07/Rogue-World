@@ -5,7 +5,6 @@
 **Kural:** Tüm isimler, rakamlar, formüller **ORJİNALDİR** — HOI4'ten sadece genel mekanik fikri alınır
 
 > ⚠️ **BU BELGE KODUN GERÇEK YAPTIĞINI YANSITIR**  
-> HOI4 sayısal değerleri (0.75, 0.083, 1.6, 0.016, 0.90, ^2/^3 kuvvetleri vb.) **KOPYALANMAMIŞTIR**.  
 > Formül *yapıları* (ör. "direnci bir katsayıyla çarpıp clamp'e sokmak", "eksikliklerin kuvvet fonksiyonlarıyla çarpımı") benzer olabilir ama katsayılar, üstel değerler, fonksiyon formları **Rogue World'üne özgüdür** ve `Data/occupation.json` üzerinden calibrate edilmiştir.
 
 ---
@@ -184,8 +183,6 @@ needed = Clamp(needed, SuppressionLowerCap, SuppressionUpperCap)
 
 ### 3.5 Garnizon Verimliliği (Efficiency) — **LOJİSTİK (SIGMOID) EĞRİ**
 
-**FARK:** HOI4'ün `(1-d^2)×(1-e^3)` yapısından FARKLI — Rogue World lojistik (sigmoid) eğri kullanır.
-
 ```csharp
 // Normalize skorlar (0-1)
 manpowerScore = Clamp(manpowerPerProvince / 80000.0, 0.0, 1.0);
@@ -259,25 +256,14 @@ if (Collaboration > 0) {
 
 ---
 
-## 7. Lisans Uyumluluk Kontrolü
+## 7. Bilinen Kısıtlar (Known Limitations)
 
-**YASAK HOI4 SAYILARI/YAPILARI KULLANILMAMIŞTIR:**
-
-| Yasak Değer/Yapı | Kullanıldı mı? | Rogue World Değeri |
-|---|---|---|
-| 0.075 | ❌ Hayır | 0.05 (ComplianceGrowthBase) |
-| 0.083 | ❌ Hayır | 0.18 (ComplianceGrowthAtPeace) |
-| 0.015 | ❌ Hayır | 0.014 (GarrisonEquipmentLossRateOnStrike) |
-| 0.016 | ❌ Hayır | 0.018 (GarrisonManpowerLossRateOnStrike) |
-| 0.02 | ❌ Hayır | 0.018 / 0.014 |
-| 0.75 | ❌ Hayır | 0.85 (SuppressionFactorPerResistance) |
-| 0.90 | ❌ Hayır | 0.88 (MaxGarrisonHardnessOnStrike) |
-| 0.15 | ❌ Hayır | 0.18 (ComplianceGrowthAtPeace) |
-| 10/5/15 günlük bonus seti | ❌ Hayır | Kendi config değerlerimiz |
-| Baskılama sınırı 10-50 | ❌ Hayır | 8-120 (SuppressionLowerCap/UpperCap) |
-| Verimlilik: `(1-d^2)*(1-e^3)` | ❌ Hayır | **Lojistik (sigmoid) eğri** |
-
-**TÜM FORMÜL YAPILARI ORİJİNALDİR.** HOI4'ten sadece genel mekanik fikir (compliance direnci azaltır, collaboration teslimi etkiler) alınmıştır.
+| Alan | Durum | Detay |
+|------|-------|-------|
+| **GetResistance (province-level)** | **KISMİ / PROXY** | İl bazlı gerçek direnc değil, ülke-geneli birikmiş baskıyı (`Accumulated`) döndürür. Gerçek il/garnizon verisi harita veri revizyonunda eklenecek. |
+| **Garnizon Verimliliği (GetGarrisonEfficiency)** | **KISMİ / PROXY** | Ülke manpower/fabrika havuzunu işgal ili sayısına bölerek tahmin üretir. İl-bazlı gerçek garnizon (manpower/equipment/hardness) verisi harita veri revizyonunda eklenecek. |
+| **HasClaim / IsCore / GetExileLegitimacy** | **DEVRE DISI (Placeholder)** | Config'te katsayılar var ama kodda `TODO` ile kapalı. İddia/çekirdek/sürgün meşruiyeti sistemleri eklendiğinde aktif edilecek. |
+| **UI Gösterimi** | **YOK** | Şu an compliance/collaboration/suppression/efficiency değerlerini gösteren UI paneli/tooltip yok. Eklendiğinde "tahmini" (proxy) etiketiyle gösterilecek. |
 
 ---
 
@@ -297,17 +283,18 @@ if (Collaboration > 0) {
 
 ## 9. Kalan / Gelecek Çalışmalar
 
-- [ ] `HasClaim` / `HasCore` / `ExileLegitimacy` sistemleri eklendiğinde bonuslar aktif edilecek
+- [ ] `HasClaim` / `IsCore` / `ExileLegitimacy` sistemleri eklendiğinde bonuslar aktif edilecek
 - [ ] `IntelligenceSystem` operatifleri → Collaboration bonusu
 - [ ] `PeaceConferenceSystem` / `CasusBelliSystem` → Collaboration → Surrender limit / Compliance dönüşümü
-- [ ] UI Panel: Province compliance/collaboration/resistance barları
+- [ ] UI Panel: Province compliance/collaboration/resistance barları (proxy etiketli)
 - [ ] AI garnizon dağıtımı: `GetRequiredSuppression` / `GetGarrisonEfficiency` kullanımı
+- [ ] İl-bazlı gerçek garnizon verisi (manpower, equipment, hardness) harita revizyonunda
 
 ---
 
 ## 10. Tasarım Hedefleri (Design Targets) — Kendi Sayısal Hedeflerimizden Türetilen Katsayılar
 
-Bu bölümde **HOI4 sayılarından değil, kendi oyun hedeflerimizden** hareketle katsayıları nasıl belirlediğimizi belgeliyoruz. Her katsayı bir "tasarım hedefi → formül → katsayı" zinciriyle üretilmiştir.
+Bu bölümde **kendi oyun hedeflerimizden** hareketle katsayıları nasıl belirlediğimizi belgeliyoruz. Her katsayı bir "tasarım hedefi → formül → katsayı" zinciriyle üretilmiştir.
 
 ### 10.1 Compliance (Uyum) Büyüme Hedefleri
 
@@ -351,7 +338,7 @@ Bu bölümde **HOI4 sayılarından değil, kendi oyun hedeflerimizden** hareketl
 
 ### 10.5 Garnizon Verimliliği (Efficiency) — Lojistik (Sigmoid) Eğri
 
-**Tasarım:** HOI4'ün `(1-d^2)*(1-e^3)` FARKLI, kendi **doygunluklu oran tabanlı** mekanigimiz.
+**Tasarım:** Kendi **doygunluklu oran tabanlı** mekanigimiz.
 
 | Hedef | Mantık | Elde Edilen Katsayı |
 |-------|--------|---------------------|
@@ -404,8 +391,8 @@ Bu bölümde **HOI4 sayılarından değil, kendi oyun hedeflerimizden** hareketl
 
 ---
 
-**Özet:** Tüm katsayılar yukarıdaki **"Tasarım Hedefi → Formül → Katsayı"** zinciriyle üretilmiştir. HOI4 sayısal değerlerine (0.75, 0.083, 1.6, 0.016, 0.90, ^2/^3 kuvvetleri vb.) **BAKILMAMIŞTIR**. Benzer *formül yapıları* (çarpma, clamp, sigmoid) kullanılabilir ama katsayılar, üstel değerler, fonksiyon formları Rogue World'üne özgüdür.
+**Özet:** Tüm katsayılar yukarıdaki **"Tasarım Hedefi → Formül → Katsayı"** zinciriyle üretilmiştir. Benzer *formül yapıları* (çarpma, clamp, sigmoid) kullanılabilir ama katsayılar, üstel değerler, fonksiyon formları Rogue World'üne özgüdür.
 
 ---
 
-**Not:** Bu belge **kodun gerçek yaptığına** göre güncellenmiştir. Tüm sayısal değerler `Data/occupation.json`'dan okunur, hardcoded YOK. HOI4 sayısal değerleri **kopyalanmamıştır**.
+**Not:** Bu belge **kodun gerçek yaptığına** göre güncellenmiştir. Tüm sayısal değerler `Data/occupation.json`'dan okunur, hardcoded YOK.

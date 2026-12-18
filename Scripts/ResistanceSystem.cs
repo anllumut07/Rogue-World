@@ -135,7 +135,11 @@ public static class ResistanceSystem
     /// <summary>Birikmiş baskı (kayıt yoksa 0).</summary>
     public static double Accumulated(string countryId) => Get(countryId)?.Accumulated ?? 0.0;
 
-    /// <summary>İl için direniş seviyesi (0-100).</summary>
+    /// <summary>İl için direniş seviyesi (0-100) — KISMİ PROXY.</summary>
+    /// <remarks>
+    /// KISMİ: Gerçek il-bazlı direnc verisi YOK. Şu an ülke-geneli birikmiş baskıyı (Accumulated) döndürür.
+    /// Harita verisi revizyonunda il-bazlı gerçek direnc eklenecek.
+    /// </remarks>
     public static double GetResistance(string provinceId)
     {
         if (string.IsNullOrEmpty(provinceId)) return 0.0;

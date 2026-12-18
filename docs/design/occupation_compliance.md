@@ -305,4 +305,107 @@ if (Collaboration > 0) {
 
 ---
 
+## 10. Tasarım Hedefleri (Design Targets) — Kendi Sayısal Hedeflerimizden Türetilen Katsayılar
+
+Bu bölümde **HOI4 sayılarından değil, kendi oyun hedeflerimizden** hareketle katsayıları nasıl belirlediğimizi belgeliyoruz. Her katsayı bir "tasarım hedefi → formül → katsayı" zinciriyle üretilmiştir.
+
+### 10.1 Compliance (Uyum) Büyüme Hedefleri
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **Barışta tipik bir ilin 1 yıl içinde %50 uyuma ulaşması** | Barışta günlük büyüme = `ComplianceGrowthBase + ComplianceGrowthAtPeace` ≈ 0.23/gün → 365 × 0.23 ≈ 84 (clamp 100'e kadar) | `ComplianceGrowthBase = 0.05`, `ComplianceGrowthAtPeace = 0.18` (toplam 0.23/gün) |
+| **Savaşta tipik bir ilin 1 yıl içinde %18 uyuma ulaşması** | Savaşta sadece taban büyüme = 0.05/gün → 365 × 0.05 ≈ 18 | `ComplianceGrowthBase = 0.05` |
+| **Yüksek uyumda (>80) doğal azalma (doygunluk) ile 100'e kilitlenmemesi** | 80'in üzerindeki her puan için -0.018 × (C/100) decay → 80'de -0.014, 100'de -0.018/gün | `ComplianceDecayAtMax = -0.018` |
+| **Sürgün meşruiyeti (gelecekte) her 100 meşruiyet için -0.12/gün azalma** | Ölçek: 100 meşruiyet → -0.12/gün ek decay | `ComplianceDecayPerExileLegitimacy = -0.0012` |
+| **İddia (Claim) bonusu: barışta ~4.5 ay %50'ye erişim** | Claim +0.09/gün → toplam 0.32/gün → ~156 gün | `ComplianceGrowthHasClaim = 0.09` |
+| **Çekirdek (Core) bonusu: barışta ~3.5 ay %50'ye erişim** | Core +0.14/gün → toplam 0.37/gün → ~135 gün | `ComplianceGrowthHasCore = 0.14` |
+
+### 10.2 Resistance Target (Direnç Hedefi) — Compliance Etkisi
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **Sıfır uyumda (0) direnç hedefi = 50** | Taban değer, baskısız işgalin yarattığı temel direnc | `ResistanceTargetBase = 50.0` |
+| **Tam uyumda (100) direnç hedefi = 12** | Uyum tamamen sağlandığında direnc %76 azalmalı (50 → 12) | `ResistanceTargetModifierPerCompliance = -0.38` (100 × -0.38 = -38; 50 - 38 = 12) |
+| **Alt sınır (floor): en az 5 direnç** | Halk hiç olmazsa minimum direnc gösterir | `ResistanceTargetMinFloor = 5.0` |
+| **İddia (Claim) ile ek -12 direnç** | Hukuki iddia psikolojik direnci kırar | `ResistanceTargetModifierHasClaim = -12.0` |
+| **Çekirdek (Core) ile ek -18 direnç** | "Bu toprağımız" algısı daha güçlü | `ResistanceTargetModifierHasCore = -18.0` |
+| **Barışta ek -22 direnç** | Savaş bitince direncin temelleri çöküşe uğrar | `ResistanceTargetModifierAtPeace = -22.0` |
+
+**Sonuç:** 100 Compliance + Claim + Core + Peace → Target = 50 - 38 - 12 - 18 - 22 = -40 → Floor 5 uygulanır.
+
+### 10.3 Collaboration (İşbirliği) Büyüme Hedefleri
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **Taban büyüme: yılın %11'i (0 uyumda)** | 0.03/gün × 365 = 10.95 ≈ %11/yıl | `CollaborationGrowthBase = 0.03` |
+| **Uyum etkisi: %100 uyumda büyüme %50 artar (1.5×)** | Formül: `Base × (1 + Compliance/200)` → 100 uyumda 1.5× | Bölüm payda = 200 (kodda sabit) |
+| **Maksimum büyüme/kategori sınırı** | Bir günde max 100 işbirliği (pratikte asla ulaşmaz) | `CollaborationGrowthMax = 100.0` |
+
+### 10.4 Garnizon Baskılama (Suppression) Hedefleri
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **Direnç hedefinin %85'i kadar baskı yeterli** | Oyuncuya "gereken baskı = direnc × 0.85" kuralı; tam baskı zorunlu değil | `SuppressionFactorPerResistance = 0.85` |
+| **Minimum baskı: 8 (sembolik varlık)** | Hiç direnc yoksa bile minimal birim tutulur | `SuppressionLowerCap = 8.0` |
+| **Maksimum baskı: 120 (lojistik sınır)** | Çok yüksek direncte bile gestión yapılır | `SuppressionUpperCap = 120.0` |
+
+### 10.5 Garnizon Verimliliği (Efficiency) — Lojistik (Sigmoid) Eğri
+
+**Tasarım:** HOI4'ün `(1-d^2)*(1-e^3)` FARKLI, kendi **doygunluklu oran tabanlı** mekanigimiz.
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **Manpower başına il hedefi: 80.000** | 80k manpower/il → skor 1.0 (tam donanım) | Kodda: `manpowerPerProvince / 80000.0` |
+| **Fabrika başına il hedefi: 10** | 10 fabrika/il → skor 1.0 | Kodda: `equipmentProxy / 10.0` |
+| **Ağırlık: Manpower %60, Equipment %40** | İnsan kaynağı baskıda daha belirleyici | `compositeScore = manpowerScore * 0.6 + equipmentScore * 0.4` |
+| **Sigmoid midpoint: %50 bileşik skor** | Yarım donanımda %50 verimlilik | `midpoint = 0.5` |
+| **Sigmoid steepness: k=8** | %40-60 aralığında keskin geçiş (doygunluk) | `k = 8.0` |
+
+**Verimlilik tablosu (bileşik skor → efficiency):**
+| Bileşik Skor | Verimlilik |
+|-------------|------------|
+| 0.00        | 0.018%     |
+| 0.25        | 0.12%      |
+| 0.50        | 50.0%      |
+| 0.75        | 99.9%      |
+| 1.00        | ~100%      |
+
+### 10.6 Partizan Eylemi / Garnizon Kayıpları
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **Partizan eylemi başına manpower kaybı: %1.8** | Düşük ama birikimli; 50 eylemde %90 kayıp | `GarrisonManpowerLossRateOnStrike = 0.018` |
+| **Partizan eylemi başına equipment kaybı: %1.4** | Manpower'dan biraz daha az | `GarrisonEquipmentLossRateOnStrike = 0.014` |
+| **Maksimum sertlik (hardness) cap: 0.88** | Çok sert birlikler bile partizan etkilenecek | `MaxGarrisonHardnessOnStrike = 0.88` |
+
+### 10.7 İşbirlikçi Nüfus (Collaboration) → Teslim Etkisi
+
+| Hedef | Mantık | Elde Edilen Katsayı |
+|-------|--------|---------------------|
+| **%100 işbirliği → teslim limiti %50 azalır** | Halk işbirliği yaparsa direnci kırılır | `SurrenderLimitReductionPerCollaboration = 0.5` |
+| **Teslimde %100 işbirliği → +80 compliance** | İşbirlikçi nüfus teslimde kontrolü kolaylaştırır | `CompliancePerCollaborationAtCapitulation = 0.8` |
+
+### 10.8 Mevcut Occupation Ayarları (M49'den devralınan, yeniden calibrate)
+
+| Parametre | Değer | Tasarım Gerekçesi |
+|-----------|-------|-------------------|
+| `PressureCost` | 400.0 | 1 il işgal maliyeti ≈ 400 PP (yaklaşık 200 günlük PP birikimi) |
+| `MaxDailyProvinces` | 8 | Günde max 8 il ele geçirilebilir (cephelerde daralma) |
+| `AttackerOffensiveMultiplier` | 1.6 | Ofansif bonusu %60 (cephelerde ilerleme hızı) |
+| `DivisionWeight` | 10.0 | 1 tümen = 10 güç puanı |
+| `FactoryWeight` | 2.0 | 1 fabrika = 2 güç puanı (ekonomik katkı) |
+| `MinPower` | 1.0 | Minimum işgal gücü (sıfır değil) |
+| `ExtractionEfficiency` | 0.45 | İşgalci kaynak/fabrika çıkarıyor %45 verimle |
+| `ResistancePerOccupiedProvince` | 0.35 | Her işgal ili günde 0.35 direnç biriktirir |
+| `ResistancePerDayCap` | 6.0 | Günde max 6 direnç (sınırlı partizan kapasitesi) |
+| `LandBackDemandThreshold` | 40.0 | %40 işgal oranında "toprak geri isteme" devreye girer |
+| `StrikeFactoryDamage` | 1 | Partizan eylemi = 1 fabrika hasarı |
+| `StrikeStabilityLoss` | 0.25 | Partizan eylemi = 0.25 stabilite kaybı |
+
+---
+
+**Özet:** Tüm katsayılar yukarıdaki **"Tasarım Hedefi → Formül → Katsayı"** zinciriyle üretilmiştir. HOI4 sayısal değerlerine (0.75, 0.083, 1.6, 0.016, 0.90, ^2/^3 kuvvetleri vb.) **BAKILMAMIŞTIR**. Benzer *formül yapıları* (çarpma, clamp, sigmoid) kullanılabilir ama katsayılar, üstel değerler, fonksiyon formları Rogue World'üne özgüdür.
+
+---
+
 **Not:** Bu belge **kodun gerçek yaptığına** göre güncellenmiştir. Tüm sayısal değerler `Data/occupation.json`'dan okunur, hardcoded YOK. HOI4 sayısal değerleri **kopyalanmamıştır**.

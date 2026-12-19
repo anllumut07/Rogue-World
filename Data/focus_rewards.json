@@ -1,0 +1,220 @@
+{
+  "FocusRewards": {
+    "test_timed": {
+      "TimedEffects": [
+        {
+          "EffectId": "test_mobilization",
+          "Name": "Test Mobilization",
+          "Description": "Increased manpower recovery for 1 year",
+          "DurationDays": 365,
+          "Modifiers": {
+            "manpower_recovery": 0.10,
+            "factory_output": 0.05
+          }
+        }
+      ],
+      "InstantBuildings": [],
+      "ResearchBonuses": [],
+      "EquipmentStockpile": [],
+      "CountryFlags": []
+    },
+    "test_building": {
+      "TimedEffects": [],
+      "InstantBuildings": [
+        { "BuildingType": "CivilianFactory", "Count": 3 },
+        { "BuildingType": "MilitaryFactory", "Count": 1 }
+      ],
+      "ResearchBonuses": [],
+      "EquipmentStockpile": [],
+      "CountryFlags": []
+    },
+    "test_research": {
+      "TimedEffects": [],
+      "InstantBuildings": [],
+      "ResearchBonuses": [
+        {
+          "Category": "Industry",
+          "DurationDays": 365,
+          "UsesRemaining": 0,
+          "SpeedBonusPercent": 25
+        },
+        {
+          "Category": "Electronics",
+          "DurationDays": 0,
+          "UsesRemaining": 5,
+          "SpeedBonusPercent": 30
+        }
+      ],
+      "EquipmentStockpile": [],
+      "CountryFlags": []
+    },
+    "test_equipment": {
+      "TimedEffects": [],
+      "InstantBuildings": [],
+      "ResearchBonuses": [],
+      "EquipmentStockpile": [
+        { "EquipmentType": "InfantryEquipment", "Amount": 1000 },
+        { "EquipmentType": "SupportEquipment", "Amount": 500 }
+      ],
+      "CountryFlags": []
+    },
+    "test_flag": {
+      "TimedEffects": [],
+      "InstantBuildings": [],
+      "ResearchBonuses": [],
+      "EquipmentStockpile": [],
+      "CountryFlags": [
+        { "Flag": "CanSendVolunteers", "DurationDays": 0, "Value": true },
+        { "Flag": "EmergencyPowers", "DurationDays": 180, "Value": true }
+      ]
+    },
+    "ger_rearmament": {
+      "TimedEffects": [
+        {
+          "EffectId": "german_rearmament",
+          "Name": "German Rearmament Program",
+          "Description": "Massive military industrial expansion for 2 years",
+          "DurationDays": 730,
+          "Modifiers": {
+            "factory_output": 0.15,
+            "research_speed": 0.10,
+            "manpower_recovery": 0.05
+          }
+        }
+      ],
+      "InstantBuildings": [
+        { "BuildingType": "MilitaryFactory", "Count": 3 },
+        { "BuildingType": "Dockyard", "Count": 2 }
+      ],
+      "ResearchBonuses": [
+        { "Category": "Armor", "DurationDays": 365, "UsesRemaining": 0, "SpeedBonusPercent": 25 },
+        { "Category": "Air", "DurationDays": 365, "UsesRemaining": 0, "SpeedBonusPercent": 20 },
+        { "Category": "Naval", "DurationDays": 0, "UsesRemaining": 3, "SpeedBonusPercent": 30 }
+      ],
+      "EquipmentStockpile": [
+        { "EquipmentType": "InfantryEquipment", "Amount": 10000 },
+        { "EquipmentType": "SupportEquipment", "Amount": 5000 },
+        { "EquipmentType": "LightTank", "Amount": 100 }
+      ],
+      "CountryFlags": [
+        { "Flag": "ConscriptionLawBypass", "DurationDays": 0, "Value": true },
+        { "Flag": "VolunteerSendingAllowed", "DurationDays": 0, "Value": true }
+      ]
+    },
+    "usa_new_deal": {
+      "TimedEffects": [
+        {
+          "EffectId": "new_deal_programs",
+          "Name": "New Deal Programs",
+          "Description": "Public works and economic recovery for 3 years",
+          "DurationDays": 1095,
+          "Modifiers": {
+            "factory_output": 0.10,
+            "consumer_goods": -0.05,
+            "stability": 0.05
+          }
+        }
+      ],
+      "InstantBuildings": [
+        { "BuildingType": "CivilianFactory", "Count": 5 },
+        { "BuildingType": "Infrastructure", "Count": 3 }
+      ],
+      "ResearchBonuses": [
+        { "Category": "Industry", "DurationDays": 730, "UsesRemaining": 0, "SpeedBonusPercent": 15 },
+        { "Category": "Electronics", "DurationDays": 0, "UsesRemaining": 4, "SpeedBonusPercent": 20 }
+      ],
+      "EquipmentStockpile": [
+        { "EquipmentType": "InfantryEquipment", "Amount": 5000 }
+      ],
+      "CountryFlags": [
+        { "Flag": "EmergencyPowers", "DurationDays": 365, "Value": true }
+      ]
+    },
+    "sov_five_year_plan": {
+      "TimedEffects": [
+        {
+          "EffectId": "first_five_year_plan",
+          "Name": "First Five Year Plan",
+          "Description": "Rapid industrialization for 5 years",
+          "DurationDays": 1825,
+          "Modifiers": {
+            "factory_output": 0.25,
+            "construction_speed": 0.15,
+            "consumer_goods": -0.15
+          }
+        }
+      ],
+      "InstantBuildings": [
+        { "BuildingType": "CivilianFactory", "Count": 8 },
+        { "BuildingType": "MilitaryFactory", "Count": 4 },
+        { "BuildingType": "SyntheticRefinery", "Count": 2 }
+      ],
+      "ResearchBonuses": [
+        { "Category": "Industry", "DurationDays": 1825, "UsesRemaining": 0, "SpeedBonusPercent": 20 },
+        { "Category": "SecretWeapons", "DurationDays": 0, "UsesRemaining": 2, "SpeedBonusPercent": 50 }
+      ],
+      "EquipmentStockpile": [
+        { "EquipmentType": "InfantryEquipment", "Amount": 20000 },
+        { "EquipmentType": "Artillery", "Amount": 500 }
+      ],
+      "CountryFlags": [
+        { "Flag": "TotalMobilization", "DurationDays": 0, "Value": true }
+      ]
+    },
+    "eng_shadow_factory": {
+      "TimedEffects": [
+        {
+          "EffectId": "shadow_factory_scheme",
+          "Name": "Shadow Factory Scheme",
+          "Description": "Dispersed aircraft production for 2 years",
+          "DurationDays": 730,
+          "Modifiers": {
+            "air_production": 0.30,
+            "factory_output": 0.10
+          }
+        }
+      ],
+      "InstantBuildings": [
+        { "BuildingType": "MilitaryFactory", "Count": 2 },
+        { "BuildingType": "AirBase", "Count": 3 }
+      ],
+      "ResearchBonuses": [
+        { "Category": "Air", "DurationDays": 730, "UsesRemaining": 0, "SpeedBonusPercent": 25 }
+      ],
+      "EquipmentStockpile": [
+        { "EquipmentType": "Fighter", "Amount": 200 },
+        { "EquipmentType": "CAS", "Amount": 100 }
+      ],
+      "CountryFlags": []
+    },
+    "fra_maginot": {
+      "TimedEffects": [
+        {
+          "EffectId": "maginot_line",
+          "Name": "Maginot Line Extension",
+          "Description": "Fortified border defenses for 5 years",
+          "DurationDays": 1825,
+          "Modifiers": {
+            "defense_bonus": 0.40,
+            "planning_speed": 0.10
+          }
+        }
+      ],
+      "InstantBuildings": [
+        { "BuildingType": "Fort", "Count": 10 },
+        { "BuildingType": "AntiAir", "Count": 5 },
+        { "BuildingType": "Infrastructure", "Count": 3 }
+      ],
+      "ResearchBonuses": [
+        { "Category": "Support", "DurationDays": 1825, "UsesRemaining": 0, "SpeedBonusPercent": 15 }
+      ],
+      "EquipmentStockpile": [
+        { "EquipmentType": "AntiTank", "Amount": 300 },
+        { "EquipmentType": "AntiAir", "Amount": 200 }
+      ],
+      "CountryFlags": [
+        { "Flag": "StaticDefenseDoctrine", "DurationDays": 0, "Value": true }
+      ]
+    }
+  }
+}

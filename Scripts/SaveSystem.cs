@@ -571,6 +571,8 @@ public static class SaveSystem
     public class FocusSave
     {
         public CountryFocusStateSave[] States { get; set; }
+        // M68.1: FocusRewards verisi
+        public FocusSystem.FocusRewardsSaveData Rewards { get; set; }
     }
     public class CountryFocusStateSave
     {

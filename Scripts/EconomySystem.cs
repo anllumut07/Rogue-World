@@ -539,6 +539,36 @@ public static class EconomySystem
     public static int TotalMilFactories => Player?.MilFactories ?? 0;
     public static int TotalDockyards => Player?.Dockyards ?? 0;
 
+    /// <summary>M68.1: Anlık bina insası — inşaat kuyruğunu atlayıp anında fabrika sayısını artır</summary>
+    public static void CompleteBuildingInstantly(string countryId, string buildingType)
+    {
+        var data = CountryDatabase.GetOrCreate(countryId, "");
+        if (data == null) return;
+
+        switch (buildingType)
+        {
+            case "CivilianFactory":
+                data.CivFactories++;
+                GD.Print($"[Economy] Anlık inşaat: {countryId} +1 CivilianFactory (toplam: {data.CivFactories})");
+                break;
+            case "MilitaryFactory":
+                data.MilFactories++;
+                GD.Print($"[Economy] Anlık inşaat: {countryId} +1 MilitaryFactory (toplam: {data.MilFactories})");
+                break;
+            case "Dockyard":
+                data.Dockyards++;
+                GD.Print($"[Economy] Anlık inşaat: {countryId} +1 Dockyard (toplam: {data.Dockyards})");
+                break;
+            case "Infrastructure":
+                data.InfrastructureLevel = Math.Min(100, data.InfrastructureLevel + 1);
+                GD.Print($"[Economy] Anlık inşaat: {countryId} +1 Infrastructure (seviye: {data.InfrastructureLevel})");
+                break;
+            default:
+                GD.PrintErr($"[Economy] Bilinmeyen bina türü: {buildingType}");
+                break;
+        }
+    }
+
     // CountryData'dan günlük üretim (UI gösterimi için)
     public static int GetDailyProduction(string key)
     {

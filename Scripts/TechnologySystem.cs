@@ -92,8 +92,32 @@ public static class TechnologySystem
     private static GameManager GM => GameManager.Instance;
     private static CountryData Player => GM?.PlayerCountryData;
 
-    // Araştırma hızı: temel 1.0 + research_speed modifikatörleri
-    public static float ResearchSpeedMult => 1f + GetModifier("research_speed");
+    // Araştırma hızı: temel 1.0 + research_speed modifikatörleri + FocusRewards bonus (M68.1)
+    public static float ResearchSpeedMult
+    {
+        get
+        {
+            float baseMult = 1f + GetModifier("research_speed");
+            // FocusRewards araştırma bonusu (kategori bazlı) — oyuncu ülkesi için
+            if (GM != null && GM.HasPlayer)
+            {
+                string countryId = GM.PlayerCountryId;
+                // Bu property genel kullanım için; kategori bazlı bonus GetResearchBonusMultiplier ile alınır
+            }
+            return baseMult;
+        }
+    }
+
+    /// <summary>M68.1: Kategori bazlı araştırma hızı çarpanı (FocusRewards bonus dahil)</summary>
+    public static float GetResearchSpeedMultiplier(string category)
+    {
+        float mult = ResearchSpeedMult;
+        if (GM != null && GM.HasPlayer)
+        {
+            mult *= FocusSystem.GetResearchBonusMultiplier(GM.PlayerCountryId, category);
+        }
+        return mult;
+    }
 
     // ===== Yükleme =====
 
@@ -482,10 +506,11 @@ public static class TechnologySystem
     {
         if (!_initialized || _active.Count == 0) return;
 
-        float gain = 1f * ResearchSpeedMult; // günlük araştırma puanı (slot başına)
+        // Kategori bazlı araştırma hızı (M68.1: FocusRewards bonus dahil)
         for (int i = 0; i < _active.Count; i++)
         {
             var ar = _active[i];
+            float gain = 1f * GetResearchSpeedMultiplier(ar.Tech.Category); // günlük araştırma puanı (slot başına)
             ar.ProgressDays += gain;
 
             if (ar.ProgressDays >= ar.Tech.Cost)

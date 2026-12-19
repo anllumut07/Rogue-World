@@ -1263,6 +1263,38 @@ public static class SaveLoadTest
             }
         }
 
+        // M68.1: FocusRewards özeti (save/load A==B karşılaştırmasına girer)
+        var rewardsSave = FocusSystem.GetRewardsSaveData();
+        int timedCount = rewardsSave?.TimedEffects?.Length ?? 0;
+        int researchBonusCount = rewardsSave?.ResearchBonuses?.Length ?? 0;
+        int flagCount = rewardsSave?.CountryFlags?.Length ?? 0;
+        int rewardsHash = 0;
+        if (rewardsSave?.TimedEffects != null)
+        {
+            foreach (var t in rewardsSave.TimedEffects.OrderBy(x => x.CountryId).ThenBy(x => x.EffectId))
+            {
+                string tStr = t.CountryId + "|" + t.EffectId + "|" + t.RemainingDays;
+                rewardsHash = rewardsHash * 31 + (int)DeterministicRNG.HashString(tStr);
+            }
+        }
+        if (rewardsSave?.ResearchBonuses != null)
+        {
+            foreach (var r in rewardsSave.ResearchBonuses.OrderBy(x => x.CountryId).ThenBy(x => x.Category))
+            {
+                string rStr = r.CountryId + "|" + r.Category + "|" + r.RemainingDays + "|" + r.UsesRemaining + "|" + r.SpeedBonusPercent.ToString("R");
+                rewardsHash = rewardsHash * 31 + (int)DeterministicRNG.HashString(rStr);
+            }
+        }
+        if (rewardsSave?.CountryFlags != null)
+        {
+            foreach (var f in rewardsSave.CountryFlags.OrderBy(x => x.CountryId).ThenBy(x => x.Flag))
+            {
+                string fStr = f.CountryId + "|" + f.Flag + "|" + f.DurationDays + "|" + f.Value;
+                rewardsHash = rewardsHash * 31 + (int)DeterministicRNG.HashString(fStr);
+            }
+        }
+        sb.AppendLine($"OdakÖdülleri: süreli_etki={timedCount}, araştırma_bonusu={researchBonusCount}, bayrak={flagCount}, hash={rewardsHash}");
+
         return sb.ToString();
     }
 

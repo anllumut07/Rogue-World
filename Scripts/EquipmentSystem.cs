@@ -535,11 +535,41 @@ public static class EquipmentSystem
         return amount - consumed; // karşılanamayan miktar
     }
 
-    // Ekipman ekle (stok girişi — iptal/iade M7)
+    // Ekipman ekle (stok girişi — iptal/iade M7) — oyuncu ülkesine ekler
     public static void AddToStock(string equipmentId, int amount)
     {
         if (amount > 0)
             _stocks[equipmentId] = _stocks.GetValueOrDefault(equipmentId) + amount;
+    }
+
+    /// <summary>M68.1: Belirli bir ülkeye ekipman stoğu ekle (FocusRewards için)</summary>
+    public static void AddToStockpile(string countryId, string equipmentId, int amount)
+    {
+        // EquipmentSystem şu an global (oyuncu) stoklarını tutar.
+        // FocusRewards için, ülke ID'si oyuncu ülkesiyle eşleşiyorsa global stoğa ekle.
+        // Gelecekte ülke-bazlı stok sistemi eklendiğinde genişletilebilir.
+        var gm = GameManager.Instance;
+        if (gm != null && gm.HasPlayer && gm.PlayerCountryId == countryId)
+        {
+            AddToStock(equipmentId, amount);
+            GD.Print($"[Equipment] {countryId} stoğa ekleme: {equipmentId} +{amount} (oyuncu ülkesine)");
+        }
+        else
+        {
+            // AI ülkeleri için: şu an global stok yok, sadece logla
+            GD.Print($"[Equipment] {countryId} stoğa ekleme: {equipmentId} +{amount} (AI ülke — global stokta yansıtılmadı)");
+        }
+    }
+
+    /// <summary>M68.1: Belirli bir ülkenin stok miktarını getir (test için)</summary>
+    public static long GetStockpile(string countryId, string equipmentId)
+    {
+        var gm = GameManager.Instance;
+        if (gm != null && gm.HasPlayer && gm.PlayerCountryId == countryId)
+        {
+            return _stocks.GetValueOrDefault(equipmentId, 0);
+        }
+        return 0; // AI ülkeleri için şu an 0 (ülke-bazlı stok sistemi eklenecek)
     }
 
     // ===== M12: Save/Load =====

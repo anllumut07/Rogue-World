@@ -158,6 +158,7 @@ public partial class GameManager : Node
         bool prodTest = false;
         string warTestTarget = null;
         string focusTestCountry = null;
+        bool focusRewardsTest = false;  // M68.1: --focus-rewards-test — odak ödül çeşitliliği testi
         string eventTestId = null;      // M10: olayı ID ile doğrudan tetikle (--event-test=ID)
         bool eventAuto = false;         // M10: --event-auto — auto-choose test modu
         string dateJump = null;         // M10: --date-jump=YYYY-MM-DD — Date trigger testi
@@ -300,6 +301,10 @@ public partial class GameManager : Node
             {
                 focusTestCountry = testCountry;
                 testCountry = focusTestCountry; // oyuncu ülkes olarak da seç
+            }
+            else if (arg == "--focus-rewards-test")
+            {
+                focusRewardsTest = true;
             }
             else if (arg.StartsWith("--event-test="))
                 eventTestId = arg.Substring(13);
@@ -809,6 +814,14 @@ public partial class GameManager : Node
             FocusSystem.EnableAutoPickTest();
             if (Speed == 0) SetSpeed(5); // --speed verilmediyse hız 5
             RunFocusTest(focusTestCountry);
+        }
+
+        // Focus Rewards test (M68.1): yeni ödül çeşitliliği — normal oyunda asla etkinleşmez
+        if (focusRewardsTest)
+        {
+            FocusSystem.EnableRewardsTestMode();
+            if (Speed == 0) SetSpeed(5);
+            FocusSystem.RunFocusRewardsTest();
         }
 
         // === M10 test kancaları — normal oyunda asla etkinleşmez ===

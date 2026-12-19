@@ -12,7 +12,7 @@ using System.Text.Json;
 /// Efektler yalnızca mevcut sistemlerdeki değerleri değiştirir.
 /// Statik sınıf; GameManager günlük tick'inde çağrılır.
 /// </summary>
-public static class FocusSystem
+public static partial class FocusSystem
 {
     // M17.1: yol aktif senaryodan; senaryo değişince ResetForScenario cache'i temizler
     private static string CurrentDir => ScenarioSystem.ActiveFocusTreesDir;
@@ -121,6 +121,9 @@ public static class FocusSystem
         {
             GD.Print($"FocusSystem hazır: {_trees.Count} ağaç, {total} odak ({string.Join(", ", summary)}) — senaryo: {ScenarioSystem.ActiveId}");
         }
+
+        // M68.1: FocusRewards yükle
+        LoadFocusRewards();
     }
 
     // Dizindeki *.json dosyalarını (ad, tam yol) listeler; dizin yoksa boş liste döner
@@ -244,6 +247,7 @@ public static class FocusSystem
     {
         _trees.Clear();
         _loaded = false;
+        ResetRewardsForScenario();
     }
 
     // M17.1: Senaryo verisi yükle (ülke gerekmez) — LogLoadCountsForAll için
@@ -380,6 +384,9 @@ public static class FocusSystem
             ApplyFocusEffects(st, f);
             GD.Print($"[Focus] ✔ ODAK TAMAMLANDI: {f.Name} ({st.CountryId}, oyun günü {gameDay}) — {DescribeEffects(f)}");
         }
+
+        // M68.1: Süreli ödüller günlük azaltma
+        DailyTickRewards();
     }
 
     // ===== AI odak ilerlemesi (M11.4) =====
@@ -538,6 +545,9 @@ public static class FocusSystem
                 GD.Print($"[Focus] {f.Name}: AI ülkesi war goal efekti (M11'de AI savaş ilanı)");
             }
         }
+
+        // M68.1: Yeni ödül türlerini uygula
+        ApplyFocusRewards(st, f);
     }
 
     private static void ApplyResource(Focus f, string label, ref int field, int delta)
@@ -688,7 +698,8 @@ public static class FocusSystem
                 ActiveId = kv.Value.Active?.Id ?? "",
                 ActiveDays = kv.Value.ActiveDays,
                 AiExhausted = kv.Value.AiExhausted
-            }).ToArray()
+            }).ToArray(),
+            Rewards = GetRewardsSaveData()
         };
     }
 
@@ -714,7 +725,11 @@ public static class FocusSystem
                 _states[s.CountryId] = state;
             }
         }
-        GD.Print($"FocusSystem: state yüklendi — Ülke state={_states.Count}");
+        if (data.Rewards != null)
+        {
+            LoadRewardsSaveData(data.Rewards);
+        }
+        GD.Print($"FocusSystem: state yüklendi — Ülke state={_states.Count}, Rewards loaded={data.Rewards != null}");
     }
 
     // ===== Sorgular (UI) =====

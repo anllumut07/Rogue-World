@@ -77,6 +77,14 @@ public class CountryData
     // Veri kaynağı: true = countries_data.json (detaylı), false = deterministik fallback
     public bool IsDetailed = false;
 
+    // M68.1: Ülke kural bayrakları (FocusRewards sistemi için)
+    // Kalıcı flag'ler direkt burada tutulur, süreli flag'ler FocusSystem._activeCountryFlags'ta yönetilir
+    public Dictionary<string, bool> Flags = new();
+
+    public bool HasFlag(string flag) => Flags.GetValueOrDefault(flag, false);
+    public void SetFlag(string flag, bool value) { if (value) Flags[flag] = true; else Flags.Remove(flag); }
+    public void RemoveFlag(string flag) => Flags.Remove(flag);
+
     // --- Türetmiş yardımcılar ---
     public int TotalFactories => CivFactories + MilFactories + Dockyards;
 

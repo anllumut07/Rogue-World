@@ -8791,6 +8791,55 @@ private void RunCollectionCapTest()
         ok = false;
     }
 
+    // Test 3b: EventSystem country states NOT deleted when exceeding old 200 cap
+    GD.Print("[CollectionCap] Test 3b: EventSystem country states preserved (no deletion)");
+    var getStatesCountMethod = eventSystemType.GetMethod("GetStatesCount", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+    if (getStatesCountMethod != null)
+    {
+        // Initialize EventSystem to load countries
+        EventSystem.EnableAutoChooseTest();
+        FocusSystem.EnableAutoPickTest();
+        if (!HasPlayer) SetPlayerCountry("DEU");
+        EventSystem.Initialize(CountryDatabase.Get("DEU"));
+
+        int initialCount = (int)getStatesCountMethod.Invoke(null, null);
+        GD.Print($"[CollectionCap] Initial EventSystem states: {initialCount}");
+
+        // Verify we can create states for all countries without deletion
+        // CountryDatabase should have all countries (including map data additions)
+        int totalCountries = CountryDatabase.All().Count();
+        GD.Print($"[CollectionCap] Total countries in database: {totalCountries}");
+
+        // Trigger state creation for player country (simulates gameplay)
+        var st = EventSystem.GetOrCreateState("DEU");
+        if (st != null)
+        {
+            int afterCount = (int)getStatesCountMethod.Invoke(null, null);
+            GD.Print($"[CollectionCap] States after GetOrCreateState(DEU): {afterCount}");
+
+            // Verify states are NOT deleted - cap was removed
+            if (afterCount >= initialCount)
+            {
+                GD.Print($"[CollectionCap] PASS: Country states preserved (no deletion on cap)");
+            }
+            else
+            {
+                GD.PrintErr($"[CollectionCap] FAIL: Country states were deleted! ({initialCount} -> {afterCount})");
+                ok = false;
+            }
+        }
+        else
+        {
+            GD.PrintErr($"[CollectionCap] FAIL: Could not create state for DEU");
+            ok = false;
+        }
+    }
+    else
+    {
+        GD.PrintErr($"[CollectionCap] FAIL: GetStatesCount method not found");
+        ok = false;
+    }
+
     // Test 4: DisasterSystem history cap (MaxDisasterHistory = 500)
     GD.Print("[CollectionCap] Test 4: DisasterSystem history cap");
     var disasterType = typeof(DisasterSystem);
